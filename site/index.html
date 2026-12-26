@@ -1,0 +1,461 @@
+<!doctype html>
+<!-- Keepsake site: index.html v2.0.9, 2026-12-25. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-YZYFaRt6BVhFjXM45o5DxgLLFcvPz2NjYaUMtysxDoc='; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keepsake: your Second Life chats, kept and found | KaTara Labs</title>
+<meta name="description" content="Keepsake by KaTara Labs is an offline chat archive and search app for Second Life. It saves your chat logs, finds anything in a blink, and keeps everything on your own computer.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#090e1d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KaTara Labs">
+<meta property="og:title" content="Keepsake: your Second Life chats, kept and found">
+<meta property="og:description" content="An offline chat archive and search app for Second Life. Your chats stay on your computer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312273b'/%3E%3Cpath d='M11 46 20 12l12 12 12-12 9 34-21 9z' fill='none' stroke='%2362e4ec' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #080d1b; --panel: #111a2d; --panel2: #0e1626; --line: #26334c; --line2: #344460;
+    --text: #d3dcf0; --bright: #eef3ff; --muted: #99a8c4;
+    --cyan: #62e4ec; --cyan2: #a1f7fa; --pink: #fa77b4;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; min-height: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text); font: 17px/1.65 var(--sans);
+    background: radial-gradient(ellipse at 15% 0%, #193251 0%, transparent 43%), radial-gradient(ellipse at 90% 20%, #341c45 0%, transparent 42%), var(--bg);
+    background-attachment: fixed;
+  }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: linear-gradient(#ffffff05 1px, transparent 1px), linear-gradient(90deg, #ffffff05 1px, transparent 1px);
+    background-size: 45px 45px; mask-image: linear-gradient(#0008, transparent 85%); }
+  nav, main, footer, header.hero { position: relative; z-index: 1; }
+  a { color: var(--cyan); text-underline-offset: 3px; }
+  a:hover { color: var(--cyan2); }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--cyan2); outline-offset: 3px; border-radius: 6px; }
+  .skip { position: absolute; left: -999px; top: 8px; z-index: 10; background: var(--cyan); color: #071421; padding: 8px 14px; border-radius: 999px; font-weight: 800; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { color: var(--bright); line-height: 1.2; }
+  h2 { font-size: clamp(26px, 4vw, 36px); margin: 0 0 8px; letter-spacing: -.02em; }
+  h3 { font-size: 20px; margin: 0 0 6px; }
+  .eyebrow { font-size: 12px; letter-spacing: .25em; text-transform: uppercase; color: var(--cyan); font-weight: 800; margin: 0 0 10px; }
+  .lede { color: var(--muted); max-width: 700px; margin: 0 0 32px; }
+  section { padding: 72px 0; border-top: 1px solid var(--line); scroll-margin-top: 70px; }
+
+  /* Top bar */
+  nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 22px; padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 13px; text-decoration: none; color: var(--bright); margin-right: auto; }
+  .mark { height: 46px; width: 46px; border: 1px solid #63e6ed77; border-radius: 15px; display: grid; place-items: center; background: #12273b; box-shadow: 0 0 35px #62e4ec1c; }
+  .mark svg { width: 28px; height: 28px; }
+  .brand b { display: block; font-size: 19px; letter-spacing: .07em; line-height: 1.2; }
+  .brand small { display: block; font-size: 10px; letter-spacing: .23em; color: var(--cyan); font-weight: 700; }
+  nav a.link { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+  nav a.link:hover { color: var(--cyan); }
+
+  /* Hero */
+  .hero { overflow: hidden; padding: 76px 0 56px; }
+  .hero .wrap { display: grid; grid-template-columns: 1.5fr 1fr; gap: 40px; align-items: center; }
+  .hero .wrap + .wrap { display: block; }
+  .hero h1 { font-size: clamp(42px, 7.4vw, 80px); line-height: 1.05; letter-spacing: -.055em; margin: 14px 0 20px; }
+  .hero h1 span { background: linear-gradient(95deg, var(--cyan), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.big { font-size: clamp(18px, 2.3vw, 21px); color: #b9c5dc; margin: 0 0 14px; max-width: 600px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; padding: 3px 11px; border: 1px solid var(--pink); color: var(--pink); border-radius: 999px; margin-bottom: 14px; }
+  .tags { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin: 0 0 28px; }
+  .tags .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #72e8bd; box-shadow: 0 0 12px #72e8bd; margin-right: 8px; }
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 9px; padding: 12px 20px; border-radius: 999px; font-weight: 800; font-size: 14px; text-decoration: none; border: 1px solid var(--line2); color: var(--bright); }
+  .btn:hover { border-color: var(--cyan); color: var(--bright); }
+  .btn.primary { background: var(--cyan); color: #071421; border-color: transparent; box-shadow: 0 0 25px #62e4ec25; }
+  .btn.primary:hover { background: var(--cyan2); color: #071421; }
+  .seal { width: 100%; max-width: 340px; height: auto; aspect-ratio: 1 / 1; object-fit: cover; justify-self: center; border-radius: 50%; box-shadow: 0 0 60px #fa77b433, 0 0 120px #62e4ec1c; border: 1px solid #fa77b455; }
+  .quote { font: italic 21px/1.5 var(--serif); color: var(--bright); border-left: 3px solid var(--pink); padding-left: 16px; margin: 22px 0 0; max-width: 620px; }
+
+  /* Screenshots */
+  .shot { margin: 0; background: var(--panel2); border: 1px solid var(--line2); border-radius: 16px; overflow: hidden; box-shadow: 0 25px 80px #0007, 0 0 60px #62e4ec10; }
+  .shot a { display: block; line-height: 0; }
+  .shot img { display: block; width: 100%; height: auto; }
+  /* Picture pop-up without scripts (the site allows none): #v-... is the target. */
+  a.lb { display: none; position: fixed; inset: 0; z-index: 9999; background: #04070ff2; align-items: center; justify-content: center; padding: 56px 16px 16px; cursor: zoom-out; line-height: 0; }
+  a.lb:target { display: flex; }
+  .lb img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 10px; box-shadow: 0 20px 80px #000a; }
+  .lbx { position: absolute; top: 12px; right: 14px; line-height: 1; font-size: 16px; font-weight: 700; color: #04070f; background: var(--cyan); padding: 11px 18px; border-radius: 999px; }
+  .shot figcaption { padding: 14px 18px 16px; font-size: 15px; color: var(--muted); border-top: 1px solid var(--line); line-height: 1.5; }
+  .shot figcaption b { color: var(--bright); }
+  .hero-shot { margin-top: 44px; }
+  .shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 18px; }
+
+  /* Cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card .ico { font-size: 26px; line-height: 1; margin-bottom: 12px; }
+  .card b { color: var(--bright); display: block; margin-bottom: 4px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  /* Steps */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; counter-reset: step; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 56px 1fr; gap: 16px; align-items: start; }
+  .steps li::before { content: counter(step); width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font: 800 20px var(--sans); color: #071421; background: linear-gradient(135deg, var(--cyan), var(--pink)); }
+  .steps h3 { margin-top: 4px; }
+  .steps p { margin: 0; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1fr 1.15fr; gap: 40px; align-items: center; }
+
+  /* Viewers */
+  .viewers { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; }
+  .viewer { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+  .viewer b { color: var(--bright); font-size: 18px; }
+  .viewer p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+  .pill { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; margin-left: 8px; vertical-align: 2px; border: 1px solid var(--cyan); color: var(--cyan); }
+  .pill.beta { border-color: var(--pink); color: var(--pink); }
+
+  /* Privacy + status panels */
+  .panel { background: linear-gradient(125deg, #15283c 0%, #14182e 80%); border: 1px solid var(--line2); border-radius: 22px; padding: 36px; box-shadow: 0 15px 60px #0004; }
+  .panel ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+  .panel li { padding-left: 30px; position: relative; color: var(--muted); }
+  .panel li::before { content: "✦"; position: absolute; left: 4px; color: var(--pink); }
+  .panel li b { color: var(--bright); }
+
+  /* FAQ */
+  .faq { display: grid; gap: 12px; }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 20px; }
+  details[open] { border-color: var(--line2); }
+  summary { cursor: pointer; font-weight: 700; color: var(--bright); padding: 14px 0; }
+  details p { margin: 0 0 16px; color: var(--muted); font-size: 16px; }
+
+  .follow { margin-top: 28px; padding: 22px 26px; border-radius: 14px; border: 1px dashed var(--cyan); color: var(--text); }
+
+  footer { border-top: 1px solid var(--line); padding: 36px 0 52px; color: #7889a8; font-size: 13px; text-align: center; }
+  footer p { margin: 6px 0; }
+  footer strong { color: #c9d4ea; font-weight: 600; }
+
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media (max-width: 760px) {
+    body { font-size: 16px; }
+    .wrap { padding: 0 16px; }
+    .hero { padding: 48px 0 40px; }
+    .hero .wrap, .two { grid-template-columns: 1fr; }
+    .seal { max-width: 170px; order: -1; justify-self: start; }
+    section { padding: 52px 0; }
+    nav .wrap { gap: 6px 16px; }
+    .brand { width: 100%; }
+    nav a.link { font-size: 12px; letter-spacing: .1em; }
+    .panel { padding: 24px; }
+    .shots { grid-template-columns: 1fr; }
+    .steps li { grid-template-columns: 44px 1fr; gap: 12px; }
+    .steps li::before { width: 40px; height: 40px; font-size: 17px; }
+  }
+  .btn.help { border-color: var(--pink); color: var(--pink); }
+  .lk-r { position: absolute; opacity: 0; }
+  .lk-pills { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 44px; }
+  .lk-pills span { color: var(--muted); font-size: 14px; margin-right: 4px; }
+  .lk-pills label { cursor: pointer; padding: 12px 20px; border-radius: 999px; border: 1px solid var(--line2); color: var(--bright); font-weight: 800; font-size: 14px; }
+  .looks-pick .hero-shot { margin-top: 14px; }
+  .looks-pick .shot a.lk-p { display: none; }
+  #lk-rose:checked ~ .shot a.lk-rose { display: block; }
+  #lk-rose:checked ~ .lk-pills label[for="lk-rose"] { background: var(--cyan); color: #071421; border-color: transparent; }
+  #lk-rose:focus-visible ~ .lk-pills label[for="lk-rose"] { outline: 2px solid var(--cyan2); outline-offset: 3px; }
+  #lk-plum:checked ~ .shot a.lk-plum { display: block; }
+  #lk-plum:checked ~ .lk-pills label[for="lk-plum"] { background: var(--cyan); color: #071421; border-color: transparent; }
+  #lk-plum:focus-visible ~ .lk-pills label[for="lk-plum"] { outline: 2px solid var(--cyan2); outline-offset: 3px; }
+  #lk-katara:checked ~ .shot a.lk-katara { display: block; }
+  #lk-katara:checked ~ .lk-pills label[for="lk-katara"] { background: var(--cyan); color: #071421; border-color: transparent; }
+  #lk-katara:focus-visible ~ .lk-pills label[for="lk-katara"] { outline: 2px solid var(--cyan2); outline-offset: 3px; }
+  .cmp, .lk-big { display: none; }
+  .js .hero-shot a.lk-p, .js .lk-pills label[for="lk-rose"] { display: none !important; }
+  .js .cmp { display: block; position: relative; overflow: hidden; --pos: 50%; }
+  .cmp img { display: block; width: 100%; height: auto; margin: 0; }
+  .cmp .top { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
+  .cmp .line { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 8px #000a; pointer-events: none; }
+  .cmp .knob { position: absolute; top: 50%; left: var(--pos); width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: #fff; color: #071421; display: flex; align-items: center; justify-content: center; font-weight: 900; box-shadow: 0 2px 12px #000a; pointer-events: none; }
+  .cmp .tag { position: absolute; bottom: 10px; padding: 4px 12px; border-radius: 999px; background: #000c; color: #fff; font-size: 13px; font-weight: 800; pointer-events: none; }
+  .cmp .tag.l { left: 10px; } .cmp .tag.r { right: 10px; }
+  .cmp input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+  .cmp input:focus-visible ~ .knob { outline: 3px solid var(--cyan2); outline-offset: 3px; }
+  .js .lk-big { display: block; margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .js .lk-big a { display: inline; }
+  nav a.link { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line2); color: var(--bright); font-weight: 800; }
+  nav a.link:hover { border-color: var(--cyan); }
+  nav a.link[aria-current="page"] { background: var(--cyan); color: #071421; border-color: transparent; }
+  nav .wrap { gap: 10px; }
+  @media (max-width: 760px) { nav .wrap { gap: 6px; padding-top: 8px; padding-bottom: 8px; } .brand small { display: none; } .brand .mark { height: 32px; width: 32px; border-radius: 10px; } .mark svg { max-width: 24px; max-height: 24px; } nav a.link { padding: 5px 9px; font-size: 10.5px; letter-spacing: .04em; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="./index.html" aria-label="KaTara Labs home">
+      <span class="mark"><svg viewBox="0 0 64 64" fill="none" stroke="#62e4ec" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M11 46 20 12l12 12 12-12 9 34-21 9z"/><path d="m23 39 6 3m12-3-6 3" stroke="#fa77b4" stroke-linecap="round"/></svg></span>
+      <span><b>KaTara Labs</b><small>EXPERIMENTAL DIVISION</small></span>
+    </a>
+    <a class="link" href="index.html" aria-current="page">Keepsake</a>
+    <a class="link" href="windows-warning/index.html">Install &amp; remove</a>
+    <a class="link" href="verify/index.html">Check your download</a>
+    <a class="link" href="https://github.com/KaTara-Labs/keepsake">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <span class="badge">Version 1.0 · Windows now, Mac coming soon</span>
+      <p class="eyebrow">Keepsake by KaTara Labs</p>
+      <h1>Your chats,<br><span>kept and found.</span></h1>
+      <p class="big">Keepsake saves your Second Life chat logs, then lets you search years of IMs, groups and nearby chat in a blink. Everything stays on your own computer.</p>
+      <p class="tags"><span class="dot"></span>Works offline · No accounts · No telemetry</p>
+      <div class="btns">
+        <a class="btn primary" href="#download">Download for Windows</a>
+        <a class="btn help" href="windows-warning/index.html">Help me install</a>
+        <a class="btn" href="#how">See how it works</a>
+        <a class="btn" href="https://github.com/KaTara-Labs/keepsake">GitHub</a>
+      </div>
+      <p class="quote">“What was the name of that sim she sent me in 2019?” Keepsake knows.</p>
+    </div>
+    <img class="seal" src="img/keepsake-seal.png" width="400" height="400" alt="A painted keepsake journal with a quill and a glowing lantern, the Keepsake seal.">
+  </div>
+  <div class="wrap">
+    <div class="looks-pick"><input class="lk-r" type="radio" name="look" id="lk-rose"><input class="lk-r" type="radio" name="look" id="lk-plum"><input class="lk-r" type="radio" name="look" id="lk-katara" checked>
+      <div class="lk-pills" role="group" aria-label="Choose a look"><span>Pick a look:</span><label for="lk-rose">Rose</label><label for="lk-plum">Plum</label><label for="lk-katara">KaTara Labs</label></div>
+      <figure class="shot hero-shot"><a class="lk-p lk-rose" href="#v-kp-look-rose" aria-label="Show this picture bigger"><img src="img/kp-look-rose.png" width="1440" height="900" alt="Keepsake's search page in the Rose look: matching lines on the left and the conversation around one of them on the right."></a><a class="lk-p lk-plum" href="#v-kp-look-plum" aria-label="Show this picture bigger"><img src="img/kp-look-plum.png" width="1440" height="900" alt="Keepsake's search page in the Plum look: matching lines on the left and the conversation around one of them on the right."></a><a class="lk-p lk-katara" href="#v-kp-look-katara" aria-label="Show this picture bigger"><img src="img/kp-look-katara.png" width="1440" height="900" alt="Keepsake's search page in the KaTara Labs look: matching lines on the left and the conversation around one of them on the right."></a>
+        <div class="cmp">
+          <img class="other" src="img/kp-look-plum.png" width="1440" height="900" alt="Keepsake's search page in the Plum look.">
+          <img class="top" src="img/kp-look-rose.png" width="1440" height="900" alt="The same page in the Rose look.">
+          <input type="range" min="0" max="100" value="50" aria-label="Drag to compare the two looks">
+          <span class="line"></span><span class="knob" aria-hidden="true">&#8596;</span>
+          <span class="tag l">Rose</span><span class="tag r">Plum</span>
+        </div>
+        <p class="lk-big">Drag the line to compare. See it bigger: <a href="#v-kp-look-rose">Rose</a> &middot; <a class="big-other" href="#v-kp-look-plum">Plum</a></p>
+        <figcaption><b>Search.</b> Type a word, a phrase or a name. Every match is listed, and the conversation around it is one click away. Choose from three looks in Settings, or let Keepsake follow your computer's light or dark setting. (Made-up chats, for the picture.)</figcaption>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section id="why">
+  <div class="wrap">
+    <p class="eyebrow">The problem</p>
+    <h2>Your viewer remembers. It just can't find anything.</h2>
+    <p class="lede">Second Life viewers save your chats as plain text files, one per conversation. They are there, somewhere, but searching years of them by hand is hopeless. Old logs get rotated, moved or deleted. A new computer leaves them behind. Keepsake keeps a safe copy of everything and gives you one place to look.</p>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <p class="eyebrow">What it does</p>
+    <h2>Quietly useful, mildly delightful</h2>
+    <p class="lede">Eight things Keepsake does, and none of them needs a manual.</p>
+    <div class="grid">
+      <div class="card"><div class="ico">🗄️</div><b>Keeps everything</b><p>It copies your chat logs into its own archive as they grow. Logs that get rotated, deleted or overwritten later are still safe. Your original files are only ever read.</p></div>
+      <div class="card"><div class="ico">🔎</div><b>Finds anything, fast</b><p>Search by word, phrase, person, date or avatar, across IMs, groups, conferences and nearby chat, with the conversation around each hit. Put words in quotes to match whole words only. Start typing a name and it is found before you finish.</p></div>
+      <div class="card"><div class="ico">👥</div><b>Knows who's who</b><p>Friends, groups, conferences, nearby chat and system messages are sorted for you. Copies of a chat saved on another computer are matched up. Nicknames and first names are found too, and where a log saved only a long link to someone, Keepsake shows their name when it knows it.</p></div>
+      <div class="card"><div class="ico">💬</div><b>Reads like a chat</b><p>Open a friend and scroll your whole history together, months at a time, not a wall of search results.</p></div>
+      <div class="card"><div class="ico">📅</div><b>Remembers the dates</b><p>A calendar shows your friends' rezdays and the anniversary of the day you first talked. Guesses are marked as guesses.</p></div>
+      <div class="card"><div class="ico">🧳</div><b>Knows where you've been</b><p>With Firestorm, Keepsake turns your teleport history into trips, guesses who was with you, and gives you a map link to copy for each place.</p></div>
+      <div class="card"><div class="ico">🛟</div><b>Safe by design</b><p>Back up or move your archive, run a health check, tidy up small files, and undo your sorting choices from Change History. There is a built-in self-test too.</p></div>
+      <div class="card"><div class="ico">🎨</div><b>Looks the part</b><p>Pick a look: Rose, Plum, KaTara Labs blue, or follow your computer's light or dark setting.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>Three steps, and you decide each one</h2>
+    <div class="two" style="margin-top:28px">
+      <ol class="steps">
+        <li><div><h3>Tell it where your chats live</h3><p>Keepsake looks in the usual places and shows what it found: your viewers, your avatars, the number of chat files. You tick what comes in. Nothing is read until you say so.</p></div></li>
+        <li><div><h3>It reads and archives</h3><p>It copies new lines into its own archive, in a folder you choose, and keeps watching as your logs grow while it is open. Your original chat logs are never changed. A few little helpers, the grimlins, tell you what it's doing, with real counts.</p></div></li>
+        <li><div><h3>Search, browse, remember</h3><p>Search for words and names, open a friend's history, check the calendar, look back at a trip. It all works offline, in its own window, on your own computer.</p></div></li>
+      </ol>
+      <figure class="shot">
+        <a href="#v-kp-welcome" aria-label="Show this picture bigger"><img src="img/kp-welcome.png" width="1440" height="900" loading="lazy" alt="Keepsake's setup guide asking 'Where does your viewer keep your chats?' with four rows to tick: Second Life Viewer, Firestorm, Aurora and Other. Firestorm and Aurora were found and are ticked."></a>
+        <figcaption><b>Your choice, row by row.</b> The setup guide lists Second Life Viewer, Firestorm, Aurora and any folder you pick yourself.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="tour">
+  <div class="wrap">
+    <p class="eyebrow">A look around</p>
+    <h2>A few of the rooms</h2>
+    <p class="lede">All pictures are the real app, running on made-up chats.</p>
+    <div class="shots">
+      <figure class="shot">
+        <a href="#v-kp-chat" aria-label="Show this picture bigger"><img src="img/kp-chat.png" width="1440" height="900" loading="lazy" alt="One friend's whole chat history open beside the list of friends, shown like a chat with names and times, and a teleport offer among the messages."></a>
+        <figcaption><b>Read it like a chat.</b> Scroll back through your whole history with one person, or jump to a date.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="#v-kp-friends" aria-label="Show this picture bigger"><img src="img/kp-friends.png" width="1440" height="900" loading="lazy" alt="The Friends tab with an A to Z list of friends, and beside it on one row the Conferences, Groups, System and Nearby tabs."></a>
+        <figcaption><b>Sorted for you.</b> Friends, conferences, groups, system notices and nearby chat each have a tab, with tidy rules you can change.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="#v-kp-nearby" aria-label="Show this picture bigger"><img src="img/kp-nearby.png" width="1440" height="900" loading="lazy" alt="The Nearby tab with one avatar's nearby chat open: several people talking during an evening on a pier."></a>
+        <figcaption><b>Nearby chat too.</b> What was said around you, with one row for each of your avatars.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="#v-kp-calendar" aria-label="Show this picture bigger"><img src="img/kp-calendar.png" width="1440" height="900" loading="lazy" alt="The calendar page showing December 2026 with friends' rezdays and anniversaries marked, and a list of what is coming up."></a>
+        <figcaption><b>Calendar.</b> Rezdays and "first talked" anniversaries, so you can say happy rezday on time.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="#v-kp-travel" aria-label="Show this picture bigger"><img src="img/kp-travel.png" width="1440" height="900" loading="lazy" alt="The travel page with two trips opened, each showing the place, how long the stay was and who may have been there."></a>
+        <figcaption><b>Travel.</b> Where you went and who may have been with you, built from your teleport history (Firestorm). Guesses are marked as guesses.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="#v-kp-backup" aria-label="Show this picture bigger"><img src="img/kp-backup.png" width="1440" height="900" loading="lazy" alt="The Storage and backup page in Settings, with a backup folder chosen, the Back up now button and a choice of automatic backups."></a>
+        <figcaption><b>Backup.</b> Copy your archive to another drive with one button, or let Keepsake do it every 7, 14 or 30 days while it is open. Every copy is checked.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="#v-kp-privacy" aria-label="Show this picture bigger"><img src="img/kp-privacy.png" width="1440" height="900" loading="lazy" alt="Keepsake's About page with the Your privacy box open."></a>
+        <figcaption><b>Privacy in plain words.</b> What it reads, what it keeps, and what never leaves your computer.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="#v-kp-pills" aria-label="Show this picture bigger"><img src="img/kp-pills.png" width="1440" height="900" loading="lazy" alt="The search box with the letters 'mar' typed, showing how many names, groups, conferences, system and nearby chats match, and the four friends found."></a>
+        <figcaption><b>Find a name fast.</b> Type a few letters and see which friends, groups, conferences and other chats match.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="#v-kp-system" aria-label="Show this picture bigger"><img src="img/kp-system.png" width="1440" height="900" loading="lazy" alt="The System tab with a list of notices that nobody typed, such as who came online and what was received."></a>
+        <figcaption><b>Notices kept apart.</b> Messages nobody typed get their own System tab, so Friends stays friends.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="#v-kp-updates" aria-label="Show this picture bigger"><img src="img/kp-updates.png" width="1440" height="900" loading="lazy" alt="The App updates box in Settings, with automatic checking switched off."></a>
+        <figcaption><b>Online only if you say so.</b> Keepsake checks for a new version only when you press the button or switch it on.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+
+
+<section id="privacy">
+  <div class="wrap">
+    <div class="panel">
+      <p class="eyebrow">Privacy</p>
+      <h2>Your chats stay yours</h2>
+      <p class="lede" style="margin-bottom:0">Your conversations are personal. Keepsake is built so they stay that way.</p>
+      <ul>
+        <li><b>Your chats never leave your computer.</b> No account, no sign-in, no telemetry, no ads.</li>
+        <li><b>Online only with your say-so.</b> Keepsake goes online only to check for a new version of the app. You press "Check for app update", or turn on "Auto check on app launch", which is off until you turn it on.</li>
+        <li><b>Your original logs are never touched.</b> Keepsake only reads them. It writes to its own archive folder, which you choose and can move. Keep that folder on your computer, not in a cloud folder such as OneDrive or Dropbox.</li>
+        <li><b>It only looks for chat logs.</b> When it scans a folder it sticks to files that look like chat logs, and it shows you what it found before reading anything.</li>
+        <li><b>Open source.</b> The code is public under the GNU GPL v3 or later, so anyone can check these promises.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="why-no-ai">
+  <div class="wrap">
+    <p class="eyebrow">Why no AI?</p>
+    <h2>Why Keepsake is so careful</h2>
+    <p class="lede">These are real conversations with real people. They trusted you with their words, often privately, and they can't speak up about where those words go.</p>
+    <p class="lede">That's why Keepsake has no AI search. An online AI would mean sending pieces of your chats to another company. Keepsake searches them right here on your computer instead. It may not guess what you meant, but it doesn't share their words either.</p>
+    <p class="lede" style="margin-bottom:0">Keeping them safe is partly up to you, too. Keepsake's saved copies are not encrypted, so look after your computer and your backups.</p>
+  </div>
+</section>
+
+<section id="viewers">
+  <div class="wrap">
+    <p class="eyebrow">Works with</p>
+    <h2>Your viewer, or the folder you point it at</h2>
+    <p class="lede">Keepsake reads the plain-text chat logs that viewers save. It can only archive what your viewer writes, so make sure chat logging is switched on in your viewer's chat settings.</p>
+    <div class="viewers">
+      <div class="viewer"><b>Firestorm</b><span class="pill">Tested</span><p>The main target, road-tested on archives years deep.</p></div>
+      <div class="viewer"><b>Second Life Viewer</b><span class="pill">Tested</span><p>The official viewer saves chats the same way, checked on a real install.</p></div>
+      <div class="viewer"><b>Aurora</b><span class="pill beta">Beta</span><p>Reads its chat folders, including the ones nested per grid. Aurora is still pre-1.0, so we keep the Beta tag.</p></div>
+      <div class="viewer"><b>Somewhere else</b><span class="pill">Your pick</span><p>Moved your logs, or kept old copies? Point Keepsake at the folder and tick what to bring in.</p></div>
+    </div>
+    <p class="note">Windows now, Mac coming soon. Firestorm, Aurora, the Second Life Viewer and the Second Life name belong to their own projects and owners; Keepsake is not affiliated with any of them.</p>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <div class="panel">
+      <span class="badge">Version 1.0</span>
+      <h2>Get Keepsake</h2>
+      <p class="lede" style="margin-bottom:0">Free and open source, for Windows. Mac coming soon. Download the ZIP and check it. Then extract it to a folder you will keep, such as <code>C:\Keepsake</code>, <b>not your Downloads folder</b>, and start Keepsake from there.</p>
+    <p><b>We can only vouch for downloads that come straight from our own GitHub page.</b> Use the button below.</p>
+      <div class="btns" style="margin-top:22px"><a class="btn primary" href="https://github.com/KaTara-Labs/keepsake/releases/latest">Download the current version</a><a class="btn" href="verify/index.html">Check your download</a><a class="btn" href="windows-warning/index.html">Why Windows warns you</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <p class="eyebrow">Questions</p>
+    <h2>Quick answers</h2>
+    <div class="faq" style="margin-top:24px">
+      <details><summary>Does Keepsake change or delete my chat logs?</summary><p>No. It only reads them. The archive lives in its own folder, and your originals stay exactly as your viewer left them.</p></details>
+      <details><summary>Does it need the internet or an account?</summary><p>No account. No internet needed either: it runs on your computer, in its own window. It only goes online to check for a new version, and only with your say-so. Your chats are never sent anywhere.</p></details>
+      <details><summary>My viewer doesn't seem to save chats. Can Keepsake help?</summary><p>Keepsake can only archive what your viewer writes to disk. Turn on chat logging in your viewer's chat settings, and it will have something to keep.</p></details>
+      <details><summary>How does search match words?</summary><p>Type a word and Keepsake also finds it inside longer words: <code>light</code> finds lighthouse too. Put it in quotes and it matches whole words only: <code>"light"</code> finds Light and light!, but not lighthouse. Capitals and accents don't matter.</p></details>
+      <details><summary>Can I keep my archive in OneDrive or Dropbox?</summary><p>Better not. Those services can get in the way while Keepsake is saving, and they put your chats in their cloud. Keepsake shows a pink warning if your archive or backup folder is in one. If your Documents folder is in a cloud folder, the setup guide suggests a folder on your computer instead.</p></details>
+      <details><summary>Will Windows warn me when I run it?</summary><p>Probably. Early releases are unsigned, so Windows may say the publisher is unknown. <a href="verify/index.html">Check your download</a> first, then read <a href="windows-warning/index.html">what the warning means</a>.</p></details>
+      <details><summary>How do I remove Keepsake and all its data?</summary><p>Keepsake can delete its own data, then you delete a few folders. <a href="windows-warning/index.html#remove">Follow the removal steps</a>.</p></details>
+      <details><summary>What about Mac?</summary><p>Coming soon. Windows is ready now.</p></details>
+      <details><summary>Is this connected to Linden Lab?</summary><p>No. Keepsake is an independent project by KaTara Labs. Second Life is a trademark of Linden Research, Inc.</p></details>
+    </div>
+    <div class="follow">Found a bug, or have an idea? <a href="https://github.com/KaTara-Labs/keepsake/issues/new/choose">Send feedback on GitHub</a>. You need a free GitHub account, and everything there is public. Never paste chat lines, names or pictures of your chats.</div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Made with tea and stubbornness by KaTara Labs · <a href="https://github.com/KaTara-Labs/keepsake">GitHub</a> · <a href="./index.html">Home</a></p>
+    <p><strong>Serious Technology. Questionable Applications.</strong></p>
+    <p>Not affiliated with Linden Lab. Second Life® is a trademark of Linden Research, Inc.</p>
+    <p>© 2026 KaTara Labs · All anomalies reserved.</p>
+    <p>Artwork and screenshots: all rights reserved.</p>
+  </div>
+</footer>
+  <a class="lb" id="v-kp-welcome" href="#closed" aria-label="Close the big picture"><img src="img/kp-welcome.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-chat" href="#closed" aria-label="Close the big picture"><img src="img/kp-chat.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-friends" href="#closed" aria-label="Close the big picture"><img src="img/kp-friends.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-nearby" href="#closed" aria-label="Close the big picture"><img src="img/kp-nearby.png" alt="" width="1440" height="900" loading="lazy"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-calendar" href="#closed" aria-label="Close the big picture"><img src="img/kp-calendar.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-travel" href="#closed" aria-label="Close the big picture"><img src="img/kp-travel.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-backup" href="#closed" aria-label="Close the big picture"><img src="img/kp-backup.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-privacy" href="#closed" aria-label="Close the big picture"><img src="img/kp-privacy.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-pills" href="#closed" aria-label="Close the big picture"><img src="img/kp-pills.png" alt="" width="1440" height="900" loading="lazy"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-system" href="#closed" aria-label="Close the big picture"><img src="img/kp-system.png" alt="" width="1440" height="900" loading="lazy"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-updates" href="#closed" aria-label="Close the big picture"><img src="img/kp-updates.png" alt="" width="1440" height="900" loading="lazy"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-look-rose" href="#closed" aria-label="Close the big picture"><img src="img/kp-look-rose.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-look-plum" href="#closed" aria-label="Close the big picture"><img src="img/kp-look-plum.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+  <a class="lb" id="v-kp-look-katara" href="#closed" aria-label="Close the big picture"><img src="img/kp-look-katara.png" alt="" width="1440" height="900"><span class="lbx">Close &#10005;</span></a>
+<script>
+(function () {
+  var box = document.querySelector('.looks-pick'), cmp = box && box.querySelector('.cmp');
+  if (!cmp) return;
+  var img = cmp.querySelector('.other'), tag = cmp.querySelector('.tag.r'), big = box.querySelector('.big-other');
+  var range = cmp.querySelector('input'), lead = box.querySelector('.lk-pills span');
+  var names = { plum: 'Plum', katara: 'KaTara Labs' };
+  function show(key) {
+    img.src = 'img/kp-look-' + key + '.png';
+    img.alt = "Keepsake's search page in the " + names[key] + ' look.';
+    tag.textContent = big.textContent = names[key];
+    big.href = '#v-kp-look-' + key;
+  }
+  Object.keys(names).forEach(function (key) {
+    document.getElementById('lk-' + key).addEventListener('change', function () { show(key); });
+  });
+  range.addEventListener('input', function () { cmp.style.setProperty('--pos', range.value + '%'); });
+  lead.textContent = 'Compare Rose with:';
+  document.getElementById('lk-plum').checked = true;
+  range.value = 50;
+  box.classList.add('js');
+})();
+</script>
+</body>
+</html>

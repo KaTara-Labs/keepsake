@@ -1,0 +1,3108 @@
+{
+ "decisions / ": [
+  {
+   "place": "system",
+   "auto": "system",
+   "key": "(___)_(___)",
+   "type": "im",
+   "name": "(___)_(___)",
+   "fold": "(___)_(___)",
+   "raw": [
+    "(___)_(___)"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "(___)_(___)"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-04",
+   "last": "2026-08-04",
+   "lines": 1,
+   "names": [
+    {
+     "name": "(___)_(___)",
+     "key": "(___)_(___)",
+     "lines": 1,
+     "first": "2026-08-04",
+     "last": "2026-08-04",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "hidden",
+   "auto": "friends",
+   "key": "___wren___",
+   "type": "im",
+   "name": "___Wren___",
+   "fold": "___wren___",
+   "raw": [
+    "___Wren___"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "___wren___"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-03",
+   "last": "2026-08-03",
+   "lines": 1,
+   "chosen": true,
+   "names": [
+    {
+     "name": "___Wren___",
+     "key": "___wren___",
+     "lines": 1,
+     "first": "2026-08-03",
+     "last": "2026-08-03",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "abby lark",
+   "type": "im",
+   "name": "𝓐bby Lark",
+   "fold": "abby lark",
+   "raw": [
+    "𝓐bby Lark"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "𝓐bby lark"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-02",
+   "last": "2026-11-02",
+   "lines": 1,
+   "names": [
+    {
+     "name": "𝓐bby Lark",
+     "key": "abby lark",
+     "lines": 1,
+     "first": "2026-11-02",
+     "last": "2026-11-02",
+     "reason": "main"
+    }
+   ],
+   "firstName": "𝓐bby"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "ada quill",
+   "type": "im",
+   "name": "Ada Quill",
+   "fold": "ada quill",
+   "raw": [
+    "Ada Quill-Wren’s Laptop",
+    "Ada Quill-2025-07 (conflicted)",
+    "Ada Quill"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "ada quill-wren’s laptop"
+    },
+    {
+     "type": "im",
+     "key": "ada quill-2025-07 (conflicted)"
+    },
+    {
+     "type": "im",
+     "key": "ada quill"
+    }
+   ],
+   "avatars": [
+    "other_avatar",
+    "wren_tester"
+   ],
+   "first": "2025-07-04",
+   "last": "2026-12-01",
+   "lines": 7,
+   "copies": 2,
+   "names": [
+    {
+     "name": "Ada Quill",
+     "key": "ada quill",
+     "lines": 3,
+     "first": "2026-11-01",
+     "last": "2026-11-03",
+     "reason": "main"
+    },
+    {
+     "name": "Ada Quill-Wren’s Laptop",
+     "key": "ada quill-wren’s laptop",
+     "lines": 3,
+     "first": "2026-10-01",
+     "last": "2026-12-01",
+     "reason": "copy",
+     "split": true
+    },
+    {
+     "name": "Ada Quill-2025-07 (conflicted)",
+     "key": "ada quill-2025-07 (conflicted)",
+     "lines": 1,
+     "first": "2025-07-04",
+     "last": "2025-07-04",
+     "reason": "copy",
+     "split": true
+    }
+   ],
+   "firstName": "Ada",
+   "nicknames": [
+    "Addy"
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "bram oakes",
+   "type": "im",
+   "name": "Bram Oakes",
+   "fold": "bram oakes",
+   "raw": [
+    "Bram Oakes-Studio Nine",
+    "Bram Oakes"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes-studio nine"
+    },
+    {
+     "type": "im",
+     "key": "bram oakes"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-02-01",
+   "last": "2026-03-01",
+   "lines": 3,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Bram Oakes",
+     "key": "bram oakes",
+     "lines": 1,
+     "first": "2026-03-01",
+     "last": "2026-03-01",
+     "reason": "main"
+    },
+    {
+     "name": "Bram Oakes-Studio Nine",
+     "key": "bram oakes-studio nine",
+     "lines": 2,
+     "first": "2026-02-01",
+     "last": "2026-02-09",
+     "reason": "copy",
+     "learnt": true,
+     "split": true
+    }
+   ],
+   "firstName": "Bram"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "type": "im",
+   "name": "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "fold": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "raw": [
+    "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-20",
+   "last": "2026-11-20",
+   "lines": 3,
+   "names": [
+    {
+     "name": "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+     "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+     "lines": 3,
+     "first": "2026-11-20",
+     "last": "2026-11-20",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Bram",
+    "Juno"
+   ],
+   "tail": "02ada4"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "type": "im",
+   "name": "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "fold": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "raw": [
+    "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-20",
+   "last": "2026-11-20",
+   "lines": 2,
+   "names": [
+    {
+     "name": "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+     "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+     "lines": 2,
+     "first": "2026-11-20",
+     "last": "2026-11-20",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Bram",
+    "Juno"
+   ],
+   "tail": "9f00e1"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "cleo marsh",
+   "type": "im",
+   "name": "Cleo Marsh",
+   "fold": "cleo marsh",
+   "raw": [
+    "Cleo Marsh - Attic Box",
+    "Cleo Marsh"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "cleo marsh - attic box"
+    },
+    {
+     "type": "im",
+     "key": "cleo marsh"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-06-01",
+   "last": "2026-06-02",
+   "lines": 2,
+   "merged": [
+    {
+     "key": "cleo marsh - attic box",
+     "name": "Cleo Marsh - Attic Box"
+    }
+   ],
+   "names": [
+    {
+     "name": "Cleo Marsh",
+     "key": "cleo marsh",
+     "lines": 1,
+     "first": "2026-06-01",
+     "last": "2026-06-01",
+     "reason": "main"
+    },
+    {
+     "name": "Cleo Marsh - Attic Box",
+     "key": "cleo marsh - attic box",
+     "lines": 1,
+     "first": "2026-06-02",
+     "last": "2026-06-02",
+     "reason": "answered",
+     "split": true
+    }
+   ],
+   "firstName": "Cleo"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "conference 7a2b9c1d",
+   "type": "conference",
+   "name": "Conference 7a2b9c1d",
+   "fold": "conference 7a2b9c1d",
+   "raw": [
+    "Conference 7a2b9c1d"
+   ],
+   "members": [
+    {
+     "type": "conference",
+     "key": "conference 7a2b9c1d"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-11",
+   "last": "2026-11-11",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Conference 7a2b9c1d",
+     "key": "conference 7a2b9c1d",
+     "lines": 1,
+     "first": "2026-11-11",
+     "last": "2026-11-11",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Juno"
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "dov ashcombe",
+   "type": "im",
+   "name": "Dov Ashcombe",
+   "fold": "dov ashcombe",
+   "raw": [
+    "Dov Ashcombe"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "dov ashcombe"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-03",
+   "last": "2026-11-03",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Dov Ashcombe",
+     "key": "dov ashcombe",
+     "lines": 1,
+     "first": "2026-11-03",
+     "last": "2026-11-03",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Dov"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "elise thorne",
+   "type": "im",
+   "name": "Élise Thorne",
+   "fold": "elise thorne",
+   "raw": [
+    "Élise Thorne"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "élise thorne"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-01",
+   "last": "2026-11-01",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Élise Thorne",
+     "key": "elise thorne",
+     "lines": 1,
+     "first": "2026-11-01",
+     "last": "2026-11-01",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Élise"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "fern oakridge",
+   "type": "im",
+   "name": "Fern Oakridge",
+   "fold": "fern oakridge",
+   "raw": [
+    "Fern Oakridge"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "fern oakridge"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-04",
+   "last": "2026-11-04",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Fern Oakridge",
+     "key": "fern oakridge",
+     "lines": 1,
+     "first": "2026-11-04",
+     "last": "2026-11-04",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Fern"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "type": "im",
+   "name": "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "fold": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "raw": [
+    "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-10-15",
+   "last": "2026-10-15",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+     "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+     "lines": 1,
+     "first": "2026-10-15",
+     "last": "2026-10-15",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Fern"
+   ]
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "harbour club",
+   "type": "group",
+   "name": "Harbour Club",
+   "fold": "harbour club",
+   "raw": [
+    "Harbour Club"
+   ],
+   "members": [
+    {
+     "type": "group",
+     "key": "harbour club"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-10",
+   "last": "2026-11-10",
+   "lines": 2,
+   "names": [
+    {
+     "name": "Harbour Club",
+     "key": "harbour club",
+     "lines": 2,
+     "first": "2026-11-10",
+     "last": "2026-11-10",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "nearby",
+   "auto": "nearby",
+   "key": "nearby chat/ivy_quillon",
+   "type": "nearby",
+   "name": "Ivy Quillon's nearby chat",
+   "fold": "ivy quillon's nearby chat",
+   "raw": [
+    "Nearby chat"
+   ],
+   "members": [
+    {
+     "type": "nearby",
+     "key": "nearby chat",
+     "avatar": "ivy_quillon"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-12",
+   "last": "2026-11-12",
+   "lines": 3,
+   "names": [
+    {
+     "name": "Ivy Quillon's nearby chat",
+     "key": "nearby chat/ivy_quillon",
+     "lines": 3,
+     "first": "2026-11-12",
+     "last": "2026-11-12",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "lantern club",
+   "type": "group",
+   "name": "Lantern Club",
+   "fold": "lantern club",
+   "raw": [
+    "Lantern Club (group) (group)-2026-01-Studio9",
+    "Lantern Club"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "lantern club (group) (group)-2026-01-studio9"
+    },
+    {
+     "type": "group",
+     "key": "lantern club"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-01-05",
+   "last": "2026-11-06",
+   "lines": 4,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Lantern Club",
+     "key": "lantern club",
+     "lines": 2,
+     "first": "2026-11-05",
+     "last": "2026-11-06",
+     "reason": "main"
+    },
+    {
+     "name": "Lantern Club (group) (group)-2026-01-Studio9",
+     "key": "lantern club (group) (group)-2026-01-studio9",
+     "lines": 2,
+     "first": "2026-01-05",
+     "last": "2026-01-06",
+     "reason": "copy",
+     "split": true
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "marlow finch",
+   "type": "im",
+   "name": "Marlow Finch",
+   "fold": "marlow finch",
+   "raw": [
+    "Marlow Finch",
+    "marlow.finch"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "marlow finch"
+    },
+    {
+     "type": "im",
+     "key": "marlow.finch"
+    }
+   ],
+   "avatars": [
+    "basil_moorcroft",
+    "ivy_quillon",
+    "wren_tester"
+   ],
+   "first": "2026-04-01",
+   "last": "2026-11-26",
+   "lines": 9,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Marlow Finch",
+     "key": "marlow finch",
+     "lines": 8,
+     "first": "2026-04-02",
+     "last": "2026-11-26",
+     "reason": "main"
+    },
+    {
+     "name": "marlow.finch",
+     "key": "marlow.finch",
+     "lines": 1,
+     "first": "2026-04-01",
+     "last": "2026-04-01",
+     "reason": "names",
+     "split": true
+    }
+   ],
+   "firstName": "Marlow"
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "moth guild - vip",
+   "type": "group",
+   "name": "Moth Guild - VIP",
+   "fold": "moth guild - vip",
+   "raw": [
+    "Moth Guild - VIP"
+   ],
+   "members": [
+    {
+     "type": "group",
+     "key": "moth guild - vip"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-07",
+   "last": "2026-11-07",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Moth Guild - VIP",
+     "key": "moth guild - vip",
+     "lines": 1,
+     "first": "2026-11-07",
+     "last": "2026-11-07",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "near miss",
+   "type": "im",
+   "name": "Near Miss",
+   "fold": "near miss",
+   "raw": [
+    "Near Miss-Unknownbox",
+    "Near Miss"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "near miss-unknownbox"
+    },
+    {
+     "type": "im",
+     "key": "near miss"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-01",
+   "last": "2026-08-02",
+   "lines": 2,
+   "merged": [
+    {
+     "key": "near miss-unknownbox",
+     "name": "Near Miss-Unknownbox"
+    }
+   ],
+   "names": [
+    {
+     "name": "Near Miss",
+     "key": "near miss",
+     "lines": 1,
+     "first": "2026-08-01",
+     "last": "2026-08-01",
+     "reason": "main"
+    },
+    {
+     "name": "Near Miss-Unknownbox",
+     "key": "near miss-unknownbox",
+     "lines": 1,
+     "first": "2026-08-02",
+     "last": "2026-08-02",
+     "reason": "merged",
+     "split": true
+    }
+   ],
+   "firstName": "Near"
+  },
+  {
+   "place": "groups",
+   "auto": "friends",
+   "key": "orphan vale",
+   "type": "im",
+   "name": "Orphan Vale",
+   "fold": "orphan vale",
+   "raw": [
+    "Orphan Vale-Studio9",
+    "Orphan Vale-Wren's Laptop"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "orphan vale-studio9"
+    },
+    {
+     "type": "im",
+     "key": "orphan vale-wren's laptop"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-09-01",
+   "last": "2026-09-02",
+   "lines": 2,
+   "chosen": true,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Orphan Vale-Studio9",
+     "key": "orphan vale-studio9",
+     "lines": 1,
+     "first": "2026-09-01",
+     "last": "2026-09-01",
+     "reason": "main"
+    },
+    {
+     "name": "Orphan Vale-Wren's Laptop",
+     "key": "orphan vale-wren's laptop",
+     "lines": 1,
+     "first": "2026-09-02",
+     "last": "2026-09-02",
+     "reason": "copy",
+     "split": true
+    }
+   ]
+  },
+  {
+   "place": "system",
+   "auto": "system",
+   "key": "q123z",
+   "type": "im",
+   "name": "Q123Z",
+   "fold": "q123z",
+   "raw": [
+    "Q123Z"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "q123z"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-05",
+   "last": "2026-08-05",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Q123Z",
+     "key": "q123z",
+     "lines": 1,
+     "first": "2026-08-05",
+     "last": "2026-08-05",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "quinn harlow",
+   "type": "im",
+   "name": "Quinn Harlow",
+   "fold": "quinn harlow",
+   "raw": [
+    "Quinn Harlow"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "quinn harlow"
+    }
+   ],
+   "avatars": [
+    "basil_moorcroft"
+   ],
+   "first": "2026-11-05",
+   "last": "2026-11-05",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Quinn Harlow",
+     "key": "quinn harlow",
+     "lines": 1,
+     "first": "2026-11-05",
+     "last": "2026-11-05",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Quinn"
+  }
+ ],
+ "decisions / wren_tester": [
+  {
+   "place": "system",
+   "auto": "system",
+   "key": "(___)_(___)",
+   "type": "im",
+   "name": "(___)_(___)",
+   "fold": "(___)_(___)",
+   "raw": [
+    "(___)_(___)"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "(___)_(___)"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-04",
+   "last": "2026-08-04",
+   "lines": 1,
+   "names": [
+    {
+     "name": "(___)_(___)",
+     "key": "(___)_(___)",
+     "lines": 1,
+     "first": "2026-08-04",
+     "last": "2026-08-04",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "hidden",
+   "auto": "friends",
+   "key": "___wren___",
+   "type": "im",
+   "name": "___Wren___",
+   "fold": "___wren___",
+   "raw": [
+    "___Wren___"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "___wren___"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-03",
+   "last": "2026-08-03",
+   "lines": 1,
+   "chosen": true,
+   "names": [
+    {
+     "name": "___Wren___",
+     "key": "___wren___",
+     "lines": 1,
+     "first": "2026-08-03",
+     "last": "2026-08-03",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "ada quill",
+   "type": "im",
+   "name": "Ada Quill",
+   "fold": "ada quill",
+   "raw": [
+    "Ada Quill-Wren’s Laptop",
+    "Ada Quill-2025-07 (conflicted)",
+    "Ada Quill"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "ada quill-wren’s laptop"
+    },
+    {
+     "type": "im",
+     "key": "ada quill-2025-07 (conflicted)"
+    },
+    {
+     "type": "im",
+     "key": "ada quill"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2025-07-04",
+   "last": "2026-11-03",
+   "lines": 6,
+   "copies": 2,
+   "names": [
+    {
+     "name": "Ada Quill",
+     "key": "ada quill",
+     "lines": 3,
+     "first": "2026-11-01",
+     "last": "2026-11-03",
+     "reason": "main"
+    },
+    {
+     "name": "Ada Quill-Wren’s Laptop",
+     "key": "ada quill-wren’s laptop",
+     "lines": 2,
+     "first": "2026-10-01",
+     "last": "2026-10-02",
+     "reason": "copy",
+     "split": true
+    },
+    {
+     "name": "Ada Quill-2025-07 (conflicted)",
+     "key": "ada quill-2025-07 (conflicted)",
+     "lines": 1,
+     "first": "2025-07-04",
+     "last": "2025-07-04",
+     "reason": "copy",
+     "split": true
+    }
+   ],
+   "firstName": "Ada",
+   "nicknames": [
+    "Addy"
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "bram oakes",
+   "type": "im",
+   "name": "Bram Oakes",
+   "fold": "bram oakes",
+   "raw": [
+    "Bram Oakes-Studio Nine",
+    "Bram Oakes"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes-studio nine"
+    },
+    {
+     "type": "im",
+     "key": "bram oakes"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-02-01",
+   "last": "2026-03-01",
+   "lines": 3,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Bram Oakes",
+     "key": "bram oakes",
+     "lines": 1,
+     "first": "2026-03-01",
+     "last": "2026-03-01",
+     "reason": "main"
+    },
+    {
+     "name": "Bram Oakes-Studio Nine",
+     "key": "bram oakes-studio nine",
+     "lines": 2,
+     "first": "2026-02-01",
+     "last": "2026-02-09",
+     "reason": "copy",
+     "learnt": true,
+     "split": true
+    }
+   ],
+   "firstName": "Bram"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "type": "im",
+   "name": "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "fold": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "raw": [
+    "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-20",
+   "last": "2026-11-20",
+   "lines": 3,
+   "names": [
+    {
+     "name": "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+     "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+     "lines": 3,
+     "first": "2026-11-20",
+     "last": "2026-11-20",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Bram",
+    "Juno"
+   ],
+   "tail": "02ada4"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "type": "im",
+   "name": "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "fold": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "raw": [
+    "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-20",
+   "last": "2026-11-20",
+   "lines": 2,
+   "names": [
+    {
+     "name": "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+     "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+     "lines": 2,
+     "first": "2026-11-20",
+     "last": "2026-11-20",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Bram",
+    "Juno"
+   ],
+   "tail": "9f00e1"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "cleo marsh",
+   "type": "im",
+   "name": "Cleo Marsh",
+   "fold": "cleo marsh",
+   "raw": [
+    "Cleo Marsh - Attic Box",
+    "Cleo Marsh"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "cleo marsh - attic box"
+    },
+    {
+     "type": "im",
+     "key": "cleo marsh"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-06-01",
+   "last": "2026-06-02",
+   "lines": 2,
+   "merged": [
+    {
+     "key": "cleo marsh - attic box",
+     "name": "Cleo Marsh - Attic Box"
+    }
+   ],
+   "names": [
+    {
+     "name": "Cleo Marsh",
+     "key": "cleo marsh",
+     "lines": 1,
+     "first": "2026-06-01",
+     "last": "2026-06-01",
+     "reason": "main"
+    },
+    {
+     "name": "Cleo Marsh - Attic Box",
+     "key": "cleo marsh - attic box",
+     "lines": 1,
+     "first": "2026-06-02",
+     "last": "2026-06-02",
+     "reason": "answered",
+     "split": true
+    }
+   ],
+   "firstName": "Cleo"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "type": "im",
+   "name": "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "fold": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "raw": [
+    "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-10-15",
+   "last": "2026-10-15",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+     "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+     "lines": 1,
+     "first": "2026-10-15",
+     "last": "2026-10-15",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Fern"
+   ]
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "lantern club",
+   "type": "group",
+   "name": "Lantern Club",
+   "fold": "lantern club",
+   "raw": [
+    "Lantern Club (group) (group)-2026-01-Studio9",
+    "Lantern Club"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "lantern club (group) (group)-2026-01-studio9"
+    },
+    {
+     "type": "group",
+     "key": "lantern club"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-01-05",
+   "last": "2026-11-06",
+   "lines": 4,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Lantern Club",
+     "key": "lantern club",
+     "lines": 2,
+     "first": "2026-11-05",
+     "last": "2026-11-06",
+     "reason": "main"
+    },
+    {
+     "name": "Lantern Club (group) (group)-2026-01-Studio9",
+     "key": "lantern club (group) (group)-2026-01-studio9",
+     "lines": 2,
+     "first": "2026-01-05",
+     "last": "2026-01-06",
+     "reason": "copy",
+     "split": true
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "marlow finch",
+   "type": "im",
+   "name": "Marlow Finch",
+   "fold": "marlow finch",
+   "raw": [
+    "Marlow Finch",
+    "marlow.finch"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "marlow finch"
+    },
+    {
+     "type": "im",
+     "key": "marlow.finch"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-04-01",
+   "last": "2026-04-03",
+   "lines": 3,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Marlow Finch",
+     "key": "marlow finch",
+     "lines": 2,
+     "first": "2026-04-02",
+     "last": "2026-04-03",
+     "reason": "main"
+    },
+    {
+     "name": "marlow.finch",
+     "key": "marlow.finch",
+     "lines": 1,
+     "first": "2026-04-01",
+     "last": "2026-04-01",
+     "reason": "names",
+     "split": true
+    }
+   ],
+   "firstName": "Marlow"
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "moth guild - vip",
+   "type": "group",
+   "name": "Moth Guild - VIP",
+   "fold": "moth guild - vip",
+   "raw": [
+    "Moth Guild - VIP"
+   ],
+   "members": [
+    {
+     "type": "group",
+     "key": "moth guild - vip"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-07",
+   "last": "2026-11-07",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Moth Guild - VIP",
+     "key": "moth guild - vip",
+     "lines": 1,
+     "first": "2026-11-07",
+     "last": "2026-11-07",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "near miss",
+   "type": "im",
+   "name": "Near Miss",
+   "fold": "near miss",
+   "raw": [
+    "Near Miss-Unknownbox",
+    "Near Miss"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "near miss-unknownbox"
+    },
+    {
+     "type": "im",
+     "key": "near miss"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-01",
+   "last": "2026-08-02",
+   "lines": 2,
+   "merged": [
+    {
+     "key": "near miss-unknownbox",
+     "name": "Near Miss-Unknownbox"
+    }
+   ],
+   "names": [
+    {
+     "name": "Near Miss",
+     "key": "near miss",
+     "lines": 1,
+     "first": "2026-08-01",
+     "last": "2026-08-01",
+     "reason": "main"
+    },
+    {
+     "name": "Near Miss-Unknownbox",
+     "key": "near miss-unknownbox",
+     "lines": 1,
+     "first": "2026-08-02",
+     "last": "2026-08-02",
+     "reason": "merged",
+     "split": true
+    }
+   ],
+   "firstName": "Near"
+  },
+  {
+   "place": "groups",
+   "auto": "friends",
+   "key": "orphan vale",
+   "type": "im",
+   "name": "Orphan Vale",
+   "fold": "orphan vale",
+   "raw": [
+    "Orphan Vale-Studio9",
+    "Orphan Vale-Wren's Laptop"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "orphan vale-studio9"
+    },
+    {
+     "type": "im",
+     "key": "orphan vale-wren's laptop"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-09-01",
+   "last": "2026-09-02",
+   "lines": 2,
+   "chosen": true,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Orphan Vale-Studio9",
+     "key": "orphan vale-studio9",
+     "lines": 1,
+     "first": "2026-09-01",
+     "last": "2026-09-01",
+     "reason": "main"
+    },
+    {
+     "name": "Orphan Vale-Wren's Laptop",
+     "key": "orphan vale-wren's laptop",
+     "lines": 1,
+     "first": "2026-09-02",
+     "last": "2026-09-02",
+     "reason": "copy",
+     "split": true
+    }
+   ]
+  },
+  {
+   "place": "system",
+   "auto": "system",
+   "key": "q123z",
+   "type": "im",
+   "name": "Q123Z",
+   "fold": "q123z",
+   "raw": [
+    "Q123Z"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "q123z"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-05",
+   "last": "2026-08-05",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Q123Z",
+     "key": "q123z",
+     "lines": 1,
+     "first": "2026-08-05",
+     "last": "2026-08-05",
+     "reason": "main"
+    }
+   ]
+  }
+ ],
+ "no decisions / ": [
+  {
+   "place": "system",
+   "auto": "system",
+   "key": "(___)_(___)",
+   "type": "im",
+   "name": "(___)_(___)",
+   "fold": "(___)_(___)",
+   "raw": [
+    "(___)_(___)"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "(___)_(___)"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-04",
+   "last": "2026-08-04",
+   "lines": 1,
+   "names": [
+    {
+     "name": "(___)_(___)",
+     "key": "(___)_(___)",
+     "lines": 1,
+     "first": "2026-08-04",
+     "last": "2026-08-04",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "___wren___",
+   "type": "im",
+   "name": "___Wren___",
+   "fold": "___wren___",
+   "raw": [
+    "___Wren___"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "___wren___"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-03",
+   "last": "2026-08-03",
+   "lines": 1,
+   "names": [
+    {
+     "name": "___Wren___",
+     "key": "___wren___",
+     "lines": 1,
+     "first": "2026-08-03",
+     "last": "2026-08-03",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Wren"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "abby lark",
+   "type": "im",
+   "name": "𝓐bby Lark",
+   "fold": "abby lark",
+   "raw": [
+    "𝓐bby Lark"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "𝓐bby lark"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-02",
+   "last": "2026-11-02",
+   "lines": 1,
+   "names": [
+    {
+     "name": "𝓐bby Lark",
+     "key": "abby lark",
+     "lines": 1,
+     "first": "2026-11-02",
+     "last": "2026-11-02",
+     "reason": "main"
+    }
+   ],
+   "firstName": "𝓐bby"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "ada quill",
+   "type": "im",
+   "name": "Ada Quill",
+   "fold": "ada quill",
+   "raw": [
+    "Ada Quill-Wren’s Laptop",
+    "Ada Quill-2025-07 (conflicted)",
+    "Ada Quill"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "ada quill-wren’s laptop"
+    },
+    {
+     "type": "im",
+     "key": "ada quill-2025-07 (conflicted)"
+    },
+    {
+     "type": "im",
+     "key": "ada quill"
+    }
+   ],
+   "avatars": [
+    "other_avatar",
+    "wren_tester"
+   ],
+   "first": "2025-07-04",
+   "last": "2026-12-01",
+   "lines": 7,
+   "copies": 2,
+   "names": [
+    {
+     "name": "Ada Quill",
+     "key": "ada quill",
+     "lines": 3,
+     "first": "2026-11-01",
+     "last": "2026-11-03",
+     "reason": "main"
+    },
+    {
+     "name": "Ada Quill-Wren’s Laptop",
+     "key": "ada quill-wren’s laptop",
+     "lines": 3,
+     "first": "2026-10-01",
+     "last": "2026-12-01",
+     "reason": "copy",
+     "split": true
+    },
+    {
+     "name": "Ada Quill-2025-07 (conflicted)",
+     "key": "ada quill-2025-07 (conflicted)",
+     "lines": 1,
+     "first": "2025-07-04",
+     "last": "2025-07-04",
+     "reason": "copy",
+     "split": true
+    }
+   ],
+   "firstName": "Ada"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "bram oakes",
+   "type": "im",
+   "name": "Bram Oakes",
+   "fold": "bram oakes",
+   "raw": [
+    "Bram Oakes"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-03-01",
+   "last": "2026-03-01",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Bram Oakes",
+     "key": "bram oakes",
+     "lines": 1,
+     "first": "2026-03-01",
+     "last": "2026-03-01",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Bram"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "type": "im",
+   "name": "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "fold": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "raw": [
+    "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-20",
+   "last": "2026-11-20",
+   "lines": 3,
+   "names": [
+    {
+     "name": "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+     "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+     "lines": 3,
+     "first": "2026-11-20",
+     "last": "2026-11-20",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Bram",
+    "Juno"
+   ],
+   "tail": "02ada4"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "type": "im",
+   "name": "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "fold": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "raw": [
+    "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-20",
+   "last": "2026-11-20",
+   "lines": 2,
+   "names": [
+    {
+     "name": "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+     "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+     "lines": 2,
+     "first": "2026-11-20",
+     "last": "2026-11-20",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Bram",
+    "Juno"
+   ],
+   "tail": "9f00e1"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "bram oakes-studio nine",
+   "type": "im",
+   "name": "Bram Oakes-Studio Nine",
+   "fold": "bram oakes-studio nine",
+   "raw": [
+    "Bram Oakes-Studio Nine"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes-studio nine"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-02-01",
+   "last": "2026-02-09",
+   "lines": 2,
+   "names": [
+    {
+     "name": "Bram Oakes-Studio Nine",
+     "key": "bram oakes-studio nine",
+     "lines": 2,
+     "first": "2026-02-01",
+     "last": "2026-02-09",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Bram"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "cleo marsh",
+   "type": "im",
+   "name": "Cleo Marsh",
+   "fold": "cleo marsh",
+   "raw": [
+    "Cleo Marsh"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "cleo marsh"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-06-01",
+   "last": "2026-06-01",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Cleo Marsh",
+     "key": "cleo marsh",
+     "lines": 1,
+     "first": "2026-06-01",
+     "last": "2026-06-01",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Cleo"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "cleo marsh - attic box",
+   "type": "im",
+   "name": "Cleo Marsh - Attic Box",
+   "fold": "cleo marsh - attic box",
+   "raw": [
+    "Cleo Marsh - Attic Box"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "cleo marsh - attic box"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-06-02",
+   "last": "2026-06-02",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Cleo Marsh - Attic Box",
+     "key": "cleo marsh - attic box",
+     "lines": 1,
+     "first": "2026-06-02",
+     "last": "2026-06-02",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Cleo"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "conference 7a2b9c1d",
+   "type": "conference",
+   "name": "Conference 7a2b9c1d",
+   "fold": "conference 7a2b9c1d",
+   "raw": [
+    "Conference 7a2b9c1d"
+   ],
+   "members": [
+    {
+     "type": "conference",
+     "key": "conference 7a2b9c1d"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-11",
+   "last": "2026-11-11",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Conference 7a2b9c1d",
+     "key": "conference 7a2b9c1d",
+     "lines": 1,
+     "first": "2026-11-11",
+     "last": "2026-11-11",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Juno"
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "dov ashcombe",
+   "type": "im",
+   "name": "Dov Ashcombe",
+   "fold": "dov ashcombe",
+   "raw": [
+    "Dov Ashcombe"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "dov ashcombe"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-03",
+   "last": "2026-11-03",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Dov Ashcombe",
+     "key": "dov ashcombe",
+     "lines": 1,
+     "first": "2026-11-03",
+     "last": "2026-11-03",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Dov"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "elise thorne",
+   "type": "im",
+   "name": "Élise Thorne",
+   "fold": "elise thorne",
+   "raw": [
+    "Élise Thorne"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "élise thorne"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-01",
+   "last": "2026-11-01",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Élise Thorne",
+     "key": "elise thorne",
+     "lines": 1,
+     "first": "2026-11-01",
+     "last": "2026-11-01",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Élise"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "fern oakridge",
+   "type": "im",
+   "name": "Fern Oakridge",
+   "fold": "fern oakridge",
+   "raw": [
+    "Fern Oakridge"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "fern oakridge"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-04",
+   "last": "2026-11-04",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Fern Oakridge",
+     "key": "fern oakridge",
+     "lines": 1,
+     "first": "2026-11-04",
+     "last": "2026-11-04",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Fern"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "type": "im",
+   "name": "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "fold": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "raw": [
+    "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-10-15",
+   "last": "2026-10-15",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+     "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+     "lines": 1,
+     "first": "2026-10-15",
+     "last": "2026-10-15",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Fern"
+   ]
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "harbour club",
+   "type": "group",
+   "name": "Harbour Club",
+   "fold": "harbour club",
+   "raw": [
+    "Harbour Club"
+   ],
+   "members": [
+    {
+     "type": "group",
+     "key": "harbour club"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-10",
+   "last": "2026-11-10",
+   "lines": 2,
+   "names": [
+    {
+     "name": "Harbour Club",
+     "key": "harbour club",
+     "lines": 2,
+     "first": "2026-11-10",
+     "last": "2026-11-10",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "nearby",
+   "auto": "nearby",
+   "key": "nearby chat/ivy_quillon",
+   "type": "nearby",
+   "name": "Ivy Quillon's nearby chat",
+   "fold": "ivy quillon's nearby chat",
+   "raw": [
+    "Nearby chat"
+   ],
+   "members": [
+    {
+     "type": "nearby",
+     "key": "nearby chat",
+     "avatar": "ivy_quillon"
+    }
+   ],
+   "avatars": [
+    "ivy_quillon"
+   ],
+   "first": "2026-11-12",
+   "last": "2026-11-12",
+   "lines": 3,
+   "names": [
+    {
+     "name": "Ivy Quillon's nearby chat",
+     "key": "nearby chat/ivy_quillon",
+     "lines": 3,
+     "first": "2026-11-12",
+     "last": "2026-11-12",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "lantern club",
+   "type": "group",
+   "name": "Lantern Club",
+   "fold": "lantern club",
+   "raw": [
+    "Lantern Club (group) (group)-2026-01-Studio9",
+    "Lantern Club"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "lantern club (group) (group)-2026-01-studio9"
+    },
+    {
+     "type": "group",
+     "key": "lantern club"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-01-05",
+   "last": "2026-11-06",
+   "lines": 4,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Lantern Club",
+     "key": "lantern club",
+     "lines": 2,
+     "first": "2026-11-05",
+     "last": "2026-11-06",
+     "reason": "main"
+    },
+    {
+     "name": "Lantern Club (group) (group)-2026-01-Studio9",
+     "key": "lantern club (group) (group)-2026-01-studio9",
+     "lines": 2,
+     "first": "2026-01-05",
+     "last": "2026-01-06",
+     "reason": "copy",
+     "split": true
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "marlow finch",
+   "type": "im",
+   "name": "Marlow Finch",
+   "fold": "marlow finch",
+   "raw": [
+    "Marlow Finch",
+    "marlow.finch"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "marlow finch"
+    },
+    {
+     "type": "im",
+     "key": "marlow.finch"
+    }
+   ],
+   "avatars": [
+    "basil_moorcroft",
+    "ivy_quillon",
+    "wren_tester"
+   ],
+   "first": "2026-04-01",
+   "last": "2026-11-26",
+   "lines": 9,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Marlow Finch",
+     "key": "marlow finch",
+     "lines": 8,
+     "first": "2026-04-02",
+     "last": "2026-11-26",
+     "reason": "main"
+    },
+    {
+     "name": "marlow.finch",
+     "key": "marlow.finch",
+     "lines": 1,
+     "first": "2026-04-01",
+     "last": "2026-04-01",
+     "reason": "names",
+     "split": true
+    }
+   ],
+   "firstName": "Marlow"
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "moth guild - vip",
+   "type": "group",
+   "name": "Moth Guild - VIP",
+   "fold": "moth guild - vip",
+   "raw": [
+    "Moth Guild - VIP"
+   ],
+   "members": [
+    {
+     "type": "group",
+     "key": "moth guild - vip"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-07",
+   "last": "2026-11-07",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Moth Guild - VIP",
+     "key": "moth guild - vip",
+     "lines": 1,
+     "first": "2026-11-07",
+     "last": "2026-11-07",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "near miss",
+   "type": "im",
+   "name": "Near Miss",
+   "fold": "near miss",
+   "raw": [
+    "Near Miss"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "near miss"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-01",
+   "last": "2026-08-01",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Near Miss",
+     "key": "near miss",
+     "lines": 1,
+     "first": "2026-08-01",
+     "last": "2026-08-01",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Near"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "near miss-unknownbox",
+   "type": "im",
+   "name": "Near Miss-Unknownbox",
+   "fold": "near miss-unknownbox",
+   "raw": [
+    "Near Miss-Unknownbox"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "near miss-unknownbox"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-02",
+   "last": "2026-08-02",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Near Miss-Unknownbox",
+     "key": "near miss-unknownbox",
+     "lines": 1,
+     "first": "2026-08-02",
+     "last": "2026-08-02",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Near"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "orphan vale",
+   "type": "im",
+   "name": "Orphan Vale",
+   "fold": "orphan vale",
+   "raw": [
+    "Orphan Vale-Studio9",
+    "Orphan Vale-Wren's Laptop"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "orphan vale-studio9"
+    },
+    {
+     "type": "im",
+     "key": "orphan vale-wren's laptop"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-09-01",
+   "last": "2026-09-02",
+   "lines": 2,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Orphan Vale-Studio9",
+     "key": "orphan vale-studio9",
+     "lines": 1,
+     "first": "2026-09-01",
+     "last": "2026-09-01",
+     "reason": "main"
+    },
+    {
+     "name": "Orphan Vale-Wren's Laptop",
+     "key": "orphan vale-wren's laptop",
+     "lines": 1,
+     "first": "2026-09-02",
+     "last": "2026-09-02",
+     "reason": "copy",
+     "split": true
+    }
+   ],
+   "firstName": "Orphan"
+  },
+  {
+   "place": "system",
+   "auto": "system",
+   "key": "q123z",
+   "type": "im",
+   "name": "Q123Z",
+   "fold": "q123z",
+   "raw": [
+    "Q123Z"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "q123z"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-05",
+   "last": "2026-08-05",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Q123Z",
+     "key": "q123z",
+     "lines": 1,
+     "first": "2026-08-05",
+     "last": "2026-08-05",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "quinn harlow",
+   "type": "im",
+   "name": "Quinn Harlow",
+   "fold": "quinn harlow",
+   "raw": [
+    "Quinn Harlow"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "quinn harlow"
+    }
+   ],
+   "avatars": [
+    "basil_moorcroft"
+   ],
+   "first": "2026-11-05",
+   "last": "2026-11-05",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Quinn Harlow",
+     "key": "quinn harlow",
+     "lines": 1,
+     "first": "2026-11-05",
+     "last": "2026-11-05",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Quinn"
+  }
+ ],
+ "no decisions / wren_tester": [
+  {
+   "place": "system",
+   "auto": "system",
+   "key": "(___)_(___)",
+   "type": "im",
+   "name": "(___)_(___)",
+   "fold": "(___)_(___)",
+   "raw": [
+    "(___)_(___)"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "(___)_(___)"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-04",
+   "last": "2026-08-04",
+   "lines": 1,
+   "names": [
+    {
+     "name": "(___)_(___)",
+     "key": "(___)_(___)",
+     "lines": 1,
+     "first": "2026-08-04",
+     "last": "2026-08-04",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "___wren___",
+   "type": "im",
+   "name": "___Wren___",
+   "fold": "___wren___",
+   "raw": [
+    "___Wren___"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "___wren___"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-03",
+   "last": "2026-08-03",
+   "lines": 1,
+   "names": [
+    {
+     "name": "___Wren___",
+     "key": "___wren___",
+     "lines": 1,
+     "first": "2026-08-03",
+     "last": "2026-08-03",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Wren"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "ada quill",
+   "type": "im",
+   "name": "Ada Quill",
+   "fold": "ada quill",
+   "raw": [
+    "Ada Quill-Wren’s Laptop",
+    "Ada Quill-2025-07 (conflicted)",
+    "Ada Quill"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "ada quill-wren’s laptop"
+    },
+    {
+     "type": "im",
+     "key": "ada quill-2025-07 (conflicted)"
+    },
+    {
+     "type": "im",
+     "key": "ada quill"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2025-07-04",
+   "last": "2026-11-03",
+   "lines": 6,
+   "copies": 2,
+   "names": [
+    {
+     "name": "Ada Quill",
+     "key": "ada quill",
+     "lines": 3,
+     "first": "2026-11-01",
+     "last": "2026-11-03",
+     "reason": "main"
+    },
+    {
+     "name": "Ada Quill-Wren’s Laptop",
+     "key": "ada quill-wren’s laptop",
+     "lines": 2,
+     "first": "2026-10-01",
+     "last": "2026-10-02",
+     "reason": "copy",
+     "split": true
+    },
+    {
+     "name": "Ada Quill-2025-07 (conflicted)",
+     "key": "ada quill-2025-07 (conflicted)",
+     "lines": 1,
+     "first": "2025-07-04",
+     "last": "2025-07-04",
+     "reason": "copy",
+     "split": true
+    }
+   ],
+   "firstName": "Ada"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "bram oakes",
+   "type": "im",
+   "name": "Bram Oakes",
+   "fold": "bram oakes",
+   "raw": [
+    "Bram Oakes"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-03-01",
+   "last": "2026-03-01",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Bram Oakes",
+     "key": "bram oakes",
+     "lines": 1,
+     "first": "2026-03-01",
+     "last": "2026-03-01",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Bram"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "type": "im",
+   "name": "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "fold": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+   "raw": [
+    "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-20",
+   "last": "2026-11-20",
+   "lines": 3,
+   "names": [
+    {
+     "name": "Bram Oakes Conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+     "key": "bram oakes conference hash02ada434-79f3-4c11-9e2a-0000000000aa",
+     "lines": 3,
+     "first": "2026-11-20",
+     "last": "2026-11-20",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Bram",
+    "Juno"
+   ],
+   "tail": "02ada4"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "type": "im",
+   "name": "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "fold": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+   "raw": [
+    "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-20",
+   "last": "2026-11-20",
+   "lines": 2,
+   "names": [
+    {
+     "name": "Bram Oakes Conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+     "key": "bram oakes conference hash9f00e1aa-79f3-4c11-9e2a-0000000000bb",
+     "lines": 2,
+     "first": "2026-11-20",
+     "last": "2026-11-20",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Bram",
+    "Juno"
+   ],
+   "tail": "9f00e1"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "bram oakes-studio nine",
+   "type": "im",
+   "name": "Bram Oakes-Studio Nine",
+   "fold": "bram oakes-studio nine",
+   "raw": [
+    "Bram Oakes-Studio Nine"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "bram oakes-studio nine"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-02-01",
+   "last": "2026-02-09",
+   "lines": 2,
+   "names": [
+    {
+     "name": "Bram Oakes-Studio Nine",
+     "key": "bram oakes-studio nine",
+     "lines": 2,
+     "first": "2026-02-01",
+     "last": "2026-02-09",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Bram"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "cleo marsh",
+   "type": "im",
+   "name": "Cleo Marsh",
+   "fold": "cleo marsh",
+   "raw": [
+    "Cleo Marsh"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "cleo marsh"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-06-01",
+   "last": "2026-06-01",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Cleo Marsh",
+     "key": "cleo marsh",
+     "lines": 1,
+     "first": "2026-06-01",
+     "last": "2026-06-01",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Cleo"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "cleo marsh - attic box",
+   "type": "im",
+   "name": "Cleo Marsh - Attic Box",
+   "fold": "cleo marsh - attic box",
+   "raw": [
+    "Cleo Marsh - Attic Box"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "cleo marsh - attic box"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-06-02",
+   "last": "2026-06-02",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Cleo Marsh - Attic Box",
+     "key": "cleo marsh - attic box",
+     "lines": 1,
+     "first": "2026-06-02",
+     "last": "2026-06-02",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Cleo"
+  },
+  {
+   "place": "conferences",
+   "auto": "conferences",
+   "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "type": "im",
+   "name": "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "fold": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+   "raw": [
+    "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-10-15",
+   "last": "2026-10-15",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Fern-Moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+     "key": "fern-moss chat hash1a2b3c4d-0000-4000-8000-0000000000cc",
+     "lines": 1,
+     "first": "2026-10-15",
+     "last": "2026-10-15",
+     "reason": "main"
+    }
+   ],
+   "people": [
+    "Fern"
+   ]
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "lantern club",
+   "type": "group",
+   "name": "Lantern Club",
+   "fold": "lantern club",
+   "raw": [
+    "Lantern Club (group) (group)-2026-01-Studio9",
+    "Lantern Club"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "lantern club (group) (group)-2026-01-studio9"
+    },
+    {
+     "type": "group",
+     "key": "lantern club"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-01-05",
+   "last": "2026-11-06",
+   "lines": 4,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Lantern Club",
+     "key": "lantern club",
+     "lines": 2,
+     "first": "2026-11-05",
+     "last": "2026-11-06",
+     "reason": "main"
+    },
+    {
+     "name": "Lantern Club (group) (group)-2026-01-Studio9",
+     "key": "lantern club (group) (group)-2026-01-studio9",
+     "lines": 2,
+     "first": "2026-01-05",
+     "last": "2026-01-06",
+     "reason": "copy",
+     "split": true
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "marlow finch",
+   "type": "im",
+   "name": "Marlow Finch",
+   "fold": "marlow finch",
+   "raw": [
+    "Marlow Finch",
+    "marlow.finch"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "marlow finch"
+    },
+    {
+     "type": "im",
+     "key": "marlow.finch"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-04-01",
+   "last": "2026-04-03",
+   "lines": 3,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Marlow Finch",
+     "key": "marlow finch",
+     "lines": 2,
+     "first": "2026-04-02",
+     "last": "2026-04-03",
+     "reason": "main"
+    },
+    {
+     "name": "marlow.finch",
+     "key": "marlow.finch",
+     "lines": 1,
+     "first": "2026-04-01",
+     "last": "2026-04-01",
+     "reason": "names",
+     "split": true
+    }
+   ],
+   "firstName": "Marlow"
+  },
+  {
+   "place": "groups",
+   "auto": "groups",
+   "key": "moth guild - vip",
+   "type": "group",
+   "name": "Moth Guild - VIP",
+   "fold": "moth guild - vip",
+   "raw": [
+    "Moth Guild - VIP"
+   ],
+   "members": [
+    {
+     "type": "group",
+     "key": "moth guild - vip"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-11-07",
+   "last": "2026-11-07",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Moth Guild - VIP",
+     "key": "moth guild - vip",
+     "lines": 1,
+     "first": "2026-11-07",
+     "last": "2026-11-07",
+     "reason": "main"
+    }
+   ]
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "near miss",
+   "type": "im",
+   "name": "Near Miss",
+   "fold": "near miss",
+   "raw": [
+    "Near Miss"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "near miss"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-01",
+   "last": "2026-08-01",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Near Miss",
+     "key": "near miss",
+     "lines": 1,
+     "first": "2026-08-01",
+     "last": "2026-08-01",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Near"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "near miss-unknownbox",
+   "type": "im",
+   "name": "Near Miss-Unknownbox",
+   "fold": "near miss-unknownbox",
+   "raw": [
+    "Near Miss-Unknownbox"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "near miss-unknownbox"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-02",
+   "last": "2026-08-02",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Near Miss-Unknownbox",
+     "key": "near miss-unknownbox",
+     "lines": 1,
+     "first": "2026-08-02",
+     "last": "2026-08-02",
+     "reason": "main"
+    }
+   ],
+   "firstName": "Near"
+  },
+  {
+   "place": "friends",
+   "auto": "friends",
+   "key": "orphan vale",
+   "type": "im",
+   "name": "Orphan Vale",
+   "fold": "orphan vale",
+   "raw": [
+    "Orphan Vale-Studio9",
+    "Orphan Vale-Wren's Laptop"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "orphan vale-studio9"
+    },
+    {
+     "type": "im",
+     "key": "orphan vale-wren's laptop"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-09-01",
+   "last": "2026-09-02",
+   "lines": 2,
+   "copies": 1,
+   "names": [
+    {
+     "name": "Orphan Vale-Studio9",
+     "key": "orphan vale-studio9",
+     "lines": 1,
+     "first": "2026-09-01",
+     "last": "2026-09-01",
+     "reason": "main"
+    },
+    {
+     "name": "Orphan Vale-Wren's Laptop",
+     "key": "orphan vale-wren's laptop",
+     "lines": 1,
+     "first": "2026-09-02",
+     "last": "2026-09-02",
+     "reason": "copy",
+     "split": true
+    }
+   ],
+   "firstName": "Orphan"
+  },
+  {
+   "place": "system",
+   "auto": "system",
+   "key": "q123z",
+   "type": "im",
+   "name": "Q123Z",
+   "fold": "q123z",
+   "raw": [
+    "Q123Z"
+   ],
+   "members": [
+    {
+     "type": "im",
+     "key": "q123z"
+    }
+   ],
+   "avatars": [
+    "wren_tester"
+   ],
+   "first": "2026-08-05",
+   "last": "2026-08-05",
+   "lines": 1,
+   "names": [
+    {
+     "name": "Q123Z",
+     "key": "q123z",
+     "lines": 1,
+     "first": "2026-08-05",
+     "last": "2026-08-05",
+     "reason": "main"
+    }
+   ]
+  }
+ ]
+}

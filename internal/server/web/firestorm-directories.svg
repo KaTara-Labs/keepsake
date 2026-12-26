@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 310" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Illustration of the Firestorm Preferences window, Network and Files tab, Directories sub-tab: the Conversation logs and transcripts location box shows where Firestorm saves chat files.">
+<rect width="680" height="310" rx="6" fill="#111"/>
+<rect width="680" height="26" rx="6" fill="#222"/><text x="14" y="17" font-size="12" fill="#ddd">Preferences</text>
+<rect x="12" y="44" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="58" font-size="11" fill="#e6e6e6">General</text>
+<rect x="12" y="67" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="81" font-size="11" fill="#e6e6e6">Chat</text>
+<rect x="12" y="90" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="104" font-size="11" fill="#e6e6e6">Colors</text>
+<rect x="12" y="113" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="127" font-size="11" fill="#e6e6e6">Graphics</text>
+<rect x="12" y="136" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="150" font-size="11" fill="#e6e6e6">Sound &amp; Media</text>
+<rect x="12" y="159" width="130" height="20" rx="2" fill="#4a4a4a"/><text x="20" y="173" font-size="11" fill="#e6e6e6">Network &amp; Files</text>
+<rect x="12" y="182" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="196" font-size="11" fill="#e6e6e6">Move &amp; View</text>
+<rect x="12" y="205" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="219" font-size="11" fill="#e6e6e6">Controls</text>
+<rect x="12" y="228" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="242" font-size="11" fill="#e6e6e6">Notifications</text>
+<rect x="12" y="251" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="265" font-size="11" fill="#e6e6e6">Privacy</text>
+<rect x="12" y="274" width="130" height="20" rx="2" fill="#2a2a2a"/><text x="20" y="288" font-size="11" fill="#e6e6e6">Advanced</text><rect x="160" y="40" width="86" height="22" rx="2" fill="#1f1f1f"/><text x="170" y="55" font-size="11" fill="#e6e6e6">Connection</text>
+<rect x="250" y="40" width="93" height="22" rx="2" fill="#3a3a3a"/><text x="260" y="55" font-size="11" fill="#e6e6e6">Directories</text>
+<text x="164" y="88" font-size="11" fill="#ddd">Cache location:</text>
+<rect x="164" y="94" width="270" height="20" rx="2" fill="#2a2a2a"/><text x="172" y="108" font-size="11" fill="#999">(cache folder)</text>
+<text x="164" y="146" font-size="11" fill="#ddd">Conversation logs and transcripts location:</text>
+<rect x="164" y="152" width="270" height="22" rx="2" fill="#222" stroke="#e8a8a0" stroke-width="2"/><text x="172" y="167" font-size="11" fill="#fff">C:\Users\you\Documents\SL Chats</text>
+<rect x="444" y="152" width="40" height="22" rx="2" fill="#2a2a2a"/><text x="453" y="167" font-size="11" fill="#ddd">Open</text>
+<rect x="490" y="152" width="34" height="22" rx="2" fill="#2a2a2a"/><text x="498" y="167" font-size="11" fill="#ddd">Set</text>
+<rect x="530" y="152" width="50" height="22" rx="2" fill="#2a2a2a"/><text x="538" y="167" font-size="11" fill="#ddd">Reset</text>
+<circle cx="150" cy="163" r="10" fill="#e8a8a0"/><text x="150" y="167" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1020">3</text><text x="164" y="284" font-size="11" fill="#e8a8a0">Illustration only: the folder shown is an example. Yours will differ.</text></svg>

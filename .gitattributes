@@ -1,0 +1,4 @@
+# The website's pages name the fingerprint of their own script, which only
+# matches if the line ends stay as they are, also on Windows.
+/site/**/*.html text eol=lf
+/site/**/*.png binary

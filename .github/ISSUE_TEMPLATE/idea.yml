@@ -1,0 +1,21 @@
+name: Suggest an idea
+description: Something you would like Keepsake to do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public.** Anyone can read what you post here. Never paste chat lines, names or pictures of your chats.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: No chat lines, names or pictures of your chats, please.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help?
+    validations:
+      required: true

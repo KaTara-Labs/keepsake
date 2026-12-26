@@ -1,0 +1,1985 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- How many of an account key's last characters the page shows
+     (v0.23.2): filled in by the server from viewers.AccountEndLen, the one
+     place that number is kept; app.js reads it as ACCOUNT_END_LEN. -->
+<meta name="account-end-len" content="{{accountEndLen}}">
+<title>{{name}}</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+<script src="/settings.js" defer></script>
+<script src="/travel.js" defer></script>
+<script src="/picker.js" defer></script>
+<script src="/welcome.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <!-- Always one row (v0.99.11): fitHeader in app.js makes room in steps
+       as the window narrows, and app.css (.top[data-fit~=…]) says what each
+       step does. What shrinks to an icon keeps its name (aria-label) and
+       its hover text. -->
+  <!-- Brand words such as {{shortName}} are filled in by the server from
+       the brand folder (internal/brand). Since v0.22.0 the header shows
+       the brand's round seal (art.png) with a two-line wordmark; the small
+       logo.png tile is the exe's icon only. -->
+  <a class="brand" href="#settings/about" data-tip="About {{name}}"><img class="seal" src="/brand/art.png" width="54" height="54" alt=""><span class="wordmark"><span class="brand-name">{{shortName}}</span><span class="brand-by">by {{company}}</span></span></a>
+  <nav class="nav" aria-label="Sections">
+    <a href="#search" id="nav-search" class="active" aria-current="page" data-tip="Search all your chats, or read the chat with one friend, conference or group">Search</a>
+    <a href="#calendar" id="nav-calendar" data-tip="Rezdays and anniversaries of your friends, month by month">Calendar</a>
+    <a href="#travel" id="nav-travel" data-tip="Where your avatars teleported, from Firestorm's own list, with your notes and pictures">Travel</a>
+    <a href="#settings" id="nav-settings" data-tip="Which chats Keepsake reads, where it keeps them, backups and how it looks">Settings</a>
+  </nav>
+  <div class="update">
+    <!-- The bell (v0.18.0): every notice that used to be a banner at the
+         top of Search (archive size, Firestorm not saving nearby chat, no
+         recent backup, tidy, Same chat?) is listed in its panel. The dot
+         counts them; it is warm while a safety notice is there. The bell
+         and the Change History button (v0.23.2) are kept side by side in
+         .top-icons, so they never wrap apart on a narrow window. -->
+    <div class="top-icons">
+    <div class="bell-wrap">
+      <button type="button" id="bell" class="ghost pill bell" aria-haspopup="dialog" aria-expanded="false" aria-controls="bell-panel" aria-label="Notifications, none" data-tip="Notes from Keepsake, such as a new chat folder it found. The number is how many there are.">
+        <svg class="bell-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.3 15.4A1 1 0 0 0 5.2 17h13.6a1 1 0 0 0 .9-1.6L18 12.6V9a6 6 0 0 0-6-6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 19.5a2.6 2.6 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span id="bell-dot" class="bell-dot" aria-hidden="true" hidden></span>
+      </button>
+      <div id="bell-panel" class="bell-panel" role="dialog" aria-labelledby="bell-title" tabindex="-1" hidden>
+        <h2 id="bell-title" class="visually-hidden">Notifications</h2>
+        <p id="bell-new" class="bell-new small" hidden></p>
+        <ul id="bell-list" class="bell-list"></ul>
+        <p id="bell-empty" class="muted small bell-empty">Nothing new.</p>
+      </div>
+    </div>
+    <!-- Change History (v0.23.2): a button beside the bell on every tab.
+         It opens the same Change History window as the ⋯ menu above the
+         lists and the buttons in Travel and Settings. Its number is a tally of the changes made
+         since Keepsake was started this time (/api/status changes), in a
+         quiet colour; opening the window does not clear it. app.js
+         (renderChanges) keeps its words and number up to date. -->
+    <button type="button" id="history-btn" class="ghost pill bell history-btn" aria-label="Change History, no changes this session" data-tip="Change History, no changes this session">
+      <svg class="bell-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 4.5v3.6h3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4.3l2.8 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span id="history-count" class="history-count" aria-hidden="true" hidden></span>
+    </button>
+    </div>
+    <!-- The status (v0.23.8): a calm pill right beside Check for new
+         chats, in the muted colour and never pink. Since v0.23.9 it
+         says one short phrase ("Checked 5 min ago"), never counts or a
+         sentence, so it is never cut; the whole line is the hint behind its "i" and
+         its name, and in Settings, Checking for new chats by itself. The
+         button beside it never moves or shrinks. Problems with the last
+         check are not shown here: they get the box under the menu
+         (#check-warn). Since v0.99.5 it is a button with a fixed width:
+         a small spinner turns in it while Keepsake works, and pressing it
+         opens the details (step, files, time left, Stop) in a panel that
+         floats over the page like the bell's, so nothing ever moves. -->
+    <div class="status-wrap">
+      <button type="button" id="status" class="muted" data-tip="Keepsake is starting." aria-haspopup="dialog" aria-expanded="false" aria-controls="check-panel"><span id="status-spin" class="spinner" aria-hidden="true" hidden></span><svg class="status-mark mark-ok" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="status-mark mark-look" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 5v8.5M12 18.4v.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span id="status-text" role="status" aria-live="polite">Starting…</span></button>
+      <div id="check-panel" class="bell-panel check-panel" role="dialog" aria-labelledby="check-panel-title" tabindex="-1" hidden>
+        <h2 id="check-panel-title" class="visually-hidden">What Keepsake is doing</h2>
+        <div id="check-job" class="job" hidden>
+          <div class="job-main">
+          <div class="job-row">
+            <b class="job-label"></b>
+            <span class="job-step muted small"></span>
+          </div>
+          <p class="job-grim" hidden></p>
+          <div class="job-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+          <div class="job-detail small"></div>
+          <div class="job-note small muted"></div>
+          <button type="button" class="job-stop ghost pill small-btn" data-tip="Stop safely. Everything done so far is kept, and the next check for new chats carries on from here.">Stop</button>
+          <div class="job-said visually-hidden" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+        <div id="check-idle"></div>
+      </div>
+    </div>
+    <button type="button" id="update" class="ghost pill" aria-label="Check for new chats" data-tip="Check for new chats: look for new lines in your Firestorm folders now. Keepsake also does this by itself while it is open (see Settings)."><span class="in-full">Check for new chats</span><span class="in-short">Check</span><svg class="in-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M19.5 10A7.8 7.8 0 0 0 5.6 7.6M4.5 14a7.8 7.8 0 0 0 13.9 2.4M5 3.8v4.1h4.1M19 20.2v-4.1h-4.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" id="quit" class="ghost pill" hidden aria-label="Quit" data-tip="Quit: close Keepsake. A running check for new chats stops safely first: everything done so far is kept."><span class="in-full">Quit</span><svg class="in-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3.5v8M7.2 6.4a7.8 7.8 0 1 0 9.6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Problems with the last check for new chats (v0.23.8): a box
+       right under the menu on every page, built like the rezday banner
+       (the info box at the top of Search), with its frame in the attention
+       colour. A "!" mark (never colour alone), the plain reason, and See
+       why, which opens what could not be read and why, with Look again.
+       There is no way to hide it: it goes by itself once a check finds no
+       problem. The live region stays in the page so the box is said when
+       it appears. app.js (renderCheckWarn) fills it. -->
+  <div id="check-warn-live" role="status">
+    <div id="check-warn" class="rez-banner warn-box" hidden>
+      <div class="rez-text"><span class="attn-mark" aria-hidden="true">!</span><b id="check-warn-head">Last check had problems:</b> <span id="check-warn-why"></span></div>
+      <div class="rez-btns">
+        <button type="button" id="check-warn-see" class="primary pill small-btn" aria-haspopup="dialog">See why</button>
+      </div>
+    </div>
+  </div>
+  <!-- Keepsake runs from the Downloads folder or from inside its zip
+       (v0.99.3): advice in the same box as the check's problems, on every
+       page and over the first-run guide. Hide for now lasts until the next
+       start. app.js (renderRunWarn) fills it from RUN_WORDS. -->
+  <div id="run-warn-live" role="status">
+    <div id="run-warn" class="rez-banner warn-box" hidden>
+      <div class="rez-text"><span class="attn-mark" aria-hidden="true">!</span><b id="run-warn-head"></b> <span id="run-warn-why"></span></div>
+      <div class="rez-btns">
+        <button type="button" id="run-warn-hide" class="ghost pill small-btn" data-tip="Hide this until Keepsake is started again.">Hide for now</button>
+      </div>
+    </div>
+  </div>
+  <!-- One progress panel for the first copy and every long job the user
+       starts (a folder just added, an import, a rebuild, a backup). An
+       ordinary check for new chats never opens it (v0.99.5): the status
+       pill has its details. app.js fills it from the job's progress. -->
+  <section id="job" class="job" hidden aria-label="Progress">
+    <img class="job-art" src="/brand/art.png" width="88" height="88" alt="" hidden>
+    <div class="job-main">
+    <!-- The very first copy (v0.99.3) says what is happening, in plain
+         words, over the same counts and bar. -->
+    <p class="job-first" hidden></p>
+    <div class="job-row">
+      <b class="job-label"></b>
+      <span class="job-step muted small"></span>
+      <span class="grow"></span>
+      <button type="button" class="job-stop ghost pill small-btn" data-tip="Stop safely. Everything done so far is kept, and the next check for new chats carries on from here.">Stop</button>
+    </div>
+    <!-- The grimlins (v0.22.0) speak here only while a job waits on real
+         counts (see grimlinLine in app.js); otherwise the line is hidden. -->
+    <p class="job-grim" hidden></p>
+    <div class="job-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+    <div class="job-detail small"></div>
+    <div class="job-note small muted"></div>
+    <div class="job-said visually-hidden" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+  <!-- The first copy ended well (v0.99.3): said once, until OK. -->
+  <div id="copied-live" role="status">
+    <div id="copied" class="rez-banner good-box" hidden>
+      <div class="rez-text"><b>All your chats are in.</b> <span id="copied-counts"></span></div>
+      <div class="rez-btns"><button type="button" id="copied-ok" class="ghost pill small-btn" aria-label="OK, hide this message">OK</button></div>
+    </div>
+  </div>
+  <div id="building" class="banner" hidden role="status">Still building the search index. Results may be incomplete.</div>
+
+  <!-- The first-run Welcome guide (v0.21.1, welcome.js): a full page,
+       shown only on a fresh install (no settings yet), or when Settings,
+       Troubleshooting, Run setup again opens it. Every step can be
+       skipped (step 2, the viewer picker since v0.22.2, with Do this
+       later); nothing is written outside Keepsake's own folders until
+       Start. -->
+  <!-- The look (v0.21.1 polish) follows the brand website's design
+       language through the look's own colours, so Plum and Rose work too:
+       one card, serif titles, small uppercase labels, pill buttons. Every
+       name and picture comes from the brand folder: {{shortName}} and
+       {{company}} are filled in by the server, and the pictures are the
+       brand's art and logo, so a rebranded build greets with its own. -->
+  <section id="view-welcome" class="welcome" aria-labelledby="welcome-title" data-step="1" hidden>
+   <div class="welcome-card">
+    <div class="welcome-top">
+      <img class="welcome-mark" src="/brand/art.png" width="28" height="28" alt="">
+      <p id="welcome-progress" class="eyebrow welcome-progress" aria-live="polite">Step 1 of 6</p>
+      <ol id="welcome-dots" class="welcome-dots" aria-hidden="true"><li class="now"></li><li></li><li></li><li></li><li></li><li></li></ol>
+    </div>
+    <div class="welcome-hero">
+      <img class="welcome-art" src="/brand/art.png" width="240" height="240" alt="{{artAlt}}">
+    </div>
+    <h1 id="welcome-title" class="page-title" tabindex="-1">Welcome to {{shortName}}</h1>
+    <p class="welcome-by">by {{company}}</p>
+
+    <div id="welcome-step-1" class="welcome-step" data-step="1">
+      <p id="welcome-headline" class="welcome-headline serif">Our grimlins are brilliant at finding what you saved. They can't find what was never there.</p>
+      <div class="welcome-lede">
+      <p>Somewhere inside Keepsake live a great many tiny grimlins. They scour every chat log your viewer wrote down, fetch the line you're hunting for, and tuck a safe copy of it away in their little archive. They are very good at it. They are not, however, magical. If your viewer wasn't writing a chat down that day, there is simply nothing there for them to find, and no amount of grimlin squinting will conjure it.</p>
+      <p>So: the better the notes your viewer takes, the better Keepsake remembers. Think of the grimlins as the world's keenest librarians, and your viewer as the person who has to actually put the books on the shelf.</p>
+      </div>
+      <!-- What the app really does and does not do (v0.21.1). Every line
+           is checked against the code and PRIVACY.md. The update check
+           (v0.99.9) is the only time Keepsake goes online: the sentence
+           about it is the same in About, and in README. -->
+      <div id="welcome-promise" class="welcome-promise">
+        <div class="welcome-pcard welcome-pcard-does" role="group" aria-labelledby="welcome-does-h">
+          <p id="welcome-does-h" class="eyebrow welcome-peyebrow">What Keepsake does</p>
+          <ul id="welcome-does" class="welcome-marks">
+            <li>Finds the chat logs your viewer saved.</li>
+            <li>Keeps its own copy of every chat it reads, so a chat stays safe even if the log goes missing.</li>
+            <li>Indexes that copy, so search is instant.</li>
+            <li>Keeps everything on this computer, in folders you choose.</li>
+            <li>Leaves your original logs exactly as they were.</li>
+            <li>Shows where every line came from: the original file and line.</li>
+          </ul>
+          <p id="welcome-online" class="welcome-online">Keepsake only goes online to check for a new version of the app, and only with your say-so. Press "Check for app update" to check once, or turn on "Auto check on app launch" to give Keepsake permission to check each time it starts. It is off until you turn it on, and you can turn it off again at any time. Your chats are never sent anywhere.</p>
+        </div>
+        <div class="welcome-pcard welcome-pcard-not" role="group" aria-labelledby="welcome-doesnt-h">
+          <p id="welcome-doesnt-h" class="eyebrow welcome-peyebrow">What Keepsake doesn't do</p>
+          <ul id="welcome-doesnt" class="welcome-marks">
+            <li>Upload your chats or logs anywhere.</li>
+            <li>Go online without your say-so, or collect anything about you.</li>
+            <li>Change, move or delete your original logs.</li>
+            <li>Ask for an account or a login.</li>
+          </ul>
+        </div>
+      </div>
+      <details id="welcome-why" class="help-box welcome-why">
+        <summary>Why no AI?</summary>
+        <p><b>Why Keepsake is so careful</b></p>
+        <p>These are real conversations with real people. They trusted you with their words, often privately, and they can't speak up about where those words go.</p>
+        <p>That's why Keepsake has no AI search. An online AI would mean sending pieces of your chats to another company. Keepsake searches them right here on your computer instead. It may not guess what you meant, but it doesn't share their words either.</p>
+        <p>Keeping them safe is partly up to you, too. Keepsake's saved copies are not encrypted, so look after your computer and your backups.</p>
+      </details>
+      <p class="muted small welcome-time">This takes a few minutes. Every step can be skipped, and nothing is saved until you press Start at the end.</p>
+    </div>
+
+    <!-- Step 2 is the viewer picker (v0.22.2, picker.js): the same
+         component as Add my chats and Settings, Chats, put here while the
+         guide is open. Avatars are ticked in its steps, so the guide's old
+         step 4 is no longer asked. -->
+    <div id="welcome-step-2" class="welcome-step" data-step="2" hidden>
+      <div id="welcome-picker"></div>
+      <details id="welcome-computers" class="help-box">
+        <summary>Chats from another computer?</summary>
+        <p><b>Chats from other computers are not read unless you add them.</b> Keepsake reads the chat logs on the computer it runs on. Two ways to bring in another computer's chats:</p>
+        <ul>
+          <li>Install Keepsake there too and point it at the same archive folder, on a drive both computers can open. Do not use a cloud folder such as Dropbox or OneDrive for this: it can interrupt Keepsake. Each computer adds its own chats, and search finds them all.</li>
+          <li>Or copy that computer's chat folder over, tick <b>Other</b> in the list of viewers and add it there.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div id="welcome-step-3" class="welcome-step" data-step="3" hidden>
+      <p id="welcome-history" class="note"><b>History starts the day saving started.</b> Grimlins can't read yesterday's chat if yesterday's chat was never written: nothing from before your viewer began saving can be found, by Keepsake or anyone.</p>
+      <div id="welcome-saving"></div>
+      <details id="welcome-checklist" class="help-box">
+        <summary>What Keepsake can and can't find</summary>
+        <ol>
+          <li><b>Make sure your viewer is taking notes.</b> Saving chats is a switch in your viewer's settings (nearby chat and IMs have separate ones). Keepsake will nudge you with the little bell if it spots a missing one.</li>
+          <li><b>The story starts the day saving began.</b> Grimlins can't read yesterday's chat if yesterday's chat was never written.</li>
+          <li><b>They keep their own copy.</b> Once the grimlins have seen a log, it stays in the archive even if the original wanders off. The “Original still on disk” badge tells you who's still home.</li>
+          <li><b>A viewer's tidy-up lists are only as complete as the viewer made them.</b> For example, a teleport list that the viewer prunes will be missing whatever the viewer already forgot.</li>
+          <li><b>They read what the log says.</b> A scribbled date, an old nickname or a line that makes no sense stays as written. The grimlins will tell you they couldn't read it rather than make something up. (They are honest grimlins.)</li>
+          <li><b>Firestorm is home turf.</b> Other viewers write their notes in other handwriting; the grimlins may only half understand them until we've studied them.</li>
+          <li><b>Point them at every place you keep logs.</b> Several avatars or computers? Show the grimlins each shelf, and each avatar keeps its own tidy pile.</li>
+          <li><b>Back up your originals.</b> The grimlins' archive is a second copy, not a replacement. Keep your viewer's logs somewhere safe too.</li>
+        </ol>
+      </details>
+    </div>
+
+    <!-- Step 4 (Which of your avatars?) is not asked since v0.22.2: the
+         picker in step 2 ticks avatars. The empty step keeps the guide's
+         numbering for the steps after it. -->
+    <div id="welcome-step-4" class="welcome-step" data-step="4" hidden></div>
+
+    <div id="welcome-step-5" class="welcome-step" data-step="5" hidden>
+      <h2 class="welcome-sub">Your archive</h2>
+      <p id="welcome-archive-note" class="muted small"></p>
+      <div class="pick-row" id="welcome-archive">
+        <label for="welcome-archive-path" class="visually-hidden">Archive folder</label>
+        <input id="welcome-archive-path" type="text" spellcheck="false">
+        <button type="button" id="welcome-archive-browse" class="ghost pill small-btn" data-browse="welcome-archive-path" aria-label="Browse for the archive folder">Browse…</button>
+      </div>
+      <p id="welcome-archive-fixed" class="muted small" hidden></p>
+      <div id="welcome-archive-local" class="note" hidden>
+        <p id="welcome-archive-local-text"></p>
+        <div class="welcome-acts"><button type="button" id="welcome-archive-standard" class="ghost pill small-btn" aria-label="Use the standard archive folder anyway">Use Documents anyway</button></div>
+      </div>
+      <div id="welcome-archive-cloud" aria-live="polite" hidden></div>
+      <div id="welcome-archive-existing" class="note" hidden>
+        <p><b>I found an existing Keepsake archive here. Use it?</b> Keepsake will add this computer's chats to it and never write over what is there.</p>
+        <div class="welcome-acts">
+          <button type="button" id="welcome-existing-yes" class="ghost accent pill small-btn" aria-label="Yes, use the existing archive">Yes</button>
+          <button type="button" id="welcome-existing-no" class="ghost pill small-btn" aria-label="Choose another archive folder">Choose another</button>
+        </div>
+      </div>
+      <h2 class="welcome-sub">A backup folder (optional)</h2>
+      <p class="muted small">A second copy of your archive, made when you press Back up now in Settings, Storage and backup (or every few days, if you choose there). Leave it empty to decide later.</p>
+      <div class="pick-row" id="welcome-backup">
+        <label for="welcome-backup-path" class="visually-hidden">Backup folder</label>
+        <input id="welcome-backup-path" type="text" spellcheck="false" placeholder="No backup folder yet">
+        <button type="button" id="welcome-backup-browse" class="ghost pill small-btn" data-browse="welcome-backup-path" aria-label="Browse for a backup folder">Browse…</button>
+      </div>
+      <div id="welcome-backup-cloud" aria-live="polite" hidden></div>
+      <h2 class="welcome-sub">Pick a look</h2>
+      <div role="group" aria-label="Look" class="segs" id="welcome-looks">
+        <button type="button" id="welcome-look-katara" class="seg" data-v="katara" aria-label="Look: KaTara Labs">KaTara Labs</button>
+        <button type="button" id="welcome-look-plum" class="seg" data-v="plum" aria-label="Look: Plum (dark)">Plum (dark)</button>
+        <button type="button" id="welcome-look-light" class="seg" data-v="light" aria-label="Look: Rose (light)">Rose (light)</button>
+      </div>
+      <p class="muted small">This page changes as you pick, so you can see each look. You can change it any time in Settings, Look.</p>
+    </div>
+
+    <div id="welcome-step-6" class="welcome-step" data-step="6" hidden>
+      <p id="welcome-summary" class="welcome-summary"></p>
+      <p class="muted small">Start saves your choices, makes the list of your avatars and builds your archive, with a progress bar. You can search while it works. Change anything later in Settings; Troubleshooting has Run setup again.</p>
+      <p id="welcome-error" class="note" role="alert" hidden></p>
+    </div>
+
+    <div class="welcome-nav">
+      <button type="button" id="welcome-back" class="ghost pill small-btn" aria-label="Back to the step before">Back</button>
+      <span class="grow"></span>
+      <button type="button" id="welcome-leave" class="link small" aria-label="Leave setup without changing anything" hidden>Leave setup</button>
+      <button type="button" id="welcome-skip" class="link welcome-quiet" aria-label="Skip this step">Skip this step</button>
+      <button type="button" id="welcome-next" class="primary pill" aria-label="Let's begin">Let's begin</button>
+      <button type="button" id="welcome-start" class="primary pill" aria-label="Start: save the choices and build the archive" hidden>Start</button>
+    </div>
+   </div>
+  </section>
+
+  <div id="view-search">
+  <!-- The rezday banner (v0.16.0): only when a typed rezday or an
+       anniversary falls today or in the next 7 days, never a guess. Not
+       today hides it until tomorrow; Settings → Look turns it off. -->
+  <div id="rezbanner" class="rez-banner" role="status" hidden>
+    <div class="rez-text"><span class="rez-glyph" aria-hidden="true">✦</span> <b id="rez-head">Rezdays this week:</b> <span id="rez-names"></span><span id="rez-anniv" class="muted"></span></div>
+    <div class="rez-btns">
+      <button type="button" id="rez-open" class="primary pill small-btn" data-tip="See this month's rezdays and anniversaries.">Open Calendar</button>
+      <button type="button" id="rez-later" class="ghost pill small-btn" data-tip="Hide this until tomorrow. Settings → Look turns it off for good.">Not today</button>
+    </div>
+  </div>
+  <div class="avatars">
+    <span class="eyebrow" data-words="row"></span>
+    <div id="avatars" role="group" data-words-label="pick"></div>
+    <span class="muted small" data-words="rowNote"></span>
+  </div>
+
+  <form id="search-form" class="searchbar" autocomplete="off">
+    <label for="q" class="visually-hidden">Search your chats</label>
+    <!-- The chat searched in, if one is picked, is a tag in the box
+         (v0.99.9): the same pick as "Searching in" under Filters. -->
+    <div class="qbox">
+      <span id="q-tag" class="with-chip q-tag" hidden><span id="q-tag-name" class="q-tag-name"></span><button type="button" id="q-tag-clear" class="with-x">×</button></span>
+      <input id="q" type="search" placeholder="Search your chats, for example: lighthouse AND (boots OR coat)" spellcheck="false" aria-describedby="search-hint">
+    </div>
+    <button type="submit" class="primary pill" data-tip="Find these words in your chats. Pressing Enter does the same.">Search</button>
+    <button type="button" id="filters-toggle" class="ghost pill small-btn filters-toggle" aria-expanded="false" aria-controls="filters" data-tip="Show or fold away the search tools: Insert, Chat type, From, To, Person, Hide system lines and the Advanced help. They start folded and Keepsake remembers when you open them. Folded filters still apply, and the button counts the ones in use.">Filters</button>
+    <!-- Only there when there is something to clear (v0.99.13), and beside
+         Filters, so it is in reach with them folded. -->
+    <button type="button" id="clear-all" class="ghost pill small-btn" data-tip="Start over: clears the words, the filters, the name you picked, the results and Your avatar. Your chats and settings stay as they are." hidden>Clear all</button>
+    <!-- Shown while plain words are typed (v0.99.9): how many names in
+         each tab hold them, the list below showing the ones of the pill
+         pressed. Typing never looks in the chats; Enter does. -->
+    <div id="quick" class="quick" role="group" aria-label="Names that match" hidden>
+      <button type="button" class="chip quick-pill" data-place="friends" aria-pressed="true" data-tip="List the friends whose name matches.">Names <span class="quick-n"></span></button>
+      <button type="button" class="chip quick-pill" data-place="groups" aria-pressed="false" data-tip="List the groups whose name matches.">Groups <span class="quick-n"></span></button>
+      <button type="button" class="chip quick-pill" data-place="conferences" aria-pressed="false" data-tip="List the conferences with a name that matches.">Conferences <span class="quick-n"></span></button>
+      <button type="button" class="chip quick-pill" data-place="system" aria-pressed="false" data-tip="List the System chats whose name matches.">System <span class="quick-n"></span></button>
+      <button type="button" class="chip quick-pill" data-place="nearby" aria-pressed="false" data-tip="List the avatars of yours with a name that matches, for their nearby chat.">Nearby <span class="quick-n"></span></button>
+      <button type="submit" id="quick-chats" class="chip quick-chats" aria-label="In chats: search your chats for these words, as Enter does" data-tip="Look for these words inside your chats. Pressing Enter does the same.">In chats <span aria-hidden="true">↵</span></button>
+    </div>
+    <!-- A quiet hint (v0.24.2): a search needs every word on one line. -->
+    <p id="search-hint" class="muted small search-hint">Finds lines with all your words. Use OR to match any.</p>
+  </form>
+
+  <!-- The search tools (v0.18.0 folds them away with Filters; since
+       v0.18.1 they start folded and Keepsake remembers opening them).
+       Folded, they still apply, and the Filters button counts the ones in
+       use. -->
+  <div id="filters" hidden>
+  <div class="tools">
+    <div class="insert" role="group" aria-label="Insert into the search">
+      <span class="muted small">Insert</span>
+      <button type="button" class="chip" data-insert=" AND " data-tip="Lines with both words.">AND</button>
+      <button type="button" class="chip" data-insert=" OR " data-tip="Lines with either word.">OR</button>
+      <button type="button" class="chip" data-insert=" NOT " data-tip="Leave out lines with this word.">NOT</button>
+      <button type="button" class="chip" data-insert="( )" data-tip="Group words together.">( )</button>
+      <button type="button" class="chip" data-insert="&quot;&quot;" data-tip="These exact words, not parts of longer ones.">“exact phrase”</button>
+      <button type="button" class="chip" data-insert=" NEAR " data-tip="Two words within 10 words of each other.">near</button>
+    </div>
+    <div class="field"><label for="ftype">Chat type</label>
+      <select id="ftype">
+        <option value="">All types</option>
+        <option value="im">Instant messages</option>
+        <option value="group">Groups</option>
+        <option value="conference">Conferences</option>
+        <option value="nearby">Nearby chat</option>
+      </select>
+    </div>
+    <div class="field"><label for="fsince">From</label><input id="fsince" type="date"></div>
+    <div class="field"><label for="funtil">To</label><input id="funtil" type="date"></div>
+    <div class="field" id="person-field"><label for="fperson">Person</label><input id="fperson" type="text" placeholder="Anyone"></div>
+    <!-- Shown instead of Person when a friend or group is picked on the
+         left. The ✕ goes back to searching everything. -->
+    <div class="field" id="with-field" hidden>
+      <span class="field-label">Searching in</span>
+      <div class="with-row">
+        <span class="with-chip"><span id="with-name"></span><button type="button" id="with-clear" class="with-x" aria-label="Clear the friend filter and search everything" data-tip="Stop searching only in this chat.">×</button></span>
+        <div class="scope" id="with-scope" role="group" aria-label="Where to search">
+          <button type="button" id="scope-our" aria-pressed="true" data-tip="Only your chat with them.">Our chat</button>
+          <button type="button" id="scope-every" aria-pressed="false" data-tip="Your chat with them, plus what they said in group and nearby chat, and lines that mention their name, first name or nicknames.">Everywhere</button>
+        </div>
+        <button type="button" id="with-aka" class="ghost pill small-btn" hidden data-tip="Nicknames Everywhere also looks for, and the first-name switch.">Also called…</button>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="fhide"> Hide system lines</label>
+  </div>
+
+  <details class="advanced">
+    <summary>Advanced: regular expression and search help</summary>
+    <div class="field wide"><label for="fregex">Regular expression (text must also match this; case is ignored)</label>
+      <input id="fregex" type="text" spellcheck="false" placeholder="for example ^remember|b[o0]{2}ts">
+    </div>
+    <table class="help">
+      <tr><td><b>Filters</b></td><td>the button beside Search folds these tools away. They start folded; Keepsake remembers when you open them. Folded filters still apply, and the button says how many are in use: “Filters (2)”.</td></tr>
+      <tr><td><b>Clear all</b></td><td>beside Filters whenever there is something to clear. It puts Search back to how it opens; your chats and settings stay as they are.</td></tr>
+      <tr><td><b>A name on the left</b></td><td>clicking one opens the whole chat, and clears the words and filters you had. Add new ones to look inside that chat.</td></tr>
+      <tr><td><b>Our chat</b>, <b>Everywhere</b></td><td>Everywhere shows at once your chat with the friend you picked, what they said in groups, conferences and nearby chat, and lines that name them. Add words to narrow it. Our chat goes back to your chat with them.</td></tr>
+      <tr><td><b>Results</b></td><td>side by side, the list and the chat each scroll in their own box, so the page stays where it is when you click a line.</td></tr>
+      <tr><td><code>a b</code> or <code>a AND b</code></td><td>both words</td></tr>
+      <tr><td><code>a OR b</code></td><td>either word</td></tr>
+      <tr><td><code>NOT a</code></td><td>leave out lines with this word</td></tr>
+      <tr><td><code>( … )</code></td><td>group parts together</td></tr>
+      <tr><td><code>"new boots"</code></td><td>these exact words, in this order, not parts of longer ones: <code>"light"</code> finds Light and light's, not lighthouse</td></tr>
+      <tr><td><code>light*</code>, <code>b?ots</code></td><td>* any letters, ? one letter, within a word</td></tr>
+      <tr><td><code>a NEAR b</code>, <code>a NEAR/5 b</code></td><td>both within 10 (or 5) words in one line</td></tr>
+      <tr><td><code>/regex/</code></td><td>regular expression</td></tr>
+      <tr><td><code>from:Maple</code>, <code>in:"Midnight Market"</code></td><td>who said it, which chat</td></tr>
+      <tr><td><code>type:group</code>, <code>avatar:wren</code></td><td>im, group, conference, nearby; which of your avatars</td></tr>
+      <tr><td><code>before:2026-11-14</code>, <code>after:2026-10</code></td><td>a day, month or year</td></tr>
+      <tr><td></td><td>The whole period named is left out: <code>after:2026-11</code> starts on December 1, <code>before:2026-11</code> ends on October 31, <code>after:2026-11-14</code> starts on November 15.</td></tr>
+    </table>
+    <p class="muted small"><b>Friends, Conferences, Groups, System and Nearby.</b> “Friends” are the people you have sent instant messages to: Keepsake reads your chat logs, not your Second Life friends list. Conferences are ad-hoc chats with several people, newest first, each shown with who spoke; Groups are group chats; <b>System</b> holds notices that nobody typed, such as “Message from Second Life”; <b>Nearby</b> holds what was said around you, one row for each of your avatars: open one, type a name in the search box and press Search to see every line there that mentions it (<code>Rowan OR from:Rowan</code> also finds what they said themselves). Keepsake sorts rows by itself: a log name with “(group)” in it is a group, a “Conference hash…” or “… chat hash…” name is a conference, Firestorm's conversation list goes to System, and so does a private chat that holds only notices. If a real person's message arrives in such a chat, it moves back to Friends by itself. Nothing is decided from the file name alone: a name of only symbols or a code goes to System only while nobody else ever wrote in it. <b>Hidden</b> is only for what you hide yourself, with <b>Hide from lists</b>; <b>Show hidden rows</b>, on the ⋯ menu at the right end of the line count, shows it. Copies of one log that only differ by a tail sync services or computers add (“(conflicted)”, “[conflicted 2]”, a “-2026-01” date, or “-” and the name of one of your computers) are shown as one row, but only when the cleaned name is exactly the same; the original log names show when you rest the pointer on a row. A log named by user name and one named by legacy name (“marlow.finch” and “Marlow Finch”) are one person, so Keepsake shows them as one row by itself. <b>Same chat?</b> When Keepsake finds rows that only might be one person, such as copies from another computer (“Alta - Computer1” next to “Alta”) or a name with and without “Resident”, a box opens with the main name and a tick for each name that may belong to it. Clear copies from another computer start ticked. <b>Group the ticked ones</b> joins those and remembers that the others are not the same; <b>Ask me later</b> keeps the question in the bell. Keepsake never merges these unsure rows by itself, and every answer can be undone from Change History. <b>Everything you can do with a row is on its ⋯ menu</b> (or right-click it; in your chat with someone, the <b>⋯ Menu</b> button beside their name, which stays in sight while you scroll, opens the same menu): <b>Move to…</b> another tab (<b>Back to automatic</b> lets Keepsake decide again), <b>Hide from lists</b>, <b>Merge into…</b> another row (not conferences), <b>Unmerge</b>, <b>Names in this row…</b>, <b>Also called…</b> (friends only), naming a conference, <b>Why is this here?</b> (one plain sentence on what put the row in its tab) and <b>Change History…</b>. <b>Rules</b>, on the same ⋯ menu, sorts chats by themselves: “if the name ends with “-Attic Box”, merge it into the chat with the same name”, or “if the name contains “(group)”, move it to Groups”. Rules run from the top down, each on what the rules above it left, so drag one higher to let it go first; a preview shows what a rule would do before you save it. Copies from another computer you grouped are rules there too. Keepsake's own rules are listed below yours: you can turn one off or back on, and copy the ones a rule of your own can do exactly, but not change them. Anything you choose from a row's menu beats every rule. Rows you sorted show “you chose” or “merged”. A row that holds more than one log name shows how many (“3 names”), and <b>Names in this row…</b> on its ⋯ menu lists each one with its lines, its dates and why it is in the row. <b>Split off</b> makes one of them a row of its own again, however it was joined, and Keepsake does not join it to that row or suggest the two again unless you undo the split in Change History. Every change is kept in <b>Change History</b>, where you can undo, redo or edit it (Undo first says what will happen); it is saved in your archive folder (sorting.json, for this computer only: another computer has its own) and survives Reset settings and Delete search index; only Delete everything removes it. Your chat logs and archived lines are never changed. Search finds the lines of System and hidden rows like any other. Pick someone to read your chat with them, or to search only that chat. <b>Everywhere</b> also finds lines they said in groups and nearby chat (the speaker's name contains their name, written with a space or a dot, as in “Marlow Finch” or “marlow.finch”) and lines that mention them; each result says which. For friends it looks for three kinds of mention. <b>Full name</b>: “Marlow Finch” or “marlow.finch”; these are sure, so they are listed first. <b>Nickname</b>: any name you add with <b>Also called…</b> on their ⋯ menu (the “Also called…” links next to their name and above your chat with them are shortcuts to the same box); it shows as you typed it; each nickname gets its own group, labelled <i>Mentions “Lowie”</i>. <b>First name</b>: “Marlow” on its own, labelled <i>Mentions “Marlow” (first name only)</i>; this group starts closed, because someone else with the same first name can be in it, so press <b>Show</b> to see it. Nicknames and first names count only as a whole word, ignoring case and accents: “Mira” finds “mira's”, never “Miracle”. Names shorter than three letters are not looked for. If a friend's first name is also a common word, tick <b>Don't match first name</b> in Also called…. Nicknames and that switch are kept in Change History, where you can undo them, and survive Reset settings like your other sorting. Groups and conferences have no first names or nicknames. <b>Calendar</b>, in the top bar between Search and Settings, shows the month's rezdays and anniversaries of the friends of the avatar picked (the same Your avatar choice as Search): a rezday you typed in a friend's Your notes, the anniversary of the first day your logs show you both talking (marked *, as it could be off), and, dashed with a ?, a date guessed from chat, which is never a real date. Click a name to open that friend's profile. It only reads; nothing is saved.</p>
+    <p class="muted small">Operators are written in capitals, so “and”, “or” and “not” are searched as words. Words match anywhere inside a word, unless they are in quotes. Case and accents are ignored, in typed names too: <code>from:Zoe</code> finds Zoë.</p>
+  </details>
+  </div>
+
+  <!-- What is in view, with the lists' ⋯ menu at its right end, so the
+       tabs below have the whole of their row (v0.99.15). -->
+  <div class="count-row">
+    <div id="summary" class="countline" aria-live="polite"></div>
+    <button type="button" id="tabs-menu" class="ghost pill small-btn tabs-more" aria-haspopup="menu" aria-label="More: Change History, Rules and hidden rows" data-tip="Change History (every change to your tabs, rules, names, notes and pictures), Rules and hidden rows">⋯</button>
+  </div>
+  <div class="columns">
+    <section class="results" aria-label="Friends, groups and results">
+      <div class="ptabs" role="group" aria-label="Left panel">
+        <button type="button" id="tab-friends" class="ptab" aria-pressed="true" data-tip="People you have sent instant messages to.">Friends</button>
+        <button type="button" id="tab-conferences" class="ptab" aria-pressed="false" data-tip="Chats with several people at once, newest first.">Conferences</button>
+        <button type="button" id="tab-groups" class="ptab" aria-pressed="false" data-tip="Group chats.">Groups</button>
+        <button type="button" id="tab-system" class="ptab" aria-pressed="false" data-tip="Notices that nobody typed.">System</button>
+        <button type="button" id="tab-nearby" class="ptab" aria-pressed="false" data-tip="Nearby chat: what was said around you, one row for each of your avatars.">Nearby</button>
+        <button type="button" id="tab-results" class="ptab" aria-pressed="false" data-tip="What your last search found." hidden>Results</button>
+      </div>
+      <!-- Finds a name in the list in view only (v0.99.9), as it is typed. -->
+      <div id="name-find-box" class="name-find" hidden>
+        <input id="name-find" type="text" spellcheck="false" autocomplete="off" maxlength="200" placeholder="Find in Friends…" aria-label="Find a name in Friends">
+        <button type="button" id="name-find-clear" class="with-x" aria-label="Clear the name box" data-tip="Clear this box and show the whole list." hidden>×</button>
+      </div>
+      <p id="find-said" class="visually-hidden" role="status"></p>
+      <!-- Friends, Conferences, Groups, System or Nearby: one row per person,
+           conference, group, notice or avatar of yours, and an A to Z strip (months on Conferences) for
+           jumping. Arrow keys move through the list; each row has a ⋯ menu,
+           which right-click opens too. -->
+      <div id="hidden-head" class="hidden-head small" hidden>
+        <b>The chats you hid.</b> Their lines are still found by Search. Use a row's ⋯ menu to put it back.
+        <button type="button" id="hidden-back" class="ghost pill small-btn">Back to the tabs</button>
+      </div>
+      <div id="people-box" class="people-box">
+        <div id="people" class="people" aria-label="Friends"></div>
+        <div id="az" class="az" role="group" aria-label="Jump to a letter"></div>
+      </div>
+      <p id="sorting-warn" class="note small sorting-warn" hidden></p>
+      <div id="results-box" hidden>
+        <div class="results-head">
+          <span id="searching" class="searching small" hidden role="status"><span class="spinner" aria-hidden="true"></span> Searching… <button type="button" id="cancel" class="ghost pill small-btn">Cancel</button></span>
+          <span class="grow"></span>
+          <span class="muted small">Newest first</span>
+        </div>
+        <!-- The results scroll in their own box, as tall as the reading
+             pane beside it (v0.99.16): the page never moves. -->
+        <div id="results-scroll" class="results-scroll">
+          <div id="results" class="cards"></div>
+          <div class="center"><button type="button" id="more" class="ghost pill" hidden>Load more results</button></div>
+          <!-- Everywhere's "maybe" groups: nicknames, then the first name. -->
+          <div id="mentions"></div>
+        </div>
+      </div>
+      <!-- Shown instead of the list or results: the first-run welcome, or a
+           search with no matches. The picture sits on its own above plain text. -->
+      <div id="empty" class="empty" hidden>
+        <img class="empty-art" src="/brand/art.png" width="400" height="400" alt="" aria-hidden="true">
+        <h2 id="empty-title" class="serif"></h2>
+        <p id="empty-text" class="muted"></p>
+        <p id="empty-source" class="muted small" hidden>No results. Keepsake only has what your viewer saved.</p>
+        <div id="empty-add" class="pick-row empty-add" hidden>
+          <button type="button" id="empty-add-chats" class="primary pill" aria-label="Add my chats">Add my chats</button>
+          <button type="button" id="empty-add-aurora" class="ghost pill small-btn" aria-label="Add Aurora chats">Add Aurora chats</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" aria-label="Reading pane">
+      <!-- Nothing picked yet (v0.22.0): the brand's seal as a faint
+           watermark that fills the panel, with the words above it. -->
+      <div id="pane-empty" class="pane-empty">
+        <img class="pane-mark" src="/brand/art.png" width="400" height="400" alt="" aria-hidden="true">
+        <div class="pane-empty-words">
+          <p class="eyebrow" id="pane-empty-eyebrow">Read in context</p>
+          <p class="serif" id="pane-empty-title">Pick a result to read it in context.</p>
+          <p class="muted small" id="pane-empty-text">You will see the conversation around it and the original log file and line it came from.</p>
+        </div>
+      </div>
+      <!-- A friend's or group's whole chat, newest at the bottom. Older
+           months load while scrolling up. -->
+      <div id="conv" hidden>
+        <!-- The name and its dates on top, every button in one row under
+             them (v0.99.5), always in this order, so a long name never
+             pushes or squeezes one. -->
+        <div class="conv-head">
+          <div class="conv-title">
+            <span id="conv-circle" class="circle big" aria-hidden="true"></span>
+            <div class="grow">
+              <h1 id="conv-name"></h1>
+              <div id="conv-meta" class="muted small"></div>
+            </div>
+          </div>
+          <div class="conv-acts">
+            <button type="button" id="conv-menu" class="ghost pill small-btn" aria-haspopup="menu" data-tip="Everything about this chat: Move to…, Merge into…, Also called… and more. The same menu as the ⋯ on its row.">⋯ Menu</button>
+            <button type="button" id="conv-profile" class="ghost pill small-btn" hidden data-tip="Numbers about your IMs with this friend, and quick questions. Opening it saves nothing.">Show profile</button>
+            <button type="button" id="conv-aka" class="ghost pill small-btn" hidden data-tip="Add nicknames, so Keepsake also finds mentions of this friend by them.">Also called…</button>
+            <button type="button" id="conv-jump" class="ghost pill small-btn" data-tip="Pick a month and go to that part of this chat.">Jump to date</button>
+            <button type="button" id="conv-export" class="ghost accent pill small-btn" data-tip="Save this whole chat, or the days you pick, as a Markdown, spreadsheet or printable file.">Export this chat…</button>
+          </div>
+        </div>
+        <div id="conv-lines" class="conv-lines" tabindex="0" aria-label="Conversation">
+          <div id="conv-top" class="center small muted conv-edge"></div>
+          <div id="conv-body"></div>
+          <div id="conv-bottom" class="center small muted conv-edge"></div>
+        </div>
+      </div>
+      <div id="pane" hidden>
+        <div class="pane-head">
+          <div class="titlerow"><h1 id="p-chat"></h1><span id="p-type" class="badge"></span></div>
+          <div id="p-meta" class="muted"></div>
+          <div class="actions">
+            <button type="button" id="p-back" class="ghost pill small-btn" data-tip="Leave this line and go back to the whole chat." hidden>‹ Back to the chat</button>
+            <button type="button" id="prev" class="ghost pill small-btn" data-tip="Go to the result above this one in the list.">‹ Previous match</button>
+            <button type="button" id="next" class="ghost pill small-btn" data-tip="Go to the result below this one in the list.">Next match ›</button>
+            <label class="inline small">Context
+              <select id="ctx"><option>10</option><option selected>20</option><option>50</option></select>
+            </label>
+            <button type="button" id="wholeday" class="ghost pill small-btn" data-tip="Show everything said in this chat that day.">Whole day</button>
+            <button type="button" id="wholeconv" class="ghost pill small-btn" data-tip="Show the rest of this chat, before and after this line.">Whole conversation</button>
+          </div>
+        </div>
+        <!-- The lines scroll in their own box (v0.99.16), so the head and
+             the buttons under them stay in sight. -->
+        <div id="p-scroll" class="p-scroll" tabindex="0" role="group" aria-label="The lines around this one">
+          <div class="center pad"><button type="button" id="earlier" class="ghost pill small-btn muted-btn"></button></div>
+          <div id="p-lines" class="lines"></div>
+          <div class="center pad"><button type="button" id="later" class="ghost pill small-btn muted-btn"></button></div>
+        </div>
+        <div class="pane-foot">
+          <div><b>Original log:</b> <span id="p-src"></span> <span id="p-disk" class="badge"></span></div>
+          <div id="p-copies" class="small muted"></div>
+          <div class="links">
+            <button type="button" id="openraw" class="ghost pill small-btn" data-tip="Read this whole log as it was written, line by line.">Open the whole raw log</button>
+            <button type="button" id="reveal" class="ghost pill small-btn" data-tip="Open the folder this log file is in, in File Explorer or Finder.">Show file in folder</button>
+            <a id="saveraw" class="ghost pill small-btn btn-link" data-tip="Save this log as a .txt file. You choose where." href="#" download>Save a copy as .txt</a>
+            <button type="button" id="export-line" class="ghost accent pill small-btn" data-tip="Save this part of the chat as a Markdown, spreadsheet or printable file.">Export…</button>
+          </div>
+          <p id="saveraw-msg" class="small muted saved-line" role="status" hidden></p>
+        </div>
+      </div>
+    </section>
+  </div>
+  </div>
+
+  <!-- The Calendar page (v0.16.0; a page of its own in the top bar since
+       v0.16.1, at #calendar): rezdays and anniversaries of the friends of
+       the avatar picked. The Your avatar choice is the one Search uses, so a
+       change on either page shows on both. It only reads: nothing is saved. -->
+  <div id="view-calendar" hidden>
+  <div class="avatars">
+    <span class="eyebrow" data-words="row"></span>
+    <div id="cal-avatars" role="group" data-words-label="pick"></div>
+    <span class="muted small" data-words="calNote"></span>
+  </div>
+  <div id="cal-box" class="cal">
+    <h2 class="cal-title">Rezdays and anniversaries</h2>
+    <div class="cal-warn" role="note"><span class="cal-glyph" aria-hidden="true">✦</span><div><b>This calendar only shows the rezdays Keepsake knows about.</b> To add one, open a friend's profile and fill in <b>Your notes → Rezday</b>. <span class="muted">Dates found in your chat logs are marked so you can tell them apart (see the key below).</span></div></div>
+    <div class="cal-cols">
+      <section class="cal-card cal-main" aria-labelledby="cal-month">
+        <div class="cal-nav">
+          <div class="cal-nav-l">
+            <button type="button" id="cal-prev" class="cal-arrow" aria-label="Previous month" data-tip="Previous month.">‹</button>
+            <h3 id="cal-month" class="cal-month" aria-live="polite"></h3>
+            <button type="button" id="cal-next" class="cal-arrow" aria-label="Next month" data-tip="Next month.">›</button>
+          </div>
+          <button type="button" id="cal-today" class="ghost pill small-btn">Today</button>
+        </div>
+        <p id="cal-loading" class="muted cal-loading" role="status" hidden>Looking through your chats for dates…</p>
+        <p id="cal-msg" class="note cal-msg" role="alert" hidden></p>
+        <div class="cal-scroll"><div id="cal-grid" class="cal-grid" role="grid" aria-labelledby="cal-month"></div></div>
+        <div class="cal-key">
+          <div class="cal-eyebrow muted">Key</div>
+          <div class="cal-keys">
+            <div class="cal-keyitem"><span class="chip-cal k-yours" aria-hidden="true"><span class="chip-dot">N</span><span class="chip-name">Name</span></span>
+              <b>Yours</b><span class="muted">A rezday you typed in a friend's profile. Solid cyan outline. These are real dates.</span></div>
+            <div class="cal-keyitem"><span class="chip-cal k-anniv" aria-hidden="true"><span class="chip-dot">N</span><span class="chip-name">Name</span><span class="chip-mark">*</span></span>
+              <b>Anniversary*</b><span class="muted">The first day your chat logs show the two of you talking. Solid violet outline and an asterisk.</span></div>
+            <div class="cal-keyitem"><span class="chip-cal k-guess" aria-hidden="true"><span class="chip-dot">N</span><span class="chip-name">Name</span><span class="chip-mark">?</span></span>
+              <b>Guess from chat ?</b><span class="muted">Someone mentioned a date in chat, like “my rezday is March 5”. Dashed pink outline and a question mark. <b class="cal-strong">Not a real date: Keepsake only guessed it from the words.</b></span></div>
+          </div>
+          <p class="cal-foot"><span class="cal-star" aria-hidden="true">*</span> Based on chat logs available, could be off.</p>
+        </div>
+      </section>
+      <div class="cal-side">
+        <section class="cal-card" aria-labelledby="cal-up-h">
+          <div class="cal-eyebrow cal-eyebrow-accent">This month</div>
+          <h3 id="cal-up-h" class="cal-h">Coming up</h3>
+          <div id="cal-up"></div>
+        </section>
+        <section class="cal-card" aria-labelledby="cal-bad-h">
+          <h3 id="cal-bad-h" class="cal-eyebrow cal-eyebrow-pink">Couldn't read these</h3>
+          <p class="muted small">These rezdays are typed in a profile, but Keepsake can't tell the month and day. Open the profile to fix the spelling.</p>
+          <div id="cal-bad"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+  </div>
+
+
+  <!-- The Travel page (v0.19.0, #travel): where the avatars teleported,
+       from Firestorm's teleport_history.txt (only ever read) and
+       Keepsake's own copy of it, travel.json. travel.js draws it. The
+       Avatar choice is the one Search and the Calendar use. -->
+  <div id="view-travel" hidden>
+  <div class="avatars">
+    <span class="eyebrow" data-words="row"></span>
+    <div id="travel-avatars" role="group" data-words-label="pick"></div>
+    <span class="muted small">The same choice as on Search and the Calendar.</span>
+  </div>
+  <div class="tr">
+    <div class="tr-top">
+      <h2 class="cal-title">Travel</h2>
+      <div class="segs tr-switch" role="group" aria-label="Show trips or stats">
+        <button type="button" id="tr-show-trips" class="seg" aria-pressed="true" data-tip="Your trips, one by one.">Trips</button>
+        <button type="button" id="tr-show-stats" class="seg" aria-pressed="false" data-tip="Your trips in numbers.">Stats</button>
+      </div>
+    </div>
+    <details id="tr-limits" class="tr-limits">
+      <summary><span class="cal-glyph" aria-hidden="true">✦</span> Travel only knows what Firestorm saved</summary>
+      <ul>
+        <li><b>It starts when Firestorm started.</b> Your trips begin on the first day Firestorm wrote down a teleport. Nothing before that can be found, by Keepsake or anyone.</li>
+        <li><b>Firestorm forgets; Keepsake doesn't.</b> Firestorm trims its own list now and then. Keepsake keeps every trip it has seen, so a trip Firestorm drops stays here.</li>
+        <li><b>“From” needs nearby chat.</b> Firestorm's list only says where you arrived. Where you came from is read from nearby chat (“Teleport completed from…”), so it only shows for days when nearby chat saving was on, and only when Keepsake is sure which trip it belongs to. You can always type it yourself with Edit.</li>
+        <li><b>“Maybe with” is a guess too.</b> Keepsake looks for teleport offers in your IM logs: an offer to the place you then arrived at, or one you sent while you were there. The logs never say whether an offer was taken, so these are marked “guessing using logs”, and only you can make one yours.</li>
+        <li><b>Stays are a guess.</b> “Stayed about” is the time until your next arrival. Logging out or a failed teleport makes it wrong, so Stats leaves out stays over 24 hours.</li>
+      </ul>
+      <p class="muted small"><b>Tip:</b> in Firestorm, Preferences → Move &amp; View → Teleports has an option to report the SLURL of the region you teleported from in nearby chat; with it on, the chat line also says where you arrived. (Check the exact wording in your Firestorm version.)</p>
+    </details>
+    <p id="tr-computers" class="muted small">Each computer's viewer only knows its own teleports.</p>
+    <p id="tr-msg" class="note" role="alert" hidden></p>
+    <p id="tr-loading" class="muted" role="status" hidden>Reading your trips…</p>
+
+    <div id="tr-trips">
+      <form id="tr-search" class="tr-tools" autocomplete="off">
+        <div class="tr-q">
+          <label for="tr-q" class="visually-hidden">Search trips</label>
+          <input id="tr-q" type="search" spellcheck="false" placeholder="Search places, names, notes, tags, people">
+          <button type="submit" class="primary pill small-btn" data-tip="Find these words in your trips. Pressing Enter does the same.">Search</button>
+        </div>
+        <div class="tr-filters">
+          <div class="field"><label for="tr-since">From</label><input id="tr-since" type="date"></div>
+          <div class="field"><label for="tr-until">To</label><input id="tr-until" type="date"></div>
+          <div class="field"><label for="tr-hidden">Hidden trips</label>
+            <select id="tr-hidden"><option value="">Leave out</option><option value="all">Show them too</option><option value="only">Only hidden</option></select></div>
+          <button type="button" id="tr-pinned" class="ghost pill small-btn tr-pinned-btn" aria-pressed="false" data-tip="Show only the trips you pinned. Press again to show every trip.">Pinned places</button>
+        </div>
+      </form>
+      <div class="tr-countrow">
+        <p id="tr-count" class="countline" aria-live="polite"></p>
+        <div class="tr-countacts">
+          <button type="button" id="tr-export" class="ghost accent pill small-btn" hidden data-tip="Save these trips as a Markdown, spreadsheet or printable file.">Export trips…</button>
+          <button type="button" id="tr-history" class="ghost pill small-btn" data-tip="Every change to your trips (names, notes, pictures, pins), with Undo.">Change History</button>
+        </div>
+      </div>
+      <!-- The Trips list (v0.19.0 amendments): a Pinned group on top, then
+           day groups (Today, Yesterday, the five days before, then months),
+           each a header button that folds it. One line per trip; its
+           chevron button opens the rest. travel.js builds it all. -->
+      <div id="tr-list" class="tr-list" role="region" aria-label="Trips, newest first, by day"></div>
+      <div class="center"><button type="button" id="tr-more" class="ghost pill" hidden>Show more trips</button></div>
+    </div>
+
+    <div id="tr-stats" hidden>
+      <div class="tr-stats-tools">
+        <div class="field"><label for="ts-since">From</label><input id="ts-since" type="date"></div>
+        <div class="field"><label for="ts-until">To</label><input id="ts-until" type="date"></div>
+        <button type="button" id="ts-guesses" class="ghost pill small-btn tr-pinned-btn on" aria-pressed="true" data-tip="Count the people the logs guess were with you (teleport offers), drawn lighter and marked “guessing using logs”. Press again to count only the people you added.">Count guesses</button>
+      </div>
+      <div id="ts-body" class="ts-body" aria-live="polite"></div>
+    </div>
+  </div>
+  </div>
+
+  <!-- Settings, in four tabs. settings.js fills the lists from
+       /api/settings and switches the tabs. Each tab can be opened from
+       anywhere with an address: #settings/chats, #settings/storage,
+       #settings/look, #settings/troubleshooting, #settings/about;
+       #firestorm opens Chats with
+       the Firestorm help open; plain #settings opens the tab used last.
+       Every section folds down to its header (v0.23.3): a <details> with
+       the h2 in its summary row, a one-line summary (sum-*) and a quiet
+       badge (badge-*) while folded; all start folded. An address can open
+       one: #settings/<tab>/<section>, the section's id without "sec-"
+       (#settings/storage/backup). settings.js openSectionFor does every
+       jump. Open all / Close all on each tab. -->
+  <div id="view-settings" class="settings" hidden>
+    <h1 class="page-title">Settings</h1>
+    <div class="tabs" role="tablist" aria-label="Settings sections" id="set-tabs">
+      <button type="button" role="tab" id="tab-chats" data-tab="chats" aria-controls="panel-chats" aria-selected="true" tabindex="0">Chats</button>
+      <button type="button" role="tab" id="tab-storage" data-tab="storage" aria-controls="panel-storage" aria-selected="false" tabindex="-1">Storage and backup</button>
+      <button type="button" role="tab" id="tab-look" data-tab="look" aria-controls="panel-look" aria-selected="false" tabindex="-1">Look</button>
+      <button type="button" role="tab" id="tab-troubleshooting" data-tab="troubleshooting" aria-controls="panel-troubleshooting" aria-selected="false" tabindex="-1">Troubleshooting</button>
+      <button type="button" role="tab" id="tab-about" data-tab="about" aria-controls="panel-about" aria-selected="false" tabindex="-1">About</button>
+    </div>
+    <p id="set-msg" class="set-msg" role="status" aria-live="polite" hidden></p>
+
+    <div id="panel-chats" class="tab-panel" role="tabpanel" aria-labelledby="tab-chats" tabindex="0">
+    <div class="sec-all" role="group" aria-label="Sections on Chats"><button type="button" class="link small" id="open-all-chats" data-all="open" aria-label="Open all sections on Chats">Open all</button><button type="button" class="link small" id="close-all-chats" data-all="close" aria-label="Close all sections on Chats">Close all</button></div>
+    <section class="card-box set-sec" aria-labelledby="h-logs">
+      <details class="sec" id="sec-logs">
+      <summary class="sec-head"><h2 id="h-logs">Chat log folders</h2><button type="button" class="badge sec-badge" id="badge-logs" hidden></button><span class="sec-sum" id="sum-logs"></span></summary>
+      <div id="warn-logs" class="note sec-warn" tabindex="-1" hidden></div>
+      <p id="nearby-warn" class="note sec-warn" tabindex="-1" hidden></p>
+      <p id="logs-locked" class="note" hidden></p>
+      <p class="muted">Keepsake reads the ticked avatars' chats. It only ever reads these folders and never changes or deletes anything in them. Untick one to stop reading it; everything already copied into your archive stays.</p>
+      <!-- A folder just added (v0.99.3). -->
+      <div id="logs-added" class="ok-line logs-added" role="status" tabindex="-1" hidden><b id="logs-added-text"></b></div>
+      <ul id="logs" class="place-list"></ul>
+      <!-- The one way to add chats (v0.99.7): the usual viewers, Aurora, or
+           a folder of your own, looked at first. -->
+      <div class="pick-row" id="logs-pick">
+        <button type="button" id="logs-picker" class="ghost accent pill small-btn" aria-label="Add chats" data-tip="Choose your viewer, or a folder of your own, and tick what to read. Keepsake shows what it found first; nothing is read until you say so.">Add chats</button>
+        <button type="button" id="viewers-look" class="ghost pill small-btn" aria-label="Look for viewers again" data-tip="Started using another viewer? Keepsake looks in the usual places on this computer and offers anything new in the bell. Nothing is added by itself.">Look for viewers again</button>
+      </div>
+
+      <details id="firestorm-help" class="help-box">
+        <summary>Make sure Firestorm saves your chats</summary>
+        <p>Keepsake can only find chats that Firestorm saves on your computer. Firestorm saves instant messages and nearby (local) chat separately, so check both. The switches and the folder are in two different places in Firestorm's Preferences.</p>
+        <h3>What Firestorm saves</h3>
+        <ol>
+          <li>In Firestorm, open <b>Preferences</b>, choose the <b>Privacy</b> tab on the left, then the <b>Logs &amp; Transcripts</b> tab along the top.</li>
+          <li>Set <b>Save:</b> to <b>Log and transcripts</b> (1 in the picture).</li>
+          <li>Tick <b>Save nearby chat transcript</b> (2 in the picture). Without it, nothing said in local chat is saved, even when your IMs are. Check this for each avatar you use: log in as that avatar and look again.</li>
+          <li>Leave <b>Use legacy file name format for transcripts</b> and <b>Add date stamp to transcript filenames</b> as they are. Keepsake reads your chats whichever way they are set. Changing either one makes Firestorm start new files, and the same person's old and new chats may then show under two slightly different names.</li>
+        </ol>
+        <figure class="shot">
+          <img src="/firestorm-privacy.svg" width="680" height="300" alt="Drawing of Firestorm's Preferences window with the Privacy tab chosen on the left and the Logs &amp; Transcripts tab along the top. Marker 1 is on the Save: list, set to Log and transcripts. Marker 2 is on the ticked box Save nearby chat transcript.">
+          <figcaption class="muted small">Illustration only: wording and layout can differ slightly between Firestorm versions.</figcaption>
+        </figure>
+        <h3>Where Firestorm keeps the files</h3>
+        <ol start="5">
+          <li>In <b>Preferences</b>, choose the <b>Network &amp; Files</b> tab on the left, then the <b>Directories</b> tab along the top.</li>
+          <li>The box <b>Conversation logs and transcripts location</b> (3 in the picture) shows the folder. That folder (or the one above it) is the one to add above. Keepsake usually finds it by itself.</li>
+        </ol>
+        <figure class="shot">
+          <img src="/firestorm-directories.svg" width="680" height="310" alt="Drawing of Firestorm's Preferences window with the Network &amp; Files tab chosen on the left and the Directories tab along the top. Marker 3 is on the box Conversation logs and transcripts location, which shows an example folder.">
+          <figcaption class="muted small">Illustration only: wording and layout can differ slightly between Firestorm versions.</figcaption>
+        </figure>
+        <p><b>What success looks like:</b> after you say something in local chat, a file called <code>chat.txt</code> (or <code>chat-</code> with the date, if you use date stamps) appears in your avatar's folder, next to the files for your IMs. Within about 5 minutes, or at once when you press Check for new chats, it shows in Search on the Nearby tab.</p>
+      </details>
+      </details>
+    </section>
+
+    <section class="card-box set-sec" aria-labelledby="h-avatars">
+      <details class="sec" id="sec-avatars">
+      <summary class="sec-head"><h2 id="h-avatars" data-words="section"></h2><button type="button" class="badge sec-badge" id="badge-avatars" hidden></button><span class="sec-sum" id="sum-avatars"></span></summary>
+      <div id="warn-avatars" class="note sec-warn" tabindex="-1" hidden></div>
+      <p id="avatars-warn" class="note" hidden></p>
+      <p id="avatars-line" data-words="sectionLine"></p>
+      <p class="muted">Which of your avatars Keepsake reads on this computer. An avatar that is on is read when you check for new chats and by itself, with its trips for Travel, and shows in the Your avatar row above Search. An avatar that is off is not read and does not show in search, the Your avatar row, All my avatars or the lists on the Search page. Nothing is deleted, and nothing in your chat log folders is changed. Chats from another avatar of yours are never read by themselves: the bell asks first.</p>
+      <p id="avatars-leftover" class="muted small" data-words="leftover"></p>
+      <p id="avatars-honest" class="note">Chats Keepsake has already saved stay in your archive. Turning an avatar off stops new lines and hides it from search, but its saved lines can't be separated out. Delete everything is the only way to remove them.</p>
+      <ul id="avatars-list" class="place-list"></ul>
+      <p class="muted small">Each change is kept in <b>Change History</b>, where you can undo or redo it. These choices are kept on this computer only (each computer reads its own folders), and Reset settings leaves them alone. <a href="#settings/about" id="avatars-help-link">More about avatars</a></p>
+      </details>
+    </section>
+
+    <!-- Dates in your chats (v0.23.0; always shown since v0.23.1): one row
+         per chat log folder, with what Keepsake decided for its dates and
+         why, and Automatic, Day first or Month first. settings.js fills it
+         from /api/dates; the words are in DATE_WORDS (app.js). -->
+    <section class="card-box set-sec" aria-labelledby="h-dates" id="dates-box" hidden>
+      <details class="sec" id="sec-dates">
+      <summary class="sec-head"><h2 id="h-dates">Dates in your chats</h2><button type="button" class="badge sec-badge" id="badge-dates" hidden></button><span class="sec-sum" id="sum-dates"></span></summary>
+      <div id="warn-dates" class="note sec-warn" tabindex="-1" hidden></div>
+      <p class="muted" id="dates-intro"></p>
+      <ul id="dates-list" class="place-list"></ul>
+      </details>
+    </section>
+
+    <section class="card-box set-sec" aria-labelledby="h-import">
+      <details class="sec" id="sec-import">
+      <summary class="sec-head"><h2 id="h-import">Import chats</h2><button type="button" class="badge sec-badge" id="badge-import" hidden></button><span class="sec-sum" id="sum-import"></span></summary>
+      <p class="muted">Keepsake reads the chat logs in the folders above. Chats from other computers are not read unless you import them. <b>Import chats…</b> copies the chats in a folder you choose (logs from another computer, an old backup, a USB stick or a shared drive) into your archive, once. Keepsake first only reads the folder and tells you what it found; nothing is added until you say so. The folder is only ever read: nothing in it is changed, moved or deleted.</p>
+      <div class="pick-row">
+        <button type="button" id="import-open" class="ghost accent pill small-btn" data-tip="Choose a folder and see what it holds. Nothing is added until you press Add the new lines.">Import chats…</button>
+      </div>
+      </details>
+    </section>
+
+    <section class="card-box set-sec" aria-labelledby="h-firestorm">
+      <details class="sec" id="sec-firestorm">
+      <summary class="sec-head"><h2 id="h-firestorm">Firestorm's own folder (for Travel)</h2><button type="button" class="badge sec-badge" id="badge-firestorm" hidden></button><span class="sec-sum" id="sum-firestorm"></span></summary>
+      <div id="warn-firestorm" class="note sec-warn" tabindex="-1" hidden></div>
+      <p class="muted">Travel reads where you teleported from Firestorm's own list, <code>teleport_history.txt</code>, which Firestorm keeps in each avatar's folder inside its own folder. Keepsake only ever reads it.</p>
+      <p id="fs-now" class="size-now"></p>
+      <div class="pick-row">
+        <label for="firestorm-path" class="visually-hidden">Firestorm's own folder</label>
+        <input id="firestorm-path" type="text" spellcheck="false" placeholder="Folder path, for example C:\Users\you\AppData\Roaming\Firestorm_x64">
+        <button type="button" class="ghost pill small-btn" data-browse="firestorm-path" data-tip="Open your computer's folder window. The folder you pick there is used at once. Keepsake never changes anything in it.">Browse…</button>
+        <button type="button" id="firestorm-set" class="ghost pill small-btn" data-tip="Only for a path you typed or pasted (or press Enter).">Use typed path</button>
+        <button type="button" id="firestorm-default" class="ghost pill small-btn" hidden data-tip="Go back to Firestorm's usual folder.">Use the usual folder</button>
+      </div>
+      </details>
+    </section>
+
+    <section class="card-box set-sec" aria-labelledby="h-auto">
+      <details class="sec" id="sec-auto">
+      <summary class="sec-head"><h2 id="h-auto">Checking for new chats by itself</h2><button type="button" class="badge sec-badge" id="badge-auto" hidden></button><span class="sec-sum" id="sum-auto"></span></summary>
+      <p id="auto-locked" class="note" hidden></p>
+      <p class="muted">While Keepsake is open it looks for new chat lines by itself, so what you type in Second Life shows up here without pressing anything. Each look only reads the files that changed, so it is light. The newest message can take about ten seconds longer to show, because Keepsake waits until Firestorm has finished writing it. While you chat, Keepsake saves new lines to your archive in one go every few minutes rather than every half minute, so your archive is not filled with thousands of tiny files: new lines show in search within about 5 minutes, or at once when you press Check for new chats. Nothing is lost by waiting: the lines stay in Firestorm's own chat logs until they are saved, and closing Keepsake saves them first.</p>
+      <!-- The status pill's whole line (v0.23.9): how the last check went,
+           computers, lines, new lines still to come and the last good
+           check. app.js (pillInfo) keeps it the same as the pill's hover
+           text. Since v0.24.1 it stands out: body text, its first
+           words in the accent and bold. -->
+      <p id="auto-last" class="auto-last" hidden></p>
+      <!-- The last checks that found new chats (v0.99.9), as the pill's
+           hover shows them (app.js, renderNewChats). -->
+      <div class="new-chats"><p class="eyebrow">New chats found</p>
+        <p id="new-chats-none" class="muted small">No check has found new chats yet. The last 5 that do are listed here.</p>
+        <ul id="new-chats" hidden></ul>
+      </div>
+      <div class="pref"><span class="eyebrow">Look for new chats</span>
+        <div role="group" aria-label="Look for new chats" class="segs" id="auto-update">
+          <button type="button" class="seg" data-v="30s" data-tip="Recommended. Looks every half minute; while you chat, new lines are saved and show in search within about 5 minutes.">Every 30 seconds</button>
+          <button type="button" class="seg" data-v="1m" data-tip="Looks every minute; while you chat, new lines are saved and show in search within about 5 minutes.">Every minute</button>
+          <button type="button" class="seg" data-v="5m" data-tip="New lines show within about five minutes.">Every 5 minutes</button>
+          <button type="button" class="seg" data-v="off" data-tip="Only when Keepsake starts and when you press Check for new chats.">Off</button>
+        </div>
+      </div>
+      </details>
+    </section>
+
+    <section class="card-box set-sec" aria-labelledby="h-sorting">
+      <details class="sec" id="sec-sorting">
+      <summary class="sec-head"><h2 id="h-sorting">Sorting friends, conferences and groups</h2><button type="button" class="badge sec-badge" id="badge-sorting" hidden></button><span class="sec-sum" id="sum-sorting"></span></summary>
+      <p class="muted">Every change you make to the Friends, Conferences, Groups, System and Nearby tabs (moving, hiding, merging, naming) is kept in <b>Change History</b>, where you can undo, redo or edit it. It is saved in your archive folder, not with these settings, so Reset settings leaves it alone; only Delete everything removes it.</p>
+      <p class="muted small" id="history-btn-help">The Change History button beside the bell, at the top of every tab, opens it too. Its number counts the changes made since Keepsake was started this time, of every kind (Undo and Redo count as changes too); opening Change History does not reset it.</p>
+      <div class="pick-row"><button type="button" id="settings-inbox" class="ghost pill small-btn">Open Change History</button></div>
+      <p class="muted small">When the same friend or group shows as more than one row, Keepsake asks once, in a box with a tick for each name, and keeps the question in the bell until you answer. You never need to type anything for this.</p>
+      <details id="computers-adv" class="help-box">
+        <summary>Advanced: copies from another computer</summary>
+        <p class="muted small">Copies of a chat log made on another computer often have “-” and that computer's name on the end. Keepsake knows the computers that have a notebook in this archive, and this list fills itself when you group copies from another computer in the “Same chat?” box. You can also add a name by hand. Adding or removing one is kept in Change History.</p>
+        <div id="computers-box"></div>
+        <form id="computer-add" class="pick-row">
+          <label for="computer-name" class="visually-hidden">Computer name</label>
+          <input id="computer-name" type="text" spellcheck="false" autocomplete="off" placeholder="Name at the end of the copies">
+          <button type="submit" class="ghost pill small-btn">Add</button>
+        </form>
+      </details>
+      </details>
+    </section>
+    </div>
+
+    <div id="panel-storage" class="tab-panel" role="tabpanel" aria-labelledby="tab-storage" tabindex="0" hidden>
+    <div class="sec-all" role="group" aria-label="Sections on Storage and backup"><button type="button" class="link small" id="open-all-storage" data-all="open" aria-label="Open all sections on Storage and backup">Open all</button><button type="button" class="link small" id="close-all-storage" data-all="close" aria-label="Close all sections on Storage and backup">Close all</button></div>
+    <section class="card-box set-sec" aria-labelledby="h-places">
+      <details class="sec" id="sec-places">
+      <summary class="sec-head"><h2 id="h-places">Where Keepsake keeps things</h2><button type="button" class="badge sec-badge" id="badge-places" hidden></button><span class="sec-sum" id="sum-places"></span></summary>
+      <p class="muted">You can move any of these folders. A move copies everything to the new place, checks the copy, and only then switches over, so nothing can be lost. Cancel at any point and nothing changes.</p>
+      <div id="places"></div>
+      <!-- Old copies of the archive a move left behind (v0.23.6): each with
+           its folder, size and date, Show me this folder and Clean up…
+           (the Danger zone's typed Delete). settings.js fills it. -->
+      <div id="oldcopies" class="leftovers" hidden aria-live="polite"></div>
+      </details>
+    </section>
+
+    <section class="card-box set-sec warn-box" aria-labelledby="h-backup">
+      <details class="sec" id="sec-backup">
+      <summary class="sec-head"><h2 id="h-backup">Keep your originals, and back up</h2><button type="button" class="badge sec-badge" id="badge-backup" hidden></button><span class="sec-sum" id="sum-backup"></span></summary>
+      <div id="warn-backup" class="note sec-warn" tabindex="-1" hidden></div>
+      <p id="backup-warn" class="keep-warn cloud-warn" tabindex="-1" hidden></p>
+      <p><b>Keepsake copies your chats and only reads the originals.</b> Its archive may become the only copy of old chats if Firestorm or you delete the logs. Always keep your original chat logs, and back up Keepsake's archive often.</p>
+      <p><b>Back up now</b> copies your <b>archive</b> (the folder marked “Backed up”) into a backup folder you choose, best on another drive such as a USB stick. The first backup copies everything; later ones copy only what is new. Every copied file is read back and checked against the archive. Keepsake never deletes anything from the backup folder. The search index is <b>not</b> backed up: it is only a speed-up copy, it is large, and Keepsake rebuilds it from the archive.</p>
+      <div class="place-row" id="backup-place">
+        <div class="place-head">
+          <h3>Backup folder</h3><span id="backup-badges"></span><span class="grow"></span>
+        </div>
+        <div class="place-body">
+          <span id="backup-folder" class="path grow"></span>
+          <button type="button" id="backup-show" class="ghost pill small-btn" hidden>Show in folder</button>
+        </div>
+      </div>
+      <div class="pick-row" id="backup-pick">
+        <label for="backup-path" class="visually-hidden">Backup folder</label>
+        <input id="backup-path" type="text" spellcheck="false" placeholder="Backup folder, for example E:\Keepsake backup">
+        <button type="button" class="ghost pill small-btn" data-browse="backup-path" data-tip="Open your computer's folder window. The folder you pick there becomes the backup folder at once, after the usual checks.">Browse…</button>
+        <button type="button" id="backup-set" class="ghost pill small-btn" disabled data-tip="Only for a path you typed or pasted (or press Enter). A folder picked with Browse… is used at once. Choose an empty folder or an earlier Keepsake backup.">Use typed path</button>
+      </div>
+      <p id="backup-last" class="size-now"></p>
+      <div class="pick-row">
+        <button type="button" id="backup-now" class="primary pill small-btn" data-tip="Copy what is new in your archive to the backup folder, and check every copy. Your archive is only read.">Back up now</button>
+      </div>
+      <div class="pref"><span class="eyebrow">Back up by itself</span>
+        <div role="group" aria-label="Back up by itself" class="segs" id="backup-every">
+          <button type="button" class="seg" data-v="off" data-tip="Only when you press Back up now.">Off</button>
+          <button type="button" class="seg" data-v="7d" data-tip="About once a week, while Keepsake is open.">Every 7 days</button>
+          <button type="button" class="seg" data-v="14d" data-tip="About every two weeks, while Keepsake is open.">Every 14 days</button>
+          <button type="button" class="seg" data-v="30d" data-tip="About once a month, while Keepsake is open.">Every 30 days</button>
+        </div>
+      </div>
+      <p class="muted small">Automatic backups run only while Keepsake is open; nothing runs in the background when it is closed. If the backup drive is not plugged in, Keepsake tries again the next day or the next time it starts.</p>
+      <details id="restore-help" class="help-box">
+        <summary>How to restore by hand</summary>
+        <p>A backup is a plain copy of your archive: a <code>notebooks</code> folder, plus a note called <code>How to restore.txt</code>. Nothing in it needs Keepsake to open.</p>
+        <ol>
+          <li>Quit Keepsake on this computer (and on any other computer that shares the archive).</li>
+          <li>Make a new, empty folder for the restored archive, for example <code>Keepsake restored</code>.</li>
+          <li>Copy the <code>notebooks</code> folder from the backup into that new folder. Do not copy it over your current archive: keep that one as it is until you are happy with the restored copy.</li>
+          <li>Start Keepsake, and under <b>Where Keepsake keeps things</b> above choose <b>Change…</b> next to <b>Your archive</b>. Pick the new folder.</li>
+          <li>Keepsake builds its search index again from the restored archive. Then use <b>Check archive health</b> (Troubleshooting) to confirm every file is intact.</li>
+        </ol>
+        <p class="muted small">To bring back just one damaged file, quit Keepsake and copy that one file from the backup's <code>notebooks</code> folder to the same place in your archive.</p>
+        <p class="muted small">After a <b>Tidy archive</b>, a backup holds both the old small files and the merged ones. Copy them all: Keepsake knows which were merged and counts every chat line once.</p>
+      </details>
+      </details>
+    </section>
+
+    <section class="card-box set-sec" aria-labelledby="h-tidy">
+      <details class="sec" id="sec-tidy">
+      <summary class="sec-head"><h2 id="h-tidy">Tidy archive</h2><button type="button" class="badge sec-badge" id="badge-tidy" hidden></button><span class="sec-sum" id="sum-tidy"></span></summary>
+      <div id="warn-tidy" class="note sec-warn" tabindex="-1" hidden></div>
+      <p>Merges many small archive files into a few larger ones. Recommended weekly; no more than daily; at least monthly. Your chats are not changed.</p>
+      <p class="muted">Live chat is saved a few minutes at a time, so the archive gathers many small files, which a sync service, Check archive health and Backup each handle one by one. A tidy only works on this computer's files that are more than a week old. It checks your archive before and after, needs a backup, and never deletes anything: the small files are moved, unchanged, into a folder called <code>merged-originals</code> next to them.</p>
+      <p id="tidy-last" class="size-now"></p>
+      <div class="pick-row">
+        <button type="button" id="tidy" class="ghost pill small-btn" data-tip="Shows first what a tidy would do. Nothing changes until you press Tidy now.">Tidy archive…</button>
+      </div>
+      <div id="tidy-preview" class="check-result" aria-live="polite"></div>
+      <!-- The small files a tidy set aside (v0.23.6): how many, how big,
+           when and where, with Show me this folder and Clean up… (a plain
+           confirm). Hidden when there are none. settings.js fills it. -->
+      <div id="setaside" class="leftovers" hidden aria-live="polite"></div>
+      <details id="tidy-help" class="help-box">
+        <summary>About merged-originals, backups and syncing</summary>
+        <p><b>merged-originals.</b> After a tidy, the small files it merged are in a <code>merged-originals</code> folder inside this computer's notebook folder (in your archive's <code>notebooks</code> folder). Keepsake no longer reads them: the merged files hold the same chat lines. The box above says how many there are, how big, when they were tidied and exactly where, with <b>Show me this folder</b> and <b>Clean up…</b>. Clean up says what goes and asks first; then it reads every merged file again and checks it against its checksum, and only then deletes the small files, for good (not to the Recycle Bin or the Trash). While Check archive health says the small files are still needed, or another job is running, Clean up is not available and says why. A tidy never deletes them itself; <b>Delete everything</b> in the Danger zone below removes them too.</p>
+        <p><b>Backups.</b> Keepsake never deletes anything from a backup, so after a tidy your backup folder keeps the old small files and gains the merged ones, and Clean up leaves the backup's copies exactly where they are. The next backup copies only the merged files and two small lists. A backup restored by hand may hold the same chat lines twice, in the small files and in the merged ones: that is fine, because Keepsake counts every line once, and the next tidy moves the small files aside again.</p>
+        <p><b>Cloud sync.</b> An archive should not be in a cloud folder. If yours is in one (OneDrive, Dropbox, iCloud, Google Drive), the sync service sees the move into <code>merged-originals</code> as the small files being deleted and added again in the new folder. That is expected: nothing is lost, and you may see the old files disappear from the notebook folder.</p>
+        <p><b>Other computers.</b> Update Keepsake to this version on every computer that shares the archive before you tidy. An older Keepsake would still find every chat, but its Check archive health would call the moved files missing. Each computer tidies only its own files.</p>
+      </details>
+      </details>
+    </section>
+
+    <section class="card-box set-sec" aria-labelledby="h-size">
+      <details class="sec" id="sec-size">
+      <summary class="sec-head"><h2 id="h-size">Archive size</h2><button type="button" class="badge sec-badge" id="badge-size" hidden></button><span class="sec-sum" id="sum-size"></span></summary>
+      <div id="warn-size" class="note sec-warn" tabindex="-1" hidden></div>
+      <p class="muted">Keepsake keeps an eye on the archive's size, so it never fills a drive unnoticed. In a cloud folder (OneDrive, Dropbox, iCloud, Google Drive), where an archive should not be, a very large one can also slow syncing and your computer. Only the archive counts: the search index is kept apart.</p>
+      <p id="size-now" class="size-now"></p>
+      <div class="pick-row">
+        <div class="field"><label for="size-notice">Notice at (MB)</label><input id="size-notice" type="number" min="1" step="1"></div>
+        <div class="field"><label for="size-warn">Warning at (MB)</label><input id="size-warn" type="number" min="1" step="1"></div>
+        <button type="button" id="size-save" class="ghost pill small-btn" data-tip="Keep these two levels for the size notice and warning.">Save levels</button>
+        <button type="button" id="size-reset" class="ghost pill small-btn" data-tip="Go back to a notice at 1 GB and a warning at 5 GB.">Back to 1 GB and 5 GB</button>
+      </div>
+      </details>
+    </section>
+
+    <section class="card-box set-sec" aria-labelledby="h-computers">
+      <details class="sec" id="sec-computers">
+      <summary class="sec-head"><h2 id="h-computers">Computers</h2><button type="button" class="badge sec-badge" id="badge-computers" hidden></button><span class="sec-sum" id="sum-computers"></span></summary>
+      <p class="muted">Every computer that adds chats to this archive. Each one writes only its own notebook, so they never get in each other's way.</p>
+      <div class="table-wrap"><table class="computers">
+        <thead><tr><th scope="col">Computer</th><th scope="col">Last added chats</th><th scope="col">Log files</th><th scope="col">Size</th></tr></thead>
+        <tbody id="computers"></tbody>
+      </table></div>
+      </details>
+    </section>
+
+    <section class="card-box set-sec" aria-labelledby="h-imports">
+      <details class="sec" id="sec-imports">
+      <summary class="sec-head"><h2 id="h-imports">Imported chats</h2><button type="button" class="badge sec-badge" id="badge-imports" hidden></button><span class="sec-sum" id="sum-imports"></span></summary>
+      <p class="muted">Each import (Settings, Chats, Import chats…) is kept apart in your archive, with the day it was made, so it can be told from the chats Keepsake read itself. Its lines are searched like any other.</p>
+      <p id="imports-none" class="size-now">No imports yet.</p>
+      <div class="table-wrap" id="imports-wrap" hidden><table class="computers">
+        <thead><tr><th scope="col">Imported</th><th scope="col">Lines</th><th scope="col">Chat files</th><th scope="col">Size</th></tr></thead>
+        <tbody id="imports"></tbody>
+      </table></div>
+      </details>
+    </section>
+
+    <section class="card-box set-sec danger-box" aria-labelledby="h-danger">
+      <details class="sec" id="sec-danger">
+      <summary class="sec-head"><h2 id="h-danger">Danger zone: delete data</h2><button type="button" class="badge sec-badge" id="badge-danger" hidden></button><span class="sec-sum" id="sum-danger"></span></summary>
+      <p><b>Your original chat logs are never touched.</b> Each button first shows exactly what it would delete, offers a backup, and does nothing until you type <code>Delete</code>. Deleting cannot be undone: files are deleted for good, not moved to the Recycle Bin or the Trash.</p>
+      <div class="danger-row">
+        <div class="grow"><h3>Reset settings</h3><p class="muted small">Puts every choice on this screen back to its default: chat log folders, backup folder, checking for new chats by itself, look and size levels, and the search filters (folded again). Your archive (imported chats included), search index, sorting decisions (Change History) and friends' pictures and notes stay, and so does where they are kept.</p></div>
+        <button type="button" class="ghost pill small-btn danger-open" data-level="settings" data-tip="Shows first what would be reset. Nothing changes until you type Delete.">Reset settings…</button>
+      </div>
+      <div class="danger-row">
+        <div class="grow"><h3>Delete search index</h3><p class="muted small">Deletes only the search index, a speed-up copy Keepsake builds again from your archive straight away. Low risk: your archive, your sorting decisions and your friends' pictures and notes are not touched.</p></div>
+        <button type="button" class="ghost pill small-btn danger-open" data-level="index" data-tip="Shows first what would be deleted. Nothing changes until you type Delete.">Delete search index…</button>
+      </div>
+      <div class="danger-row">
+        <div class="grow"><h3>Delete everything</h3><p class="muted small">Deletes this computer's archive (every chat line it copied, and the chats imported on this computer), your sorting decisions (Change History), your friends' pictures and notes, the search index, the settings and the computer ID, so Keepsake starts again as on its first launch. Other computers' archives in a shared folder, your backups and your chat logs are left alone.</p></div>
+        <button type="button" class="ghost pill small-btn danger-open" data-level="everything" data-tip="Shows first exactly what would be deleted, and offers a backup. Nothing changes until you type Delete.">Delete everything…</button>
+      </div>
+      </details>
+    </section>
+    </div>
+
+    <div id="panel-look" class="tab-panel" role="tabpanel" aria-labelledby="tab-look" tabindex="0" hidden>
+    <div class="sec-all" role="group" aria-label="Sections on Look"><button type="button" class="link small" id="open-all-look" data-all="open" aria-label="Open all sections on Look">Open all</button><button type="button" class="link small" id="close-all-look" data-all="close" aria-label="Close all sections on Look">Close all</button></div>
+    <section class="card-box set-sec" aria-labelledby="h-display">
+      <details class="sec" id="sec-display">
+      <summary class="sec-head"><h2 id="h-display">Display</h2><button type="button" class="badge sec-badge" id="badge-display" hidden></button><span class="sec-sum" id="sum-display"></span></summary>
+      <div class="pref"><span class="eyebrow">Text size</span>
+        <div role="group" aria-label="Text size" class="segs" id="text-size">
+          <button type="button" class="seg" data-v="small">Small</button>
+          <button type="button" class="seg" data-v="normal">Normal</button>
+          <button type="button" class="seg" data-v="large">Large</button>
+          <button type="button" class="seg" data-v="xlarge">Extra large</button>
+        </div>
+      </div>
+      <div class="pref"><span class="eyebrow">Theme</span>
+        <div role="group" aria-label="Theme" class="segs" id="theme">
+          <button type="button" class="seg" data-v="plum" data-tip="Dark plum with rose gold.">Plum (dark)</button>
+          <button type="button" class="seg" data-v="light" data-tip="A light look with rose.">Rose (light)</button>
+          <button type="button" class="seg" data-v="katara" data-tip="Midnight navy with cyan and pink, like the KaTara Labs website.">KaTara Labs</button>
+          <button type="button" class="seg" data-v="system" data-tip="Light or dark, following your computer's setting.">Match my computer</button>
+        </div>
+      </div>
+      </details>
+    </section>
+    <section class="card-box set-sec" aria-labelledby="h-rezbanner">
+      <details class="sec" id="sec-rezbanner">
+      <summary class="sec-head"><h2 id="h-rezbanner">Rezday banner</h2><button type="button" class="badge sec-badge" id="badge-rezbanner" hidden></button><span class="sec-sum" id="sum-rezbanner"></span></summary>
+      <label class="check"><input type="checkbox" id="rezbanner-on"> Show the rezday banner when Keepsake opens</label>
+      <p class="muted small">When a rezday you typed in a friend's profile, or an anniversary of the first day you talked, falls today or in the next 7 days, a small banner at the top says so. Guesses from chat are never in it. <b>Not today</b> on the banner hides it until tomorrow.</p>
+      </details>
+    </section>
+    </div>
+
+    <div id="panel-troubleshooting" class="tab-panel" role="tabpanel" aria-labelledby="tab-troubleshooting" tabindex="0" hidden>
+    <div class="sec-all" role="group" aria-label="Sections on Troubleshooting"><button type="button" class="link small" id="open-all-troubleshooting" data-all="open" aria-label="Open all sections on Troubleshooting">Open all</button><button type="button" class="link small" id="close-all-troubleshooting" data-all="close" aria-label="Close all sections on Troubleshooting">Close all</button></div>
+    <section class="card-box set-sec" aria-labelledby="h-trouble">
+      <details class="sec" id="sec-trouble">
+      <summary class="sec-head"><h2 id="h-trouble">Troubleshooting</h2><button type="button" class="badge sec-badge" id="badge-trouble" hidden></button><span class="sec-sum" id="sum-trouble"></span></summary>
+      <h3>Rebuild search index</h3>
+      <p>This throws away the search index (a speed-up copy) and builds a new one from your archive. Your archive and your original chat logs are never touched or changed.</p>
+      <p class="muted">It almost never needs doing: Keepsake rebuilds by itself after an update that changes the index. Use it only if searches look wrong or lines seem to be missing, or the index seems damaged. <span id="rebuild-time"></span></p>
+      <button type="button" id="rebuild" class="ghost pill small-btn" data-tip="Asks first. Builds the search index again from your archive; your chats are not touched.">Rebuild search index…</button>
+      </details>
+    </section>
+    <section class="card-box set-sec" aria-labelledby="h-setup">
+      <details class="sec" id="sec-setup">
+      <summary class="sec-head"><h2 id="h-setup">Run setup again</h2><button type="button" class="badge sec-badge" id="badge-setup" hidden></button><span class="sec-sum" id="sum-setup"></span></summary>
+      <p>Opens the setup guide from the first run again, with your current choices filled in: where your viewer keeps your chats (the viewers and what to tick), where to keep things and the look. It never deletes anything, and nothing changes until you press Start at the end.</p>
+      <button type="button" id="run-setup" class="ghost pill small-btn" aria-label="Run setup again">Run setup again</button>
+      <p class="muted small">Only looking for a new viewer's chats? <a href="#settings/chats/viewers-look" id="setup-viewers-link">Look for viewers again</a> is in Settings, Chats, under your chat log folders.</p>
+      </details>
+    </section>
+    <section class="card-box set-sec" aria-labelledby="h-health">
+      <details class="sec" id="sec-health">
+      <summary class="sec-head"><h2 id="h-health">Check archive health</h2><button type="button" class="badge sec-badge" id="badge-health" hidden></button><span class="sec-sum" id="sum-health"></span></summary>
+      <div id="warn-health" class="note sec-warn" tabindex="-1" hidden></div>
+      <p>Reads every file in your archive and checks it against what Keepsake recorded when it saved it, to find any file that is damaged or missing. It only reads: nothing is fixed, moved or deleted.</p>
+      <p class="muted">Worth doing now and then, and before you rely on a backup. It takes about as long as reading the whole archive once, with a progress bar, and you can keep searching meanwhile.</p>
+      <button type="button" id="check" class="ghost pill small-btn" data-tip="Read every archive file and check it. Nothing is changed.">Check archive health</button>
+      <div id="check-result" class="check-result" aria-live="polite"></div>
+      </details>
+    </section>
+    </div>
+
+    <div id="panel-about" class="tab-panel" role="tabpanel" aria-labelledby="tab-about" tabindex="0" hidden>
+    <div class="sec-all" role="group" aria-label="Sections on About"><button type="button" class="link small" id="open-all-about" data-all="open" aria-label="Open all sections on About">Open all</button><button type="button" class="link small" id="close-all-about" data-all="close" aria-label="Close all sections on About">Close all</button></div>
+    <section class="card-box set-sec" aria-labelledby="h-about">
+      <details class="sec" id="sec-about">
+      <summary class="sec-head"><h2 id="h-about" class="serif">{{name}}</h2><button type="button" class="badge sec-badge" id="badge-about" hidden></button><span class="sec-sum" id="sum-about">Version {{version}}</span></summary>
+      <div class="about">
+      <img class="about-art" src="/brand/art.png" width="200" height="200" alt="{{artAlt}}">
+      <div class="about-text">
+        <p>Version <span id="ver-now">{{version}}</span></p>
+        <p>Keep, search and reread your Second Life chat logs, entirely on your own computer.</p>
+        <p class="muted">Free and open source under the GNU GPL, version 3 or later, with no warranty; the name and artwork are not covered (see BRANDING.md).</p>
+        <p class="muted small">{{copyright}}</p>
+        <p><a href="#settings/about" id="privacy-link">Your privacy</a>: what Keepsake does and never does with your chats.</p>
+        <!-- Both only open a fixed page in the user's own browser
+             (v0.99.10, internal/server/links.go). -->
+        <div class="pick-row"><button type="button" id="about-website" class="ghost pill small-btn">Visit website</button><button type="button" id="about-feedback" class="ghost pill small-btn">Feedback</button></div>
+        <p class="muted small">These open in your browser. Feedback is posted on GitHub, needs a free GitHub account, and is public. Never paste chat lines, names or pictures of your chats.</p>
+      </div>
+      </div>
+      </details>
+    </section>
+    <section class="card-box set-sec" aria-labelledby="h-app">
+      <details class="sec" id="sec-app">
+      <summary class="sec-head"><h2 id="h-app">App updates</h2><button type="button" class="badge sec-badge" id="badge-app" hidden></button><span class="sec-sum" id="sum-app"></span></summary>
+      <!-- Check for app update (v0.99.9): the only time Keepsake goes
+           online (internal/appcheck). What GitHub says about the new
+           version is shown as plain text (settings.js, renderAppCheck). -->
+      <p id="app-online">Keepsake only goes online to check for a new version of the app, and only with your say-so. Press "Check for app update" to check once, or turn on "Auto check on app launch" to give Keepsake permission to check each time it starts. It is off until you turn it on, and you can turn it off again at any time. Your chats are never sent anywhere.</p>
+      <div class="pick-row"><button type="button" id="app-check" class="ghost accent pill small-btn">Check for app update</button></div>
+      <div id="app-result" class="app-result" tabindex="-1" role="status" hidden>
+        <p id="app-said" class="app-said"></p>
+        <div id="app-new" hidden>
+          <div id="app-notes-box"><p class="eyebrow">What changed</p>
+          <p id="app-notes" class="app-notes" tabindex="0" aria-label="What changed"></p></div>
+          <div class="pick-row"><button type="button" id="app-open" class="primary pill small-btn">Open the release page</button></div>
+          <p class="muted small">The page opens in your browser. Keepsake never downloads or installs a new version by itself.</p>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="app-auto"> Auto check on app launch</label>
+      <p class="muted small">Keepsake asks GitHub, where it is published, for its newest version number and what changed. The question holds only the app's name and version. GitHub also sees your internet (IP) address, as every website does.</p>
+      </details>
+    </section>
+    <details id="find-help" class="help-box card-box">
+      <summary>What Keepsake can and can't find</summary>
+      <p><b>Our grimlins are brilliant at finding what you saved. They can't find what was never there.</b></p>
+      <p>Somewhere inside Keepsake live a great many tiny grimlins. They scour every chat log your viewer wrote down, fetch the line you're hunting for, and tuck a safe copy of it away in their little archive. They are very good at it. They are not, however, magical. If your viewer wasn't writing a chat down that day, there is simply nothing there for them to find, and no amount of grimlin squinting will conjure it.</p>
+      <p>So: the better the notes your viewer takes, the better Keepsake remembers. Think of the grimlins as the world's keenest librarians, and your viewer as the person who has to actually put the books on the shelf.</p>
+      <ol id="find-checklist">
+        <li><b>Make sure your viewer is taking notes.</b> Saving chats is a switch in your viewer's settings (nearby chat and IMs have separate ones). Keepsake will nudge you with the little bell if it spots a missing one.</li>
+        <li><b>The story starts the day saving began.</b> Grimlins can't read yesterday's chat if yesterday's chat was never written.</li>
+        <li><b>They keep their own copy.</b> Once the grimlins have seen a log, it stays in the archive even if the original wanders off. The “Original still on disk” badge tells you who's still home.</li>
+        <li><b>A viewer's tidy-up lists are only as complete as the viewer made them.</b> For example, a teleport list that the viewer prunes will be missing whatever the viewer already forgot.</li>
+        <li><b>They read what the log says.</b> A scribbled date, an old nickname or a line that makes no sense stays as written. The grimlins will tell you they couldn't read it rather than make something up. (They are honest grimlins.)</li>
+        <li><b>Firestorm is home turf.</b> Other viewers write their notes in other handwriting; the grimlins may only half understand them until we've studied them.</li>
+        <li><b>Point them at every place you keep logs.</b> Several avatars or computers? Show the grimlins each shelf, and each avatar keeps its own tidy pile.</li>
+        <li><b>Back up your originals.</b> The grimlins' archive is a second copy, not a replacement. Keep your viewer's logs somewhere safe too.</li>
+      </ol>
+      <p class="muted small"><a href="#firestorm" id="find-firestorm">How to check that Firestorm saves your chats</a></p>
+    </details>
+    <details id="privacy" class="help-box card-box">
+      <summary id="h-privacy">Your privacy</summary>
+      <ul>
+        <li><b>Everything stays on your computer.</b> There is no account or login, and Keepsake sends no usage data.</li>
+        <li><b>It goes online only for its own updates, and only if you say so.</b> Keepsake only goes online to check for a new version of the app, and only with your say-so. Press "Check for app update" to check once, or turn on "Auto check on app launch" to give Keepsake permission to check each time it starts. It is off until you turn it on, and you can turn it off again at any time. Your chats are never sent anywhere. During a check, GitHub sees your internet (IP) address and the app's version. The button and the switch are in <b>App updates</b> above.</li>
+        <li><b>Your original chat logs are only read.</b> Keepsake never changes, moves or deletes them.</li>
+        <li><b>Only Keepsake can open this page.</b> It is served only to this computer, with a private key that changes every time Keepsake starts, so other web pages and programs cannot read your chats.</li>
+        <li><b>Links leave Keepsake.</b> In Keepsake's own window, any link to a website opens in your usual browser, not here.</li>
+        <li><b>The archive is not encrypted.</b> Do not keep it in a cloud folder (OneDrive, Dropbox, iCloud, Google Drive): that can interrupt Keepsake, and your chat copies are stored in that service's cloud too. Storage and backup shows where each folder is and warns about one.</li>
+        <li><b>Backups go only where you choose.</b> A backup is a plain, unencrypted copy of your archive in the folder you pick. Do not back up straight into a cloud folder: that can stop a backup partway, and the copy is in that service's cloud too. Keepsake warns you first.</li>
+        <li><b>Exports go only where you save them.</b> Export makes a file of part of a chat only when you press Save… and pick a place. Keepsake keeps no copy and sends it nowhere; once saved, the file is yours to look after.</li>
+        <li><b>Imports read only the folder you choose.</b> Import chats reads the chat logs in a folder you pick, once, and copies the new lines into your archive. It never changes, moves or deletes anything in that folder, and does nothing until you press Add the new lines.</li>
+        <li><b>Logs about Keepsake hold no chats.</b> <code>keepsake.log</code> in the settings folder records start-up steps and errors, and for checks, backups, tidies and imports only counts, never chat text, names or folder paths.</li>
+      </ul>
+      <p class="muted small">The same, in more detail, is in PRIVACY.md with the source code.</p>
+    </details>
+    <details id="why-no-ai" class="help-box card-box">
+      <summary>Why no AI?</summary>
+      <p><b>Why Keepsake is so careful</b></p>
+      <p>These are real conversations with real people. They trusted you with their words, often privately, and they can't speak up about where those words go.</p>
+      <p>That's why Keepsake has no AI search. An online AI would mean sending pieces of your chats to another company. Keepsake searches them right here on your computer instead. It may not guess what you meant, but it doesn't share their words either.</p>
+      <p>Keeping them safe is partly up to you, too. Keepsake's saved copies are not encrypted, so look after your computer and your backups.</p>
+    </details>
+    <details id="format-help" class="help-box card-box">
+      <summary>What format does Keepsake read?</summary>
+      <p>Keepsake reads the chat logs Second Life viewers write as plain text, the way Firestorm writes them. Another viewer that writes the same shape works too: press <b>Add chats</b> in Settings, Chats, tick <b>Other</b>, and Keepsake tells you what it makes of the folder before anything is added. Keepsake only reads your logs; it never changes, moves or deletes them.</p>
+      <ul id="format-rules">
+        <li><b>Plain text files (.txt), one file per chat.</b> Each person you IM, each group and each conference has its own file. Nearby (local) chat is usually <code>chat.txt</code>.</li>
+        <li><b>File names:</b> <code>Name.txt</code> (one file that keeps growing), <code>Name-2026-11.txt</code> (one file a month) or <code>Name-2026-11-14.txt</code> (one a day). Group chats end in <code>(group)</code>, and conference chats start with <code>Conference</code>.</li>
+        <li><b>One message per line, starting with a time in square brackets:</b> <code>[2026/11/14 20:42]</code>, <code>[2026/11/14 20:42:15]</code>, <code>[2026-11-14 8:42 PM]</code>, or a time only, <code>[20:42]</code>. With a time only, the date comes from the last line that had one, or from a whole date in the file name (a monthly file name gives the month only).</li>
+        <li id="format-dates"><b>Other date and time styles</b> are read too, with no setting to pick: a 12-hour or 24-hour clock (<code>8:42 PM</code>, <code>8:42 p.m.</code>, <code>8.42pm</code>, <code>20.42</code>), and dates with the day or the month first, with <code>/</code>, <code>-</code>, <code>.</code> or spaces, and two-digit years (<code>[14/12/2026 20:42]</code>, <code>[12-14-26 8:42 p.m.]</code>, <code>[14.12.2026 20.42]</code>). A two-digit year 00 to 69 is 2000 to 2069, and 70 to 99 is 1970 to 1999. Keepsake works out whether the day or the month comes first for each file from the file itself: a day above 12, the time order of the lines, the date in the file name, your other chats, then the way this computer writes dates. If it still can't tell, the bell asks you once, and until then those lines show no date rather than a wrong one. <b>Settings, Chats, Dates in your chats</b> always lists every chats folder with what Keepsake decided and why (“Read from your files”, “From your computer's region”, “You chose this”), and lets you choose Automatic (the usual), Day first or Month first, even where Keepsake never asked; a choice only dates the lines a folder's own chats do not settle, and can be undone in Change History. Your chat files and archive never change. Month names in dates (<code>14 Dec 2026</code>) and times written before the date are not read yet: those lines are kept just as written, and the bell says so. Please tell us about any style Keepsake does not know.</li>
+        <li><b>Then the name and what was said:</b> <code>Name: text</code>. A line with no colon counts as an action, such as “Name waves”, when it starts with the name of someone in that chat; any other line like that is kept as a viewer notice (such as someone coming online), not as anyone's message.</li>
+        <li><b>A line without a time</b> belongs to the message above it: a long message the viewer wrapped, or a message with several lines.</li>
+        <li><b>Folders:</b> one folder per avatar, holding that avatar's .txt files, all inside one folder (that is the one to choose). One avatar's own folder works too: Keepsake then reads it as one avatar, named after the folder. For Aurora's folder, and a folder added with Find my chat logs myself, logs in subfolders of an avatar's or account's folder are found too, up to three folders down (Aurora keeps them in <code>chat_logs\&lt;grid&gt;</code>).</li>
+        <li><b>Skipped:</b> the viewer's own lists (<code>conversation.log</code>, <code>teleport_history.txt</code>, <code>typed_locations.txt</code>, <code>search_history.txt</code>), .txt files that hold settings rather than chat lines, anything that is not a .txt file, and hidden files.</li>
+      </ul>
+      <p>A tiny made-up example, <code>Maple Fairweather-2026-11.txt</code>:</p>
+      <pre class="format-example" id="format-example"><code>[2026/11/14 20:42] Maple Fairweather: Are you at the harbour?
+[2026/11/14 20:43] Wren Holloway: On my way, with the lantern.
+[2026/11/14 20:43] Maple Fairweather waves
+[2026/11/14 20:44] Wren Holloway: This one is long, so the viewer
+  carried it on to a second line.</code></pre>
+      <p><b>What success looks like:</b> Find my chat logs myself says “Looks like chat logs”, and the counts of chat files and lines are not zero.</p>
+      <p id="format-aurora"><b>Aurora</b> <span class="beta-pill" id="format-aurora-beta" data-tip="Beta: as far as we can see, Aurora's chat logs line up with Firestorm's format, so Keepsake should read them just like Firestorm's. We haven't been able to test it on a live Aurora install, so tell us if something looks off.">Beta</span> keeps each account in a folder named with the avatar's key, and its chats in that folder's <code>chat_logs\&lt;grid&gt;</code> folders, which Keepsake reads too. Keepsake shows each one as “Aurora account 1 ending in 3ff23” and so on (a number given the first time Keepsake sees the account, and kept, with the last few characters of the key beside it; the whole key is never shown), until you name it. Where there is little room, such as the Your avatar row, only the name shows, and the ending is in the hint behind its small “i”. Name an account in the viewer picker's Aurora step, with its Rename button in Settings, Chats, Your avatars (Name this account), or by right-clicking it in the Your avatar row above Search and choosing Rename…; change or clear the name there any time, and undo it in Change History. The name is only a label: no folder or file is renamed. Chat search works for Aurora (Beta); the Travel tab for Aurora is not supported yet.</p>
+      <p class="beta-note small" id="format-aurora-note">Beta: as far as we can see, Aurora's chat logs line up with Firestorm's format, so Keepsake should read them just like Firestorm's. We haven't been able to test it on a live Aurora install, so tell us if something looks off.</p>
+    </details>
+    <details id="names-help" class="help-box card-box">
+      <summary>Lines that say “name not saved”</summary>
+      <p>For some lines, such as nearby chat passed on by an object, your viewer showed a name but saved only a number. Keepsake learns whose number it is from the teleport offers in your own IMs, and then shows the name in every such line.</p>
+      <p>When it cannot know, the line says <b>Relayed: name not saved</b>, or <b>Name not saved</b>. If you know who it is, press <b>Who is this?</b> and type the name once: every line of theirs then shows it, and searching for the name finds them. You can undo it from Change History. Your chat logs are not changed, and <b>Open the whole raw log</b> still shows the line exactly as it was written.</p>
+    </details>
+    <details id="export-help" class="help-box card-box">
+      <summary>Saving part of a chat</summary>
+      <p>Keep or share a piece of a chat as a file. There are three ways in: <b>Export…</b> under a line in the reading pane (around this line, its whole day or its whole conversation), <b>Export results…</b> beside the count of matches (every result, with the same filters, and the lines around each), and <b>Export this chat…</b> above any whole chat you have open (all of it, or From and To the days you pick).</p>
+      <ul>
+        <li><b>Markdown (.md)</b>: plain text with a little layout, grouped by day. Opens in any text editor and in notes apps.</li>
+        <li><b>Spreadsheet (.csv)</b>: one row per line with the date, time, speaker, text, chat and whether it matched. Opens in Excel and other spreadsheets, accents included. A cell that starts like a formula gets a ' in front, so it is never run.</li>
+        <li><b>Printable page (.html)</b>: one file that opens in your browser, ready to print or Save as PDF, each day on its own page. <b>Look</b> draws it in your current look (KaTara Labs, Plum or Rose) or plain; either way it prints as dark text on white.</li>
+      </ul>
+      <p><b>Save…</b> asks where to put the file and what to call it, starting with a name such as “Keepsake export - Maple Fairweather - 2026-12-05.md” and the folder you used last. Cancel saves nothing.</p>
+      <p><b>Initials only</b> writes M.F. for Maple Fairweather, for every speaker and every IM's name, also where a full name is written in a message or a log file name; a first name or nickname on its own in a message is not changed. The file is then called “Chat export” with the date. Dates and times are as your logs wrote them; a line with none says so. One export holds at most 100,000 lines: for more, Keepsake offers the newest 100,000, or narrow your search or dates.</p>
+      <p><b>Exports contain private chats.</b> Keepsake only makes the file where you choose to save it; it keeps no copy and sends nothing anywhere. Think before you share one.</p>
+    </details>
+    <details id="picker-help" class="help-box card-box">
+      <summary>Adding your chats: where does your viewer keep them?</summary>
+      <p>The setup guide, <b>Add my chats</b> on the empty search page, and <b>Add chats</b> in Settings, Chats all open the same list: <b>Where does your viewer keep your chats?</b>, with four rows: the Second Life Viewer, Firestorm, Aurora (Beta) and Other (another location, or a viewer not listed).</p>
+      <ul>
+        <li>A viewer Keepsake finds in its usual place is ticked, with its counts (“found: 3 avatars, 412 chat files”). One it can't find still shows, says “not in the usual place”, and can be ticked: you then choose its folder. Other is never ticked for you.</li>
+        <li>Continue goes through one step for each row you ticked (“Step 2 of 3”), each a list to tick. Firestorm's and the Second Life Viewer's list your avatars; Aurora's lists each account once, as a heading (“Aurora account 1 ending in 3ff23”, and how many folders it has), with the folders where it found chat logs under it, each with its own tick, and one <b>Name this account</b> box for the account: give it a name you will recognise (it is saved with Add the ticked ones, only for an account with something ticked, and you can change it any time in Settings, Chats). Second Life's own grid folders start ticked, other grids' don't.</li>
+        <li>Nothing is read until you press <b>Add the ticked ones</b> (in the setup guide, until Start). An unticked row is not read. Keepsake only ever reads these folders: nothing in them is changed, moved or deleted.</li>
+        <li><b>Other</b> is for chats in another location, or from a viewer not listed. Its step opens Find my chat logs myself, which shows what a folder holds and the same list to tick. <b>Add this folder</b> closes it, and <b>Added chats</b> shows the folder with its ticks and path. <b>Add another folder</b> opens it again, as often as you like. A folder already on your list says so, and Keepsake's own folders (the archive, the backup, the search index, the settings) are refused.</li>
+        <li><b>Do this later</b> in the setup guide starts with an empty archive that works as usual; Add my chats stays on the search page until your first chats come in.</li>
+        <li>Settings, Chats lists every avatar Keepsake reads, with its chat files and its folder. Untick one to stop reading it, or press <b>Remove</b> to take its whole chat log folder off the list; both ask first. No files are deleted, and everything already copied into your archive stays.</li>
+        <li>A new chat folder that appears later, such as a new grid's folder in an Aurora account, is never read by itself: the bell says “Found a new chat folder. Want it?”. <b>Show me</b> opens the list to tick it; <b>Not now</b> leaves it unread.</li>
+      </ul>
+    </details>
+    <details id="avatars-help" class="help-box card-box">
+      <summary>Choosing which of your avatars Keepsake reads</summary>
+      <p>Settings, Chats, <b>Your avatars</b> lists every avatar of yours Keepsake knows on this computer (the avatars you play as; the people you chat with are on the Friends tab), with how many chat files its folder holds and when the newest one changed. Each has one switch, <b>Use this avatar</b>.</p>
+      <ul>
+        <li><b>Off:</b> Keepsake stops reading that avatar's chats and its teleport list, and leaves it out of search, the Your avatar row, All my avatars and the lists on the Search page. Chats Keepsake has already saved stay in your archive. Turning an avatar off stops new lines and hides it from search, but its saved lines can't be separated out. Delete everything is the only way to remove them.</li>
+        <li><b>On again:</b> Keepsake reads the avatar's folder at once, with a progress bar. Lines it already has are not added twice.</li>
+        <li><b>Chats from another avatar of yours</b> (a new avatar in Firestorm, or a chat log folder you add) is never read by itself. The bell asks “Found chats from another avatar of yours: … Use it?”. <b>Not now</b> keeps it off; you can turn it on here later.</li>
+        <li>You can't turn every avatar off: Keepsake needs at least one to read.</li>
+        <li id="avatars-help-rename"><b>A name of your own for any avatar:</b> right-click an avatar in the Your avatar row above Search and choose Rename…, or press its <b>Rename</b> button in Settings, Chats, Your avatars, and type the name Keepsake should show, such as the one you took in world (“Show this avatar as”; for an Aurora account, “Name this account”). It only changes what Keepsake shows: your chats and files are never changed, a chat still shows the name as written in it, and Export keeps the original name. The original stays in the small print (“known as …”), <b>Back to the original name</b> puts it back, and each change is in Change History, where you can undo it. A name must be up to 60 characters of plain text, not one another avatar shows or is called, and not like “Aurora account 3”.</li>
+        <li>Each switch is kept in Change History, where Undo and Redo work as for your other changes. The choices are kept on this computer only, beside the settings; Reset settings keeps them, and Delete everything removes them with everything else.</li>
+        <li>Import chats still copies an avatar you turned off, and its lines stay hidden like the rest of its chats. Backup, Check archive health and Export of your archive see all of it.</li>
+      </ul>
+      <p id="avatars-help-leftover" data-words="leftover"></p>
+    </details>
+    <details id="import-help" class="help-box card-box">
+      <summary>Importing chats from another computer or a backup</summary>
+      <p>Keepsake reads the chat logs in the folders listed in Settings, Chats, on the computer it runs on. Chats from other computers are not read unless you import them. <b>Import chats…</b> (Settings, Chats) copies the chats in a folder you choose into your archive: logs copied from another computer, an old backup, a USB stick or a shared drive.</p>
+      <ul>
+        <li><b>Which folder:</b> a viewer's chat log folder, with a folder for each avatar in it, or one avatar's folder. Logs from Windows, Mac or Linux all work. Each avatar folder's name is used as the avatar, as for your own logs; one Keepsake has not seen before is shown in the preview and imported under that name.</li>
+        <li><b>Look first:</b> Keepsake reads the folder and says how many chat files and lines it found, how many lines are new, how many are already in your archive, and how many files it could not read. Nothing is added until you press <b>Add the new lines</b>; Cancel adds nothing.</li>
+        <li><b>The same line twice:</b> a line counts as already in your archive when its avatar, chat, date and time, speaker and text are the same (and its place among identical lines in the same minute). File names, line endings and where the line is in the file do not matter, so a Windows copy and a Mac copy of one chat are the same lines, and copies with “-” and a computer's name on the end are recognised as usual. Importing the same folder twice adds nothing.</li>
+        <li><b>About:</b> a line with only a time takes its date from the file name or the line before. A copy of the same chat can then get another date, so when a folder has such lines the preview says “about”.</li>
+        <li><b>Kept apart:</b> each import is a notebook of its own in your archive, with the day it was made; Settings, Storage and backup lists it under <b>Imported chats</b>. Its lines are searched like any other. Your folder is only read: nothing in it is changed, moved, renamed or deleted.</li>
+        <li><b>Safe to stop:</b> the new lines go into your archive in one step at the end, so Stop, a crash or the computer turning off adds nothing at all; importing again starts afresh and adds only what is still missing.</li>
+        <li><b>Reset settings</b> keeps imported chats. <b>Delete everything</b> deletes the imports made on this computer with the rest of its archive, and lists each one first.</li>
+      </ul>
+    </details>
+    <details id="travel-help" class="help-box card-box">
+      <summary>Travel: where you teleported</summary>
+      <p>The <b>Travel</b> page lists where your avatars arrived by teleport, newest first, one line per trip, grouped by day like Firestorm's own list: <b>Today</b>, <b>Yesterday</b>, the five days before, then one group per month. Press a day's header to fold it or open it again; the newest groups start open and older ones folded (all are open while you search or filter). Press a trip's line (or its arrow) to see the rest: the position, the stay, where you came from, visits to that region, your notes, tags, people and pictures. Pinned trips are also listed together in <b>Pinned</b> at the top (it folds the same way, and stays folded until you open it again); <b>Pinned places</b> shows only them. It is read from Firestorm's own list (<code>teleport_history.txt</code> in each avatar's folder; choose the folder in Settings, Chats: “Firestorm's own folder (for Travel)”). Keepsake only reads that file, and keeps its own copy of every trip it has seen in <code>travel.json</code> in your archive, so trips Firestorm later drops stay. It is backed up with your archive, checked by Check archive health, left alone by Reset settings and Delete search index, and removed only by Delete everything.</p>
+      <ul>
+        <li><b>From</b> is shown only when a nearby-chat line “Teleport completed from…” clearly belongs to that trip (the times are compared in this computer's time zone, summer time included). If it is missing or wrong, type it with <b>Edit</b>: what you type always wins.</li>
+        <li>The small buttons at the end of each line are <b>Notes / Edit</b> (pencil), <b>Pin</b> (pin), <b>Chats around then</b> (speech bubble) and <b>Copy link</b> (link); hold the mouse on one to see its name.</li>
+        <li><b>Edit</b> gives a trip your own name, notes, tags, the people you were with, up to 2 pictures, a pin, or hides it. Every change is in Change History with Undo. Pictures are kept as a copy (at most 1280 pixels on the longest side); your own file is never moved or changed.</li>
+        <li><b>Maybe with</b>, in an opened trip and in Edit, lists people the logs suggest were with you, marked “guessing using logs”: someone who sent you a teleport offer to that place shortly before you arrived (<i>likely with</i>; high when you landed near the spot they offered), or someone you sent an offer while you were there (<i>may have joined</i>; <i>likely with</i>, high, when you sent it within 5 minutes of arriving and then stayed at least 10 more minutes; no guess when you left within 2 minutes of sending it). <b>Why?</b> also says when you offered twice and when they wrote to you afterwards (only the time, never what was written); neither makes a guess surer. <b>Add</b> makes the person yours (in With); <b>Remove</b> hides the guess for that trip; <b>Why?</b> shows the clues (only their kind and time, never what was written). <b>Also nearby</b> lists who spoke in nearby chat during the stay; Keepsake never adds them by itself. Since years of trips list many such people, it sorts them into three groups: <b>Talked to you around then</b> (you had a private chat, an IM, with them from 2 hours before you arrived to 2 hours after you left; it says how close: “private chat with you 12 min after you left”), <b>You have chatted with them before</b> (a private chat at another time, with the day of the last one), and, folded, <b>… others who spoke nearby</b>. Only the avatar of the trip counts, and a name only when Keepsake is sure it is the same person as a private chat (a user name, or a display name with the user name in brackets); anyone else is under the others, never guessed. <b>Show nearby chat</b> opens the stay's nearby chat, from 5 minutes before you arrived to 5 minutes after you left, with your own lines and the first two groups marked, so you can see who was with you; it only reads. Your own choices are kept in Change History with Undo, and a later guess never changes them. Names come only from your IM files' names; nothing is looked up online.</li>
+        <li><b>Chats around then</b> opens your chat nearest to that time (within 30 minutes), or says no chat was saved then.</li>
+        <li><b>Copy link</b> copies a map link for the place as text. Keepsake opens nothing and connects to nothing.</li>
+        <li><b>Stats</b> counts your trips: most visited places, trips per month, when you travel, longest stays and quickest hops (stays over 24 hours are left out: most likely time logged out). All are counted only from what Firestorm saved. <b>Most trips with …</b> and <b>Who you travel with</b> count the people you added, and the logs' guesses drawn lighter and marked “guessing using logs” (switch <b>Count guesses</b> off to leave them out).</li>
+        <li><b>Change History</b>, beside Export trips…, opens Change History showing trip changes only.</li>
+        <li><b>Export trips…</b> saves the list (as shown, pinned only, or all) as Markdown, a spreadsheet or a printable page. Initials only changes avatar and people's names (the guessed ones too), never places. Guessed people are written apart, as “Maybe with (guessing using logs)”.</li>
+      </ul>
+      <p>Travel's notes are searched by the search box on the Travel page. The main Search looks only in your chats.</p>
+    </details>
+    </div>
+  </div>
+</main>
+
+<!-- The footer (v0.22.0): slim, fixed, on a hairline, with the brand
+     folder's names and the version. Nothing else, and never about privacy
+     (that is About's Your privacy). The page keeps room for it at the
+     bottom, so it never covers a button or the last row. -->
+<footer class="foot" aria-label="Version"><span class="foot-name">{{shortName}} by {{company}}</span><span class="foot-dot" aria-hidden="true">·</span><span class="foot-ver">Version {{version}}</span></footer>
+
+<dialog id="picker" aria-labelledby="picker-title">
+  <div class="raw-head">
+    <h2 id="picker-title">Choose a folder</h2>
+    <span class="grow"></span>
+    <button type="button" id="picker-close" class="ghost pill small-btn">Cancel</button>
+  </div>
+  <div class="picker-body">
+    <div id="picker-shortcuts" class="segs"></div>
+    <div class="pick-row">
+      <button type="button" id="picker-up" class="ghost pill small-btn">↑ Up</button>
+      <label for="picker-path" class="visually-hidden">Folder path</label>
+      <input id="picker-path" type="text" spellcheck="false">
+      <button type="button" id="picker-go" class="ghost pill small-btn">Go</button>
+    </div>
+    <div id="picker-cloud" aria-live="polite"></div>
+    <p id="picker-err" class="note small" hidden></p>
+    <ul id="picker-list" class="picker-list"></ul>
+    <p class="muted small">To make a new folder, add its name to the end of the path above, for example <code>…\Keepsake index</code>. Keepsake creates it when it moves things there.</p>
+    <div class="pick-row end"><button type="button" id="picker-ok" class="primary pill small-btn">Use this folder</button></div>
+  </div>
+</dialog>
+
+<!-- Export (v0.17.0): one window for the three ways in (Export… in the
+     reading pane, Export results… above the results, Export this chat…
+     beside a whole chat). app.js fills "What to save" for the way in. The
+     file comes from /api/export; since v0.18.0 Save… asks for a place and
+     name first (the browser's Save picker), and the person's own choice is
+     the only thing that writes it. -->
+<dialog id="export" aria-labelledby="export-title">
+  <form method="dialog" class="confirm-body export-form" id="export-form">
+    <h2 id="export-title">Export</h2>
+    <p id="export-what" class="muted small"></p>
+    <fieldset id="export-scope-box" class="export-set">
+      <legend class="field-label">What to save</legend>
+      <div id="export-scopes" class="export-opts"></div>
+    </fieldset>
+    <div id="export-range" class="export-row" hidden>
+      <div class="field"><label for="export-from">From</label><input id="export-from" type="date"></div>
+      <div class="field"><label for="export-to">To</label><input id="export-to" type="date"></div>
+      <span class="muted small export-range-note">Leave both empty for the whole chat.</span>
+    </div>
+    <div id="export-context-row" class="export-row">
+      <label class="inline small">Lines around each match
+        <select id="export-context"><option>0</option><option>5</option><option selected>10</option><option>20</option><option>50</option></select>
+      </label>
+    </div>
+    <fieldset class="export-set">
+      <legend class="field-label">File type</legend>
+      <div class="export-opts">
+        <label class="check"><input type="radio" name="export-format" value="md" checked> Markdown (.md)</label>
+        <label class="check"><input type="radio" name="export-format" value="csv"> Spreadsheet (.csv)</label>
+        <label class="check"><input type="radio" name="export-format" value="html"> Printable page (.html)</label>
+      </div>
+      <p id="export-csv-hint" class="muted small export-hint" hidden>Opens in Excel or Google Sheets. No spreadsheet program? Choose Markdown or HTML.</p>
+    </fieldset>
+    <fieldset class="export-set" id="export-look-box" hidden>
+      <legend class="field-label">Look</legend>
+      <div class="export-opts">
+        <label class="check"><input type="radio" name="export-look" value="mine" checked> My current look</label>
+        <label class="check"><input type="radio" name="export-look" value="plain"> Plain, for printing</label>
+      </div>
+      <p class="muted small export-hint">Either way it prints as dark text on white.</p>
+    </fieldset>
+    <fieldset class="export-set">
+      <legend class="field-label">Names</legend>
+      <div class="export-opts">
+        <label class="check"><input type="radio" name="export-names" value="full" checked> Full names</label>
+        <label class="check"><input type="radio" name="export-names" value="initials"> Initials only</label>
+      </div>
+      <p id="export-initials-hint" class="muted small export-hint" hidden>Initials replaces full names. A name written inside a message may stay.</p>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="export-source" checked> Include where each line came from (log file name and line number)</label>
+    <p id="export-size" class="export-size" aria-live="polite"></p>
+    <div id="export-over" class="note" role="alert" hidden>
+      <p id="export-over-text"></p>
+      <button type="button" id="export-newest" class="ghost pill small-btn"></button>
+    </div>
+    <p id="export-saved" class="export-saved" role="status" hidden></p>
+    <div class="pick-row end">
+      <button type="button" id="export-cancel" class="ghost pill small-btn">Cancel</button>
+      <button type="button" id="export-save" class="primary pill small-btn">Save…</button>
+    </div>
+    <p class="muted small export-warn">Exports contain private chats. Keepsake only makes the file where you choose to save it; it keeps no copy and sends nothing anywhere. <a href="#settings/about" id="export-help-link">About saving part of a chat</a></p>
+  </form>
+</dialog>
+
+<!-- A trip's Edit dialog (v0.19.0). Pictures are saved as soon as they
+     are chosen or removed; the rest is saved by Save. -->
+<dialog id="trip-edit" aria-labelledby="te-title">
+  <form method="dialog" class="confirm-body te-form" id="te-form" autocomplete="off">
+    <h2 id="te-title">Edit trip</h2>
+    <dl id="te-facts" class="te-facts"></dl>
+    <div class="te-field"><label class="pf-flabel" for="te-name">Name</label>
+      <input id="te-name" type="text" spellcheck="true" placeholder="Your own name for it, for example Date night">
+      <p id="te-name-hint" class="pf-hint"></p></div>
+    <div class="te-field"><label class="pf-flabel" for="te-notes">Notes</label>
+      <textarea id="te-notes" rows="4" spellcheck="true"></textarea>
+      <p id="te-notes-hint" class="pf-hint"></p></div>
+    <div class="te-field"><span class="pf-flabel" id="te-tags-l">Tags</span>
+      <ul id="te-tags" class="pf-tag-list" aria-labelledby="te-tags-l"></ul>
+      <div class="pf-tag-add"><label for="te-tag" class="visually-hidden">Add a tag</label>
+        <input id="te-tag" type="text" list="te-tag-list" placeholder="Add a tag"><datalist id="te-tag-list"></datalist>
+        <button type="button" id="te-tag-add" class="ghost pill small-btn">Add tag</button></div></div>
+    <div class="te-field"><span class="pf-flabel" id="te-with-l">With</span>
+      <ul id="te-with" class="pf-tag-list" aria-labelledby="te-with-l"></ul>
+      <div class="pf-tag-add"><label for="te-person" class="visually-hidden">Add a person</label>
+        <input id="te-person" type="text" list="te-friend-list" placeholder="Type a name or pick a friend"><datalist id="te-friend-list"></datalist>
+        <button type="button" id="te-person-add" class="ghost pill small-btn">Add person</button></div>
+      <div id="te-guess" class="tr-guess te-guess" role="group" aria-label="Maybe with, guessing using logs" hidden></div>
+      <div id="te-notwith-box" class="te-notwith" hidden><span class="pf-flabel" id="te-notwith-l">Not with you</span>
+        <ul id="te-notwith" class="pf-tag-list" aria-labelledby="te-notwith-l"></ul>
+        <p class="pf-hint">Keepsake will not guess these people for this trip again. Remove one to let it guess again.</p></div></div>
+    <div class="te-field"><label class="pf-flabel" for="te-origin">From</label>
+      <input id="te-origin" type="text" spellcheck="false">
+      <p id="te-origin-hint" class="pf-hint"></p></div>
+    <div class="te-field"><span class="pf-flabel">Pictures</span>
+      <div id="te-pics" class="te-pics"></div>
+      <input type="file" id="te-file" accept="image/png,image/jpeg,image/gif" hidden>
+      <p id="te-pics-hint" class="pf-hint"></p></div>
+    <div class="te-checks">
+      <label class="check"><input type="checkbox" id="te-pinned"> Pinned</label>
+      <label class="check"><input type="checkbox" id="te-hidden"> Hidden <span class="muted small">(left out of the list unless you choose to see hidden trips)</span></label>
+    </div>
+    <p id="te-msg" class="small" role="status"></p>
+    <div class="confirm-actions">
+      <button type="button" id="te-cancel" class="ghost pill small-btn">Cancel</button>
+      <button type="button" id="te-save" class="primary pill small-btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="trip-pic" aria-labelledby="tp-title" class="tp">
+  <div class="raw-head">
+    <h2 id="tp-title">Picture</h2>
+    <button type="button" id="tp-close" class="ghost pill small-btn">Close</button>
+  </div>
+  <img id="tp-img" class="tp-img" alt="">
+</dialog>
+
+<!-- Show nearby chat (v0.24.0: "show local"): a stay's nearby chat,
+     from a few minutes before the arrival to a few minutes after the stay,
+     to see who was really with you. Only reads: nothing is saved, copied
+     or sent. travel.js (showNearbyChat) fills it; Esc or Close shuts it. -->
+<dialog id="nearby-chat" aria-labelledby="nc-title" class="wide">
+  <div class="confirm-body">
+    <h2 id="nc-title">Nearby chat during this stay</h2>
+    <p id="nc-sub" class="muted small"></p>
+    <p id="nc-key" class="muted small nc-key" hidden></p>
+    <p id="nc-msg" class="muted" role="status"></p>
+    <ol id="nc-lines" class="nc-lines" aria-labelledby="nc-title"></ol>
+    <p id="nc-more" class="muted small" hidden></p>
+    <div class="pick-row end">
+      <button type="button" id="nc-rest" class="ghost pill small-btn" hidden data-tip="Open the rest of this nearby chat in the reader on the Search page, at the first line not shown here.">Read the rest in the chat</button>
+      <button type="button" id="nc-close" class="primary pill small-btn" data-tip="Close this window. Nothing was saved or changed.">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Import chats (v0.20.0): pick a folder, see what it holds (nothing is
+     written), then add the new lines as a job with progress at the top. -->
+<dialog id="import" aria-labelledby="import-title">
+  <div class="confirm-body">
+    <h2 id="import-title">Import chats</h2>
+    <p class="muted small">Choose a viewer's chat log folder (with a folder for each avatar in it) or one avatar's folder, from another computer, a backup or a USB stick. Keepsake only reads it: nothing in it is changed, moved or deleted.</p>
+    <div class="pick-row">
+      <label for="import-path" class="visually-hidden">Folder to import</label>
+      <input id="import-path" type="text" spellcheck="false" placeholder="Folder path, for example E:\Old Firestorm logs">
+      <button type="button" class="ghost pill small-btn" data-browse="import-path" data-tip="Open your computer's folder window. The folder you pick there is read at once; nothing is added yet.">Browse…</button>
+      <button type="button" id="import-look" class="ghost pill small-btn" data-tip="Only for a path you typed or pasted (or press Enter). Reads the folder and says what it holds; nothing is added yet.">Look at this folder</button>
+    </div>
+    <div id="import-result" class="check-result import-result" aria-live="polite"></div>
+    <div class="pick-row end">
+      <button type="button" id="import-cancel" class="ghost pill small-btn" data-tip="Close this window without adding anything.">Cancel</button>
+      <button type="button" id="import-add" class="primary pill small-btn" disabled data-tip="Copy the new lines into your archive. Lines already there are not added again.">Add the new lines</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- The viewer picker's own window (v0.22.2, picker.js): Add my chats,
+     Add Aurora chats and the bell's "Found a new chat folder". #vp is the
+     one picker: the guide's step 2 borrows it, never a copy. -->
+<dialog id="picker-window" aria-labelledby="vp-title">
+  <div id="picker-window-body" class="confirm-body vp-window">
+    <div id="vp" class="vp">
+      <p id="vp-progress" class="eyebrow vp-progress" aria-live="polite"></p>
+      <h2 id="vp-title" tabindex="-1">Where does your viewer keep your chats?</h2>
+      <div id="vp-body"></div>
+      <p id="vp-msg" class="muted small" role="status" hidden></p>
+    </div>
+  </div>
+</dialog>
+
+<!-- Find my chat logs myself (v0.21.2): pick a folder, see what it holds
+     with a plain verdict (nothing is added or written), then add it as a
+     chat log folder (Settings) or to the folders to read (the guide). -->
+<dialog id="manual" aria-labelledby="manual-title">
+  <div class="confirm-body">
+    <h2 id="manual-title">Find my chat logs myself</h2>
+    <p class="muted small">Choose the folder where your viewer saves your chats: the one with a folder for each avatar in it, or one avatar's own folder. Keepsake only reads it and never changes anything in it.</p>
+    <p class="muted small" id="manual-formats">It must hold plain-text logs (.txt files). <button type="button" id="manual-format-link" class="link small" aria-label="What format does Keepsake read?">What format does Keepsake read?</button></p>
+    <div class="pick-row">
+      <label for="manual-path" class="visually-hidden">Folder with your chat logs</label>
+      <input id="manual-path" type="text" spellcheck="false" placeholder="Folder path, for example E:\My viewer\logs">
+      <button type="button" id="manual-browse" class="ghost pill small-btn" data-browse="manual-path" aria-label="Browse for the folder with your chat logs" data-tip="Open your computer's folder window. The folder you pick there is read at once; nothing is added yet.">Browse…</button>
+      <button type="button" id="manual-look" class="ghost pill small-btn" aria-label="Look at this folder" data-tip="Only for a path you typed or pasted (or press Enter). Reads the folder and says what it holds; nothing is added yet.">Look at this folder</button>
+    </div>
+    <div id="manual-result" class="check-result import-result" aria-live="polite"></div>
+    <div id="manual-format" class="help-box" hidden></div>
+    <div class="pick-row end">
+      <button type="button" id="manual-cancel" class="ghost pill small-btn" aria-label="Cancel: add nothing">Cancel</button>
+      <button type="button" id="manual-add" class="primary pill small-btn" disabled aria-label="Add this folder">Add this folder</button>
+      <button type="button" id="manual-done" class="primary pill small-btn" hidden aria-label="Done: close this window">Done</button>
+    </div>
+    <p id="manual-add-hint" class="muted small manual-hint">Look at a folder first.</p>
+  </div>
+</dialog>
+
+<!-- Which date is it? (v0.23.0): the bell's day/month question, opened
+     from its notice, never on its own at start. The two readings are big
+     buttons of the same weight; app.js (DATE_WORDS) fills the words. -->
+<dialog id="dates-ask" aria-labelledby="dates-ask-title">
+  <div class="confirm-body">
+    <h2 id="dates-ask-title"></h2>
+    <p id="dates-ask-lead"></p>
+    <div class="dates-answers">
+      <button type="button" id="dates-ask-dmy" class="ghost accent pill dates-answer"></button>
+      <button type="button" id="dates-ask-mdy" class="ghost accent pill dates-answer"></button>
+    </div>
+    <p class="small muted" id="dates-ask-note"></p>
+    <div class="pick-row end">
+      <button type="button" id="dates-ask-later" class="ghost pill small-btn"></button>
+      <button type="button" id="dates-ask-unsure" class="ghost pill small-btn"></button>
+    </div>
+  </div>
+</dialog>
+
+<!-- What could not be read (v0.23.6): opened from the status line when
+     the last check had read problems. app.js (openUnread) fills it from
+     what the app says: file or folder, where, and why in plain words. -->
+<dialog id="unread" aria-labelledby="unread-title">
+  <div class="confirm-body">
+    <h2 id="unread-title"></h2>
+    <p id="unread-sum" class="unread-sum"></p>
+    <p>Everything else was read as usual, and nothing already in your archive is affected. Keepsake tries again at each check for new chats, so once this is put right it is read by itself.</p>
+    <ul id="unread-list" class="unread-list"></ul>
+    <div class="pick-row end">
+      <button type="button" id="unread-close" class="ghost pill small-btn" data-tip="Close this window. Keepsake tries again at the next check.">Close</button>
+      <button type="button" id="unread-again" class="primary pill small-btn" data-tip="Check for new chats now.">Look again</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <div class="confirm-body">
+    <h2 id="confirm-title"></h2>
+    <div id="confirm-text"></div>
+    <div class="pick-row end">
+      <button type="button" id="confirm-no" class="ghost pill small-btn">Cancel</button>
+      <button type="button" id="confirm-yes" class="primary pill small-btn"></button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Delete all data: the are-you-sure box. settings.js fills it from what
+     the app says it would delete. Cancel has the focus; Delete stays
+     locked until the word is typed, and neither Enter nor a double click
+     can press it. -->
+<dialog id="danger" aria-labelledby="danger-title">
+  <div class="confirm-body">
+    <h2 id="danger-title"></h2>
+    <p class="danger-safe"><b>Your original chat logs are never touched.</b></p>
+    <div id="danger-text"></div>
+    <div id="danger-lock">
+      <label for="danger-word" class="small">To go ahead, type <b>Delete</b> (with a capital D):</label>
+      <input id="danger-word" type="text" spellcheck="false" autocomplete="off" autocapitalize="off">
+    </div>
+    <div class="pick-row end">
+      <button type="button" id="danger-no" class="primary pill small-btn" autofocus>Cancel</button>
+      <button type="button" id="danger-yes" class="danger pill small-btn" disabled></button>
+    </div>
+  </div>
+</dialog>
+
+<!-- A message the user must read and dismiss: refusals and errors from the
+     Settings screen, which a line at the top of the page made easy to miss. -->
+<dialog id="notice" role="alertdialog" aria-labelledby="notice-title" aria-describedby="notice-text">
+  <div class="confirm-body">
+    <h2 id="notice-title"></h2>
+    <div id="notice-text"></div>
+    <div class="pick-row end">
+      <button type="button" id="notice-ok" class="primary pill small-btn" autofocus>OK</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Jump to date: every month of the picked chat, newest first. -->
+<dialog id="months" aria-labelledby="months-title">
+  <div class="picker-body">
+    <h2 id="months-title" class="serif">Jump to date</h2>
+    <p class="muted small">Pick a month to read from its start. Scroll up or down from there for the months around it.</p>
+    <ul id="months-list" class="picker-list"></ul>
+    <div class="pick-row end"><button type="button" id="months-close" class="ghost pill small-btn">Close</button></div>
+  </div>
+</dialog>
+
+<!-- One day of the Calendar (v0.16.0): every entry that day. A name opens
+     that friend's profile. -->
+<dialog id="cal-day" aria-labelledby="cal-day-title">
+  <div class="picker-body">
+    <h2 id="cal-day-title" class="serif"></h2>
+    <ul id="cal-day-list" class="cal-day-list"></ul>
+    <p class="cal-foot small"><span class="cal-star" aria-hidden="true">*</span> Based on chat logs available, could be off. <span class="muted">A ? is only a guess from chat, not a real date.</span></p>
+    <div class="pick-row end"><button type="button" id="cal-day-close" class="ghost pill small-btn">Close</button></div>
+  </div>
+</dialog>
+
+<!-- A row's menu: Move to..., Hide, Merge into..., Unmerge, a
+     conference's name. Filled by app.js. -->
+<div id="rowmenu" class="rowmenu" role="menu" aria-label="Row options" hidden></div>
+
+<!-- Merge into...: pick the row this one joins. -->
+<dialog id="merge" aria-labelledby="merge-title">
+  <div class="picker-body">
+    <h2 id="merge-title" class="serif">Merge into…</h2>
+    <p id="merge-text" class="muted small"></p>
+    <label for="merge-filter" class="visually-hidden">Find a row</label>
+    <input id="merge-filter" type="search" placeholder="Type to find a name" spellcheck="false" autocomplete="off">
+    <ul id="merge-list" class="picker-list"></ul>
+    <div class="pick-row end"><button type="button" id="merge-close" class="ghost pill small-btn">Cancel</button></div>
+  </div>
+</dialog>
+
+<!-- Names in this row... (v0.11.3): every log name in a combined row,
+     why it is there, and Split off. Filled by app.js. -->
+<dialog id="names" aria-labelledby="names-title" class="wide">
+  <div class="raw-head">
+    <h2 id="names-title">Names in this row</h2>
+    <span class="grow"></span>
+    <button type="button" id="names-close" class="ghost pill small-btn">Close</button>
+  </div>
+  <div class="picker-body">
+    <p id="names-text" class="muted small"></p>
+    <ul id="names-list" class="same-list"></ul>
+  </div>
+</dialog>
+
+<!-- A short question with one text box: a conference's name. -->
+<dialog id="ask" aria-labelledby="ask-title">
+  <form method="dialog" class="confirm-body" id="ask-form">
+    <h2 id="ask-title"></h2>
+    <p id="ask-text" class="muted small"></p>
+    <label for="ask-input" class="visually-hidden" id="ask-label"></label>
+    <input id="ask-input" type="text" maxlength="100" spellcheck="false" autocomplete="off">
+    <div class="pick-row end">
+      <button type="button" id="ask-no" class="ghost pill small-btn">Cancel</button>
+      <button type="submit" id="ask-yes" class="primary pill small-btn" value="ok">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Rename (v0.23.2): the name Keepsake shows for one of your avatars,
+     for every avatar (v0.23.1: Aurora's accounts only). Opened from an
+     avatar chip's right-click menu and, since v0.23.3, the Rename button
+     on its row in Settings, Chats, Your avatars (the ✎ after a chip is
+     gone). app.js (renameAvatar) fills it; the words are NAME_WORDS. -->
+<dialog id="rename" aria-labelledby="rename-title" aria-describedby="rename-text">
+  <form method="dialog" class="confirm-body" id="rename-form">
+    <h2 id="rename-title"></h2>
+    <p id="rename-text" class="muted small"></p>
+    <p id="rename-known" class="muted small"></p>
+    <label for="rename-input" id="rename-label" class="small"></label>
+    <input id="rename-input" type="text" maxlength="60" spellcheck="false" autocomplete="off" aria-describedby="rename-hint">
+    <p id="rename-hint" class="muted small"></p>
+    <div class="pick-row end rename-acts">
+      <button type="button" id="rename-original" class="ghost pill small-btn" data-tip="Show the name from your chat logs again.">Back to the original name</button>
+      <span class="grow"></span>
+      <button type="button" id="rename-no" class="ghost pill small-btn">Cancel</button>
+      <button type="submit" id="rename-yes" class="primary pill small-btn" value="ok">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- "Also called…": a friend's nicknames and the first-name switch. -->
+<dialog id="aka" aria-labelledby="aka-title">
+  <div class="confirm-body">
+    <h2 id="aka-title">Names Everywhere looks for</h2>
+    <p class="muted small">With this friend picked and <b>Everywhere</b> on, Keepsake also finds lines that use one of these nicknames, or their first name, as a whole word. They are shown in groups of their own below the sure results. Each change is kept in <b>Change History</b>, where you can undo it.</p>
+    <ul id="aka-list" class="inbox-list"></ul>
+    <form id="aka-form" class="pick-row">
+      <label for="aka-new" class="visually-hidden">New nickname</label>
+      <input id="aka-new" type="text" maxlength="100" spellcheck="false" autocomplete="off" placeholder="Add a nickname, at least 3 letters">
+      <button type="submit" class="primary pill small-btn">Add</button>
+    </form>
+    <label class="check"><input type="checkbox" id="aka-first"> <span id="aka-first-text">Don't match first name</span></label>
+    <div class="pick-row end"><button type="button" id="aka-close" class="ghost pill small-btn">Close</button></div>
+  </div>
+</dialog>
+
+<!-- Show profile (v0.14.0, a profile page since v0.14.1): one friend's
+     numbers, worked out from the index, drawn as tiles and charts, and the
+     Ask line. A template filled by app.js each time it is opened: opening
+     it leaves nothing behind. Since v0.15.0 the picture (the camera
+     button) and the "Your notes" card are the user's own, saved only when
+     they choose a picture or press Save, each as an entry in Change
+     History with Undo (profiles.json and the pictures folder in the
+     archive). -->
+<dialog id="profile" aria-labelledby="profile-title" class="profile-page">
+  <div class="pf">
+    <section class="pf-card pf-head">
+      <div class="pf-pic-wrap">
+        <div class="pf-pic"><span id="profile-initial" aria-hidden="true"></span><img id="profile-pic" alt="" hidden></div>
+        <button type="button" id="profile-cam" class="pf-cam" aria-haspopup="menu" aria-label="Profile picture: choose or remove" data-tip="Choose a picture from this computer. Keepsake keeps a small copy in your archive; your own file is not changed.">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+        <input type="file" id="profile-file" accept="image/png,image/jpeg,image/gif" hidden>
+      </div>
+      <div class="pf-who">
+        <div class="pf-eyebrow">Friend profile</div>
+        <h2 id="profile-title" class="pf-name">Profile</h2>
+        <div id="profile-since" class="pf-since"></div>
+        <div id="profile-chips" class="pf-chips"></div>
+      </div>
+      <div class="pf-actions">
+        <button type="button" id="profile-chat" class="ghost pf-btn" data-tip="Close the profile and show your chat with this friend.">Show chat</button>
+        <button type="button" id="profile-close" class="ghost pf-btn" data-tip="Close the profile. Keepsake asks first if your notes are not saved.">Close</button>
+      </div>
+    </section>
+    <section class="pf-card" aria-labelledby="profile-ask-h">
+      <h3 id="profile-ask-h" class="pf-eyebrow">Ask the logs</h3>
+      <form id="profile-ask" class="profile-ask" autocomplete="off">
+        <input id="profile-q" type="text" aria-label="Ask a question about this friend">
+        <button type="submit" class="primary pf-ask-go">Ask</button>
+      </form>
+      <div class="profile-buttons" role="group" aria-label="Quick questions">
+        <button type="button" class="ghost pf-chip" data-ask="first">First time we talked</button>
+        <button type="button" class="ghost pf-chip" data-ask="mention">First time anyone mentioned them</button>
+        <button type="button" class="ghost pf-chip" data-ask="last">Last time we talked</button>
+        <button type="button" class="ghost pf-chip" data-ask="rezday">Rezday / birthday mentions</button>
+      </div>
+      <div id="profile-answer" class="profile-answer" aria-live="polite"></div>
+    </section>
+    <div id="profile-stats" class="pf-stats"></div>
+    <section class="pf-card pf-mine" aria-labelledby="profile-mine-h">
+      <div class="pf-mine-top">
+        <div class="pf-eyebrow pf-yours">Yours</div>
+        <span class="pf-calm-line">Saved in your archive and included in backups, with Undo. Keepsake never changes your chat logs.</span>
+      </div>
+      <h3 id="profile-mine-h" class="pf-h">Your notes</h3>
+      <p id="profile-mine-warn" class="note" hidden></p>
+      <form id="profile-mine" autocomplete="off" novalidate>
+        <div class="pf-fields">
+          <div class="pf-field">
+            <label for="pm-rezday" class="pf-flabel">Rezday</label>
+            <input id="pm-rezday" type="text" placeholder="for example Mar 5" aria-describedby="pm-rezday-hint">
+            <div id="pm-rezday-hint" class="pf-hint"></div>
+          </div>
+          <div class="pf-field">
+            <label for="pm-met" class="pf-flabel">How we met</label>
+            <input id="pm-met" type="text">
+          </div>
+        </div>
+        <div class="pf-field">
+          <label for="pm-notes" class="pf-flabel">Notes</label>
+          <textarea id="pm-notes" rows="4" aria-describedby="pm-notes-count"></textarea>
+          <div id="pm-notes-count" class="pf-hint"></div>
+        </div>
+        <div class="pf-field">
+          <span id="pm-tags-l" class="pf-flabel">Tags</span>
+          <div class="pf-tags">
+            <ul id="pm-tags" class="pf-tag-list" aria-labelledby="pm-tags-l"></ul>
+            <span class="pf-tag-add"><input id="pm-tag" type="text" aria-label="New tag" placeholder="New tag"><button type="button" id="pm-tag-add" class="ghost pf-chip pf-chip-add">+ Add tag</button></span>
+          </div>
+        </div>
+        <div id="profile-joined"></div>
+        <p id="profile-mine-msg" class="note" role="alert" hidden></p>
+        <div class="pf-mine-acts">
+          <button type="submit" id="pm-save" class="primary pf-btn">Save</button>
+          <button type="button" id="pm-cancel" class="ghost pf-btn">Cancel</button>
+          <span id="pm-state" class="pf-hint" aria-live="polite"></span>
+        </div>
+      </form>
+    </section>
+    <section class="pf-card pf-cover" aria-labelledby="profile-cover-h">
+      <div class="pf-cover-row">
+        <span id="profile-ring" class="pf-ring"></span>
+        <div class="pf-cover-text">
+          <h3 id="profile-cover-h" class="pf-h">How much of the logs counted</h3>
+          <div id="profile-cover-line"></div>
+          <p class="pf-calm">Only direct messages count. It works best when your viewer writes timestamps.
+            <button type="button" class="link" id="profile-left-btn" aria-expanded="false" aria-controls="profile-left">See what was left out</button>
+            &middot; <button type="button" class="link" id="profile-why-btn" aria-expanded="false" aria-controls="profile-why">Why it is a guide</button></p>
+        </div>
+      </div>
+      <div id="profile-left" class="pf-fold" hidden></div>
+      <div id="profile-why" class="pf-fold profile-info" hidden>
+        <p>These numbers are only as good as the chat logs Keepsake has. Logs can be missing, from before you started saving them, split across computers, or not saved on some days, so treat this as a friendly guide, not the whole truth.</p>
+        <p>Only direct messages (IMs) are counted: groups, conferences and nearby chat are not.</p>
+        <p>These numbers work best when your viewer writes timestamps in the chat logs. Without them Keepsake cannot tell what day or time something was said.</p>
+      </div>
+    </section>
+  </div>
+</dialog>
+
+<!-- Leaving the profile page with notes not saved yet (v0.15.0). -->
+<dialog id="leave" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-text">
+  <div class="confirm-body">
+    <h2 id="leave-title">Leave without saving?</h2>
+    <p id="leave-text">Your changes to the notes are not saved yet. If you leave now, they are lost; what was saved before stays.</p>
+    <div class="pick-row end">
+      <button type="button" id="leave-go" class="ghost pill small-btn">Leave without saving</button>
+      <button type="button" id="leave-stay" class="primary pill small-btn" autofocus>Keep editing</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Change History: every sorting decision, newest first. -->
+<dialog id="inbox" aria-labelledby="inbox-title" class="wide">
+  <div class="raw-head">
+    <h2 id="inbox-title">Change History</h2>
+    <label class="inline small">Show
+      <select id="inbox-kind">
+        <option value="">Everything</option>
+        <option value="move">Moves</option>
+        <option value="hide">Hidden</option>
+        <option value="merge">Merges</option>
+        <option value="rename">Names</option>
+        <option value="computer">Copies from another computer</option>
+        <option value="notsame">Not the same</option>
+        <option value="split">Split off</option>
+        <option value="nickname">Nicknames</option>
+        <option value="nofirst">First-name switch</option>
+        <option value="agentname">Who is this? answers</option>
+        <option value="rules">Rules</option>
+        <option value="profiles">Pictures and notes</option>
+        <option value="travel">Trips</option>
+        <option value="avatars" data-words="filter"></option>
+        <option value="dates">Dates in your chats</option>
+        <option value="names">Avatar names</option>
+      </select>
+    </label>
+    <span class="grow"></span>
+    <button type="button" id="inbox-close" class="ghost pill small-btn">Close</button>
+  </div>
+  <div class="picker-body">
+    <p class="muted small">Every change to your tabs, rules, names, notes and pictures, newest first, each with <b>Undo</b> and <b>Redo</b>. Undo first says what will happen, Redo brings back something you undid, and <b>Edit</b> changes where it points. Nothing here changes your chat logs or archived lines.</p>
+    <p id="inbox-warn" class="note small" hidden></p>
+    <ul id="inbox-list" class="inbox-list"></ul>
+  </div>
+</dialog>
+
+<!-- What an Undo will do, before it is done (v0.99.7). -->
+<dialog id="undo-box" aria-labelledby="undo-title">
+  <div class="confirm-body">
+    <h2 id="undo-title">Undo this change?</h2>
+    <p id="undo-what"></p>
+    <div id="undo-changes-box"><h3 class="undo-head">What will happen</h3><ul id="undo-changes" class="undo-list"></ul></div>
+    <div id="undo-stays-box"><h3 class="undo-head">What stays</h3><ul id="undo-stays" class="undo-list"></ul></div>
+    <p class="muted small">Your chat logs are not changed. Redo in Change History brings the change back.</p>
+    <div class="pick-row end">
+      <button type="button" id="undo-no" class="ghost pill small-btn">Cancel</button>
+      <button type="button" id="undo-yes" class="primary pill small-btn">Undo</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Rules (v0.13.0): the user's own rules, which can be switched on and
+     off, edited, deleted and dragged into order, then Keepsake's
+     built-in rules, locked. Filled by app.js. -->
+<dialog id="rules" aria-labelledby="rules-title" class="wide">
+  <div class="raw-head">
+    <h2 id="rules-title">Rules</h2>
+    <span class="grow"></span>
+    <button type="button" id="rules-add" class="primary pill small-btn">Add a rule</button>
+    <button type="button" id="rules-close" class="ghost pill small-btn">Close</button>
+  </div>
+  <div class="picker-body rules-body">
+    <p class="muted small">Rules sort your chats into Friends, Conferences, Groups, System and Nearby by themselves, in later months too. They run from the top down, each on what the rules above it left, and when two want different tabs for one chat, the higher one wins. Anything you choose from a row's ⋯ menu always beats a rule, and your rules beat Keepsake's own. Every change here is kept in <b>Change History</b>, where you can undo it. Your chat logs are never changed.</p>
+    <p id="rules-warn" class="note small" hidden></p>
+    <h3 class="rules-head">Your rules</h3>
+    <ul id="rules-user" class="inbox-list rules-list" aria-label="Your rules, top to bottom"></ul>
+    <h3 class="rules-head">Built-in rules</h3>
+    <p class="muted small">Keepsake's own, in the order they run, after yours. They cannot be changed: click one to turn it off or back on. Where a rule of your own can do exactly the same, you can also copy it as a rule of your own that you can change.</p>
+    <ul id="rules-builtin" class="inbox-list rules-list builtin" aria-label="Built-in rules, in order"></ul>
+  </div>
+</dialog>
+
+<!-- Add a rule / Edit a rule, with the preview of what saving would do.
+     v0.13.1: a fixed size. Every field and message has its place from the
+     start; one that does not apply is disabled or left blank, never added
+     or removed, so nothing moves when an option changes. The preview has a
+     fixed height and scrolls inside; Save and Cancel stay put. -->
+<dialog id="rule-edit" aria-labelledby="rule-edit-title" class="wide">
+  <form method="dialog" class="confirm-body rule-form" id="rule-form">
+    <h2 id="rule-edit-title">Add a rule</h2>
+    <div class="rule-fields">
+      <p id="rule-copy-note" class="rule-copy-note small"></p>
+      <div class="rule-line">
+        <label for="rule-match">If</label>
+        <select id="rule-match">
+          <option value="contains">the name contains</option>
+          <option value="starts">the name starts with</option>
+          <option value="ends">the name ends with</option>
+          <option value="equals">the name is exactly</option>
+          <option value="">any name</option>
+        </select>
+        <label for="rule-text" class="visually-hidden">Text in the name</label>
+        <input id="rule-text" type="text" maxlength="100" spellcheck="false" autocomplete="off" placeholder="such as -Attic Box or (group)">
+      </div>
+      <div class="rule-line">
+        <label for="rule-type">and it is</label>
+        <select id="rule-type">
+          <option value="">any kind of chat</option>
+          <option value="im">an IM</option>
+          <option value="group">a group chat</option>
+          <option value="conference">a conference</option>
+          <option value="nearby">nearby chat</option>
+        </select>
+      </div>
+      <div class="rule-line">
+        <label for="rule-do">then</label>
+        <select id="rule-do">
+          <option value="move:friends">move it to Friends</option>
+          <option value="move:conferences">move it to Conferences</option>
+          <option value="move:groups">move it to Groups</option>
+          <option value="move:system">move it to System</option>
+          <option value="hide">hide it</option>
+          <option value="merge:same">merge it into the chat with the same name</option>
+          <option value="merge:pick">merge it into a person…</option>
+        </select>
+      </div>
+      <div class="rule-line">
+        <span class="rule-label" id="rule-into-label">into</span>
+        <button type="button" id="rule-pick" class="ghost pill small-btn" aria-describedby="rule-into-label rule-into" disabled>Pick…</button>
+        <span id="rule-into" class="rule-into"></span>
+      </div>
+      <div class="rule-line">
+        <label for="rule-title">Call it</label>
+        <input id="rule-title" name="keepsake-rule-title" type="text" maxlength="100" spellcheck="false" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="a name of your own (you can leave this empty)">
+      </div>
+    </div>
+    <div id="rule-result" class="rule-result" tabindex="-1">
+      <p id="rule-sentence" class="rule-sentence"></p>
+      <div id="rule-preview" class="rule-preview" aria-live="polite"></div>
+    </div>
+    <p id="rule-error" class="rule-error small" role="alert"></p>
+    <div class="pick-row end rule-buttons">
+      <button type="button" id="rule-cancel" class="ghost pill small-btn">Cancel</button>
+      <button type="button" id="rule-save" class="primary pill small-btn" disabled>Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- A built-in rule: turn it off or back on, and copy it as a rule of your
+     own only where a rule of the user's can do exactly the same (v0.13.2). -->
+<dialog id="rule-builtin" aria-labelledby="rule-builtin-title">
+  <div class="confirm-body">
+    <h2 id="rule-builtin-title">Built-in rule</h2>
+    <p id="rule-builtin-text"></p>
+    <p id="rule-builtin-help" class="muted small"></p>
+    <p id="rule-builtin-nocopy" class="small" hidden>This one can't be copied yet: it does something your own rules can't do.</p>
+    <div class="pick-row end">
+      <button type="button" id="rule-builtin-cancel" class="ghost pill small-btn">Cancel</button>
+      <button type="button" id="rule-builtin-copy" class="ghost pill small-btn" data-tip="Make a rule of your own that does the same, so you can change it.">Copy it as my own rule</button>
+      <button type="button" id="rule-builtin-off" class="primary pill small-btn" data-tip="Keepsake stops sorting by this rule. You can turn it back on here.">Turn this rule off</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- "Same chat?" (v0.99.7): by person, a tick box for each possible
+     match. It opens by itself for names it never asked about. -->
+<dialog id="same" aria-labelledby="same-title" class="wide">
+  <div class="raw-head">
+    <h2 id="same-title">Same chat?</h2>
+  </div>
+  <div class="picker-body">
+    <p class="muted small">These names might be the same friend or group. Tick the ones that are: they become one row, under the main name. You can undo it in <b>Change History</b>. Your chat logs are never changed.</p>
+    <p id="same-warn" class="note small" hidden></p>
+    <ul id="same-list" class="same-list"></ul>
+    <p id="same-count" class="small same-count" aria-live="polite"></p>
+    <p id="same-error" class="note small" role="alert" hidden></p>
+    <div class="pick-row end">
+      <button type="button" id="same-later" class="ghost pill small-btn" data-tip="Decide nothing now. These names wait under the bell.">Ask me later</button>
+      <button type="button" id="same-group" class="primary pill small-btn" data-tip="Make one row of each ticked name and its main name. Names without a tick stay separate.">Group the ticked ones</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="raw" aria-labelledby="raw-title">
+  <div class="raw-head">
+    <h2 id="raw-title"></h2>
+    <span class="muted small">Rebuilt from the archive, exactly as written</span>
+    <span class="grow"></span>
+    <button type="button" id="raw-save" class="ghost pill small-btn" data-tip="Save this log as a .txt file. You choose where.">Save a copy as .txt</button>
+    <button type="button" id="raw-close" class="ghost pill small-btn" data-tip="Close this log and go back.">Close</button>
+    <p id="raw-save-msg" class="small muted saved-line" role="status" hidden></p>
+  </div>
+  <div id="raw-body" class="raw-body"></div>
+</dialog>
+</body>
+</html>

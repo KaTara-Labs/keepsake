@@ -1,0 +1,38 @@
+name: Report a problem
+description: Something in Keepsake is broken or does not do what it says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public.** Anyone can read what you post here. Never paste chat lines, names or pictures of your chats.
+  - type: input
+    id: keepsake-version
+    attributes:
+      label: Keepsake version
+      description: It is in Keepsake under Settings, About.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      description: Press the Windows key, type winver and press Enter to see it.
+      placeholder: "Windows 11, version 25H2"
+    validations:
+      required: true
+  - type: textarea
+    id: what-you-did
+    attributes:
+      label: What did you do?
+      description: The steps, one by one, if you can. No chat lines or names, please.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: And what did you expect instead? No chat lines, names or pictures of your chats, please.
+    validations:
+      required: true

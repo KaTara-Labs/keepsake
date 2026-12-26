@@ -1,0 +1,262 @@
+<!doctype html>
+<!-- Keepsake site: verify/index.html v2.0.5, 2026-12-25. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; script-src 'sha256-IElbPH7+M7L9VSz6su8zSHe8GwoqbUhPD0ZJh+4HNbk='">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check your Keepsake download | KaTara Labs</title>
+<meta name="description" content="How to check that your Keepsake download is the file KaTara Labs published.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#090e1d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312273b'/%3E%3Cpath d='M11 46 20 12l12 12 12-12 9 34-21 9z' fill='none' stroke='%2362e4ec' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #080d1b; --panel: #111a2d; --panel2: #0e1626; --line: #26334c; --line2: #344460;
+    --text: #d3dcf0; --bright: #eef3ff; --muted: #99a8c4;
+    --cyan: #62e4ec; --cyan2: #a1f7fa; --pink: #fa77b4;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; min-height: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text); font: 17px/1.65 var(--sans);
+    background: radial-gradient(ellipse at 15% 0%, #193251 0%, transparent 43%), radial-gradient(ellipse at 90% 20%, #341c45 0%, transparent 42%), var(--bg);
+    background-attachment: fixed;
+  }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: linear-gradient(#ffffff05 1px, transparent 1px), linear-gradient(90deg, #ffffff05 1px, transparent 1px);
+    background-size: 45px 45px; mask-image: linear-gradient(#0008, transparent 85%); }
+  nav, main, footer, header.hero { position: relative; z-index: 1; }
+  a { color: var(--cyan); text-underline-offset: 3px; }
+  a:hover { color: var(--cyan2); }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--cyan2); outline-offset: 3px; border-radius: 6px; }
+  .skip { position: absolute; left: -999px; top: 8px; z-index: 10; background: var(--cyan); color: #071421; padding: 8px 14px; border-radius: 999px; font-weight: 800; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { color: var(--bright); line-height: 1.2; }
+  h2 { font-size: clamp(26px, 4vw, 36px); margin: 0 0 8px; letter-spacing: -.02em; }
+  h3 { font-size: 20px; margin: 0 0 6px; }
+  .eyebrow { font-size: 12px; letter-spacing: .25em; text-transform: uppercase; color: var(--cyan); font-weight: 800; margin: 0 0 10px; }
+  .lede { color: var(--muted); max-width: 700px; margin: 0 0 32px; }
+  section { padding: 72px 0; border-top: 1px solid var(--line); scroll-margin-top: 70px; }
+
+  /* Top bar */
+  nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 22px; padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 13px; text-decoration: none; color: var(--bright); margin-right: auto; }
+  .mark { height: 46px; width: 46px; border: 1px solid #63e6ed77; border-radius: 15px; display: grid; place-items: center; background: #12273b; box-shadow: 0 0 35px #62e4ec1c; }
+  .mark svg { width: 28px; height: 28px; }
+  .brand b { display: block; font-size: 19px; letter-spacing: .07em; line-height: 1.2; }
+  .brand small { display: block; font-size: 10px; letter-spacing: .23em; color: var(--cyan); font-weight: 700; }
+  nav a.link { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+  nav a.link:hover { color: var(--cyan); }
+
+  /* Hero */
+  .hero { overflow: hidden; padding: 76px 0 56px; }
+  .hero .wrap { display: grid; grid-template-columns: 1.5fr 1fr; gap: 40px; align-items: center; }
+  .hero .wrap + .wrap { display: block; }
+  .hero h1 { font-size: clamp(42px, 7.4vw, 80px); line-height: 1.05; letter-spacing: -.055em; margin: 14px 0 20px; }
+  .hero h1 span { background: linear-gradient(95deg, var(--cyan), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.big { font-size: clamp(18px, 2.3vw, 21px); color: #b9c5dc; margin: 0 0 14px; max-width: 600px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; padding: 3px 11px; border: 1px solid var(--pink); color: var(--pink); border-radius: 999px; margin-bottom: 14px; }
+  .tags { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin: 0 0 28px; }
+  .tags .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #72e8bd; box-shadow: 0 0 12px #72e8bd; margin-right: 8px; }
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 9px; padding: 12px 20px; border-radius: 999px; font-weight: 800; font-size: 14px; text-decoration: none; border: 1px solid var(--line2); color: var(--bright); }
+  .btn:hover { border-color: var(--cyan); color: var(--bright); }
+  .btn.primary { background: var(--cyan); color: #071421; border-color: transparent; box-shadow: 0 0 25px #62e4ec25; }
+  .btn.primary:hover { background: var(--cyan2); color: #071421; }
+  .seal { width: 100%; max-width: 340px; height: auto; aspect-ratio: 1 / 1; object-fit: cover; justify-self: center; border-radius: 50%; box-shadow: 0 0 60px #fa77b433, 0 0 120px #62e4ec1c; border: 1px solid #fa77b455; }
+  .quote { font: italic 21px/1.5 var(--serif); color: var(--bright); border-left: 3px solid var(--pink); padding-left: 16px; margin: 22px 0 0; max-width: 620px; }
+
+  /* Screenshots */
+  .shot { margin: 0; background: var(--panel2); border: 1px solid var(--line2); border-radius: 16px; overflow: hidden; box-shadow: 0 25px 80px #0007, 0 0 60px #62e4ec10; }
+  .shot a { display: block; line-height: 0; }
+  .shot img { display: block; width: 100%; height: auto; }
+  /* Picture pop-up without scripts (the site allows none): #v-... is the target. */
+  a.lb { display: none; position: fixed; inset: 0; z-index: 9999; background: #04070ff2; align-items: center; justify-content: center; padding: 56px 16px 16px; cursor: zoom-out; line-height: 0; }
+  a.lb:target { display: flex; }
+  .lb img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 10px; box-shadow: 0 20px 80px #000a; }
+  .lbx { position: absolute; top: 12px; right: 14px; line-height: 1; font-size: 16px; font-weight: 700; color: #04070f; background: var(--cyan); padding: 11px 18px; border-radius: 999px; }
+  .shot figcaption { padding: 14px 18px 16px; font-size: 15px; color: var(--muted); border-top: 1px solid var(--line); line-height: 1.5; }
+  .shot figcaption b { color: var(--bright); }
+  .hero-shot { margin-top: 44px; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 18px; }
+
+  /* Cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card .ico { font-size: 26px; line-height: 1; margin-bottom: 12px; }
+  .card b { color: var(--bright); display: block; margin-bottom: 4px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  /* Steps */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; counter-reset: step; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 56px 1fr; gap: 16px; align-items: start; }
+  .steps li::before { content: counter(step); width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font: 800 20px var(--sans); color: #071421; background: linear-gradient(135deg, var(--cyan), var(--pink)); }
+  .steps h3 { margin-top: 4px; }
+  .steps p { margin: 0; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1fr 1.15fr; gap: 40px; align-items: center; }
+
+  /* Viewers */
+  .viewers { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; }
+  .viewer { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+  .viewer b { color: var(--bright); font-size: 18px; }
+  .viewer p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+  .pill { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; margin-left: 8px; vertical-align: 2px; border: 1px solid var(--cyan); color: var(--cyan); }
+  .pill.beta { border-color: var(--pink); color: var(--pink); }
+
+  /* Privacy + status panels */
+  .panel { background: linear-gradient(125deg, #15283c 0%, #14182e 80%); border: 1px solid var(--line2); border-radius: 22px; padding: 36px; box-shadow: 0 15px 60px #0004; }
+  .panel ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+  .panel li { padding-left: 30px; position: relative; color: var(--muted); }
+  .panel li::before { content: "✦"; position: absolute; left: 4px; color: var(--pink); }
+  .panel li b { color: var(--bright); }
+
+  /* FAQ */
+  .faq { display: grid; gap: 12px; }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 20px; }
+  details[open] { border-color: var(--line2); }
+  summary { cursor: pointer; font-weight: 700; color: var(--bright); padding: 14px 0; }
+  details p { margin: 0 0 16px; color: var(--muted); font-size: 16px; }
+
+  .follow { margin-top: 28px; padding: 22px 26px; border-radius: 14px; border: 1px dashed var(--cyan); color: var(--text); }
+
+  footer { border-top: 1px solid var(--line); padding: 36px 0 52px; color: #7889a8; font-size: 13px; text-align: center; }
+  footer p { margin: 6px 0; }
+  footer strong { color: #c9d4ea; font-weight: 600; }
+
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media (max-width: 760px) {
+    body { font-size: 16px; }
+    .wrap { padding: 0 16px; }
+    .hero { padding: 48px 0 40px; }
+    .hero .wrap, .two { grid-template-columns: 1fr; }
+    .seal { max-width: 170px; order: -1; justify-self: start; }
+    section { padding: 52px 0; }
+    nav .wrap { gap: 6px 16px; }
+    .brand { width: 100%; }
+    nav a.link { font-size: 12px; letter-spacing: .1em; }
+    .panel { padding: 24px; }
+    .shots { grid-template-columns: 1fr; }
+    .steps li { grid-template-columns: 44px 1fr; gap: 12px; }
+    .steps li::before { width: 40px; height: 40px; font-size: 17px; }
+  }
+  nav a.link { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line2); color: var(--bright); font-weight: 800; }
+  nav a.link:hover { border-color: var(--cyan); }
+  nav a.link[aria-current="page"] { background: var(--cyan); color: #071421; border-color: transparent; }
+  nav .wrap { gap: 10px; }
+  @media (max-width: 760px) { nav .wrap { gap: 6px; padding-top: 8px; padding-bottom: 8px; } .brand small { display: none; } .brand .mark { height: 32px; width: 32px; border-radius: 10px; } .mark svg { max-width: 24px; max-height: 24px; } nav a.link { padding: 5px 9px; font-size: 10.5px; letter-spacing: .04em; } }
+</style>
+<style>
+  .doc { max-width: 820px; }
+  .doc section { padding: 34px 0; }
+  .doc h1 { font-size: clamp(32px, 5.5vw, 52px); letter-spacing: -.03em; color: var(--bright); line-height: 1.1; margin: 48px 0 12px; }
+  pre { background: var(--panel2); border: 1px solid var(--line2); border-radius: 12px; padding: 16px 18px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--cyan2); font-size: 14.5px; user-select: all; }
+  code { overflow-wrap: anywhere; color: var(--bright); }
+  .todo { color: #071421; background: #ffd66b; padding: 0 6px; border-radius: 4px; }
+  input[type=file], input[type=text] { width: 100%; max-width: 100%; margin-top: 6px; font: inherit; color: var(--bright); background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; padding: 10px 12px; }
+  #vr { font-weight: 800; font-size: 19px; } #vr.ok { color: #72e8bd; } #vr.bad { color: var(--pink); } #vm { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="KaTara Labs home">
+      <span class="mark"><svg viewBox="0 0 64 64" fill="none" stroke="#62e4ec" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M11 46 20 12l12 12 12-12 9 34-21 9z"/><path d="m23 39 6 3m12-3-6 3" stroke="#fa77b4" stroke-linecap="round"/></svg></span>
+      <span><b>KaTara Labs</b><small>EXPERIMENTAL DIVISION</small></span>
+    </a>
+    <a class="link" href="../index.html">Keepsake</a>
+    <a class="link" href="../windows-warning/index.html">Install &amp; remove</a>
+    <a class="link" href="../verify/index.html" aria-current="page">Check your download</a>
+    <a class="link" href="https://github.com/KaTara-Labs/keepsake">GitHub</a>
+  </div>
+</nav>
+
+<main id="main" class="wrap doc">
+  <h1>Check your download</h1>
+  <p class="lede">Every release has a fingerprint (a SHA-256 checksum). If your file's fingerprint is the same as ours, you have the file we published, unchanged. It takes about a minute, and you don't need to run Keepsake first.</p>
+
+  <section id="vt" hidden>
+    <h2>Check it here</h2>
+    <p>Your file stays on your computer. This page reads it in your browser and sends nothing anywhere.</p>
+    <p><label for="vf"><b>1. Pick the file you downloaded</b></label><br><input type="file" id="vf"></p>
+    <p><label for="vh"><b>2. Paste the fingerprint (checksum) from the release page on GitHub</b></label><br><input type="text" id="vh" spellcheck="false" autocomplete="off" placeholder="64 letters and numbers"></p>
+    <p id="vr" role="status"></p>
+    <p class="note" id="vm"></p>
+  </section>
+
+  <section>
+    <h2>Or check it yourself on Windows</h2>
+    <ol class="steps">
+      <li><div><h3>Download Keepsake</h3><p>Get it from the official links on this site or our GitHub page. It comes as a ZIP file. Leave the ZIP in your Downloads folder while you check it. When you extract it, choose a folder you will keep, such as <code>C:\Keepsake</code>, <b>not your Downloads folder</b>.</p></div></li>
+      <li><div><h3>Open PowerShell</h3><p>Press the Windows key, type <b>PowerShell</b>, and press Enter.</p></div></li>
+      <li><div><h3>Paste this and press Enter</h3></div></li>
+    </ol>
+    <p>Before you press Enter, swap <code>PASTE-FINGERPRINT-HERE</code> for the fingerprint from the release page. If your file has a different version number, change <code>1.0.0</code> to match.</p>
+    <pre>(Get-FileHash "$env:USERPROFILE\Downloads\keepsake-1.0.0-windows-amd64.zip" -Algorithm SHA256).Hash -eq "PASTE-FINGERPRINT-HERE"</pre>
+    <h3>What you should see</h3>
+    <p><b>True</b> means the file matches. You're good.</p>
+    <p><b>False</b> means it does not match. Don't run it. Delete it and download it again from the official link. If it still says False, please tell us on GitHub.</p>
+    <p><b>A red error</b> usually means the file has another name or is in another folder. For example, Windows adds <code>(1)</code> to the name if you download it twice. Rename it, or change the name in the command.</p>
+  </section>
+
+  <section>
+    <h2>Where to find the fingerprint (checksum)</h2>
+    <p>On the <a href="https://github.com/KaTara-Labs/keepsake/releases/latest">GitHub release page</a>, in the release notes and in the <code>SHA256SUMS.txt</code> file next to the download. Use the line for the ZIP file.</p>
+  </section>
+
+  <section>
+    <h2>What this does and doesn't tell you</h2>
+    <p>A match shows the file wasn't damaged or swapped on the way to you. It is not a virus scan, and it is only as trustworthy as the place you read the fingerprint, so use this site or our GitHub page.</p>
+    <p>Windows may still warn you when you run it. <a href="../windows-warning/index.html">Here is what that warning means</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Made with tea and stubbornness by KaTara Labs · <a href="https://github.com/KaTara-Labs/keepsake">GitHub</a> · <a href="../index.html">Home</a></p>
+    <p><strong>Serious Technology. Questionable Applications.</strong></p>
+    <p>Not affiliated with Linden Lab. Second Life® is a trademark of Linden Research, Inc.</p>
+    <p>© 2026 KaTara Labs · All anomalies reserved.</p>
+    <p>Artwork and screenshots: all rights reserved.</p>
+  </div>
+</footer>
+<script>
+(function () {
+  var file = document.getElementById("vf"), box = document.getElementById("vh"), out = document.getElementById("vr"), mine = "", turn = 0;
+  function show() {
+    var want = (box.value.match(/\b[0-9a-fA-F]{64}\b/g) || []).map(function (x) { return x.toLowerCase(); });
+    var cls = "", text = "";
+    if (mine && want.length) {
+      if (want.indexOf(mine) >= 0) { cls = "ok"; text = "MATCH. This is the file that fingerprint belongs to."; }
+      else { cls = "bad"; text = "DOES NOT MATCH. Don't run this file. Download it again from the official link."; }
+    } else if (mine && box.value.trim()) { text = "That doesn't look like a whole fingerprint. It is 64 letters and numbers."; }
+    else if (mine) { text = "Now paste the published fingerprint."; }
+    out.className = cls;
+    out.textContent = text;
+    document.getElementById("vm").textContent = mine ? "Your file's fingerprint: " + mine : "";
+  }
+  box.addEventListener("input", show);
+  file.addEventListener("change", function () {
+    var f = file.files[0], n = ++turn;
+    mine = ""; show();
+    if (!f) return;
+    out.textContent = "Reading your file...";
+    f.arrayBuffer().then(function (b) { return crypto.subtle.digest("SHA-256", b); }).then(function (d) {
+      if (n !== turn) return;
+      mine = Array.prototype.map.call(new Uint8Array(d), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+      show();
+    }).catch(function () { if (n === turn) { out.className = ""; out.textContent = "This browser could not read the file. Use the steps below."; } });
+  });
+  document.getElementById("vt").hidden = false;
+})();
+</script>
+</body>
+</html>

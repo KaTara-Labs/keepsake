@@ -1,0 +1,49 @@
+# Puts the website, the site folder, on GitHub Pages:
+# https://katara-labs.github.io/keepsake/
+#
+# Start it by hand: Actions > Website > Run workflow. Nothing goes live
+# before that. It needs one setting, once: Settings > Pages > Build and
+# deployment > Source: GitHub Actions.
+#
+# Only GitHub's own actions are used, each pinned to one exact commit, and
+# only the last job may write anything. It runs in the public repository
+# only: in any other one, a fork included, every job is skipped.
+name: Website
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    if: github.repository == 'KaTara-Labs/keepsake' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write # to put the site on GitHub Pages
+      id-token: write # to show GitHub Pages which workflow it comes from
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
