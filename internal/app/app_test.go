@@ -82,7 +82,7 @@ func TestStopAndCarryOn(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	stop() // pressed before anything was read
 	a.tracker = progress.New("update", 4, "")
-	sum := a.update(ctx, a.Config(), a.Index(), a.nb, true, false)
+	sum := a.update(ctx, a.Config(), a.Index(), a.nb, true, false, parcelWork{})
 	if !sum.Stopped || a.Index().Built() {
 		t.Fatalf("a stopped update should say so and leave the index unfinished: %+v", sum)
 	}

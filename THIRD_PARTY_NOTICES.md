@@ -1,10 +1,10 @@
 # Third-party notices
 
-Keepsake by KaTara Labs is free and open source under the GNU General Public License, version 3 or later (see `LICENSE`). All the third-party licences below are compatible with it. Its Windows program, `keepsake.exe`, also includes the third-party material below, under its own licences. The list was checked against the modules actually compiled into the v1.0.0 exe (`go version -m`), and the licence texts were copied unchanged from each module at the version pinned in `go.mod`. Update this file whenever a dependency is added or updated.
+Keepsake by KaTara Labs is free and open source under the GNU General Public License, version 3 or later (see `LICENSE`). All the third-party licences below are compatible with it. Its programs, `keepsake.exe` for Windows and `Keepsake.app` for the Mac, also include the third-party material below, under its own licences. The list was checked against the modules actually compiled into the v1.2.2 programs (`go version -m`), and the licence texts were copied unchanged from each module at the version pinned in `go.mod`. Update this file whenever a dependency is added or updated.
 
 ## 1. Microsoft WebView2 SDK: WebView2Loader.dll
 
-`WebView2Loader.dll` (x64) from the `Microsoft.Web.WebView2` package, version 1.0.4191.47, is included unchanged inside `keepsake.exe` and written next to Keepsake's settings when its window opens. See `internal/window/webview2/README.md`.
+`WebView2Loader.dll` (x64) from the `Microsoft.Web.WebView2` package, version 1.0.4191.47, is included unchanged inside `keepsake.exe` and written next to Keepsake's settings when its window opens. It is not in the Mac app, whose window uses the web view that is part of macOS. See `internal/window/webview2/README.md`.
 
 ```
 Copyright (C) Microsoft Corporation. All rights reserved.
@@ -36,7 +36,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 2. Go modules compiled into keepsake.exe
+## 2. Go modules compiled into Keepsake
 
 | Module | Version | Licence | Text |
 |---|---|---|---|
@@ -50,8 +50,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | `modernc.org/mathutil` | v1.7.1 | BSD-3-Clause | [A8](#a8-moderncorgmathutil) |
 | `modernc.org/memory` | v1.12.1 | BSD-3-Clause (with parts under Go's BSD-3-Clause and mmap-go's BSD-3-Clause) | [A9](#a9-moderncorgmemory) |
 | `modernc.org/sqlite` | v1.60.1 | BSD-3-Clause; SQLite itself is public domain | [A10](#a10-moderncorgsqlite) |
+| `github.com/google/uuid` (Mac only) | v1.6.0 | BSD-3-Clause | [A11](#a11-githubcomgoogleuuid) |
 
-`github.com/google/uuid` is in `go.mod` (needed by `modernc.org/libc`) but is not compiled into the exe.
+`github.com/google/uuid` (needed by `modernc.org/libc`) is compiled into the Mac app only, not into the exe.
 
 ## 3. The Go standard library and runtime
 
@@ -759,3 +760,36 @@ public domain dedications on file. So the SQLite code base is clean and is
 uncontaminated with licensed code from other projects.
 ```
 
+### A11. github.com/google/uuid
+
+`LICENSE`:
+
+```
+Copyright (c) 2009,2014 Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```

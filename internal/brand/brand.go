@@ -35,6 +35,7 @@ type Info struct {
 	Company   string `json:"company"`   // Explorer's Company field
 	Copyright string `json:"copyright"` // Explorer's Copyright field and the About tab
 	ArtAlt    string `json:"artAlt"`    // a description of the picture, for screen readers
+	MacID     string `json:"macId"`     // the name macOS knows the app by; a fork needs its own, and it must never change
 }
 
 // Parse reads a brand.json and checks every field is filled in, so a
@@ -44,7 +45,7 @@ func Parse(b []byte) (Info, error) {
 	if err := json.Unmarshal(b, &in); err != nil {
 		return in, errors.New("brand.json: " + err.Error())
 	}
-	for name, v := range map[string]string{"name": in.Name, "shortName": in.ShortName, "company": in.Company, "copyright": in.Copyright, "artAlt": in.ArtAlt} {
+	for name, v := range map[string]string{"name": in.Name, "shortName": in.ShortName, "company": in.Company, "copyright": in.Copyright, "artAlt": in.ArtAlt, "macId": in.MacID} {
 		if v == "" {
 			return in, errors.New("brand.json: " + name + " is empty")
 		}

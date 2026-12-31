@@ -7,8 +7,9 @@
 // to manifest.json. They are the user's own work, so they travel with the
 // archive and are left alone by Reset settings and Delete search index;
 // only Delete everything removes them. Like everything else in a notebook
-// folder, only the computer that owns it writes it, so each computer has
-// its own decisions.
+// folder, only the computer that owns it writes it. Since v1.2.0 the
+// decisions of every computer with a notebook in the archive count, in one
+// order: the newest wins (see package joined and OpenAll).
 //
 // The file is a history, not a state: each decision is an entry that is
 // never changed afterwards, and undoing or redoing one adds another entry.
@@ -22,12 +23,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"keepsake/internal/archive"
 	"keepsake/internal/fsretry"
+	"keepsake/internal/joined"
 )
 
 // Version is the sorting.json format this Keepsake writes. A file with a
@@ -63,15 +67,23 @@ import (
 // Version 7 (v0.99.14) adds the "agentname" kind, the same way: only
 // written once the history holds one, and a version 7 file is shown but
 // never rewritten by an older Keepsake, so no name is dropped.
-const Version = 7
+//
+// Version 8 (v1.2.0) adds entries that point at another computer's
+// (refIn, order, and keys of rules made there), the same way: only
+// written once the history holds one, and a version 8 file is shown but
+// never rewritten by an older Keepsake.
+const Version = 8
 
 // version is the format a history needs: the lowest that knows all its
 // kinds.
 func version(entries []Entry) int {
 	v := 2
 	for _, e := range entries {
+		if e.RefIn != nil || e.Order != nil || isOtherRule(e) {
+			return 8
+		}
 		if e.Kind == KindAgentName {
-			return 7
+			v = max(v, 7)
 		}
 		if e.To == System && (e.Kind == KindMove || e.Kind == KindHide) || e.Rule != nil && e.Rule.Place == System {
 			v = max(v, 6)
@@ -171,6 +183,85 @@ type Entry struct {
 	// Rule is what a "rule" entry says (v0.13.0); nil deletes the rule.
 	Rule *RuleSpec `json:"rule,omitempty"`
 	By   string    `json:"by"` // "you": every entry is the user's own, even an answer to a suggestion
+
+	// RefIn is Ref for an entry in another computer's file (v1.2.0), and
+	// Order the time this entry is put in order by when At would not do
+	// (see joined.Order).
+	RefIn *joined.Ref `json:"refIn,omitempty"`
+	Order *time.Time  `json:"order,omitempty"`
+
+	// Computer and Where are the ID and the name of the computer the entry
+	// was made on, when it is not this one. Never saved.
+	Computer string `json:"-"`
+	Where    string `json:"where,omitempty"`
+}
+
+func (e Entry) when() time.Time {
+	if e.Order != nil {
+		return *e.Order
+	}
+	return e.At
+}
+
+// NextID is the number this computer's next entry gets.
+func NextID(entries []Entry) int {
+	ids := make([]int, len(entries))
+	for i, e := range entries {
+		ids[i] = e.ID
+	}
+	return joined.NextID(ids)
+}
+
+// Rules are numbered in each file, so another computer's rule is known by
+// its key and that computer: "rule:3@willow-1a2b3c4d".
+
+const ruleKey = "rule:"
+
+func isOtherRule(e Entry) bool {
+	if strings.HasPrefix(e.Key, ruleKey) && strings.Contains(e.Key, "@") {
+		return true
+	}
+	return e.Kind == KindRuleOrder && slices.ContainsFunc(e.Keys, func(k string) bool {
+		return strings.HasPrefix(k, ruleKey) && strings.Contains(k, "@")
+	})
+}
+
+// ruleSeen is a rule's key in computer's file as own knows it.
+func ruleSeen(key, computer, own string) string {
+	if !strings.HasPrefix(key, ruleKey) || computer == own {
+		return key
+	}
+	if k, by, ok := strings.Cut(key, "@"); ok {
+		if by == own {
+			return k
+		}
+		return key
+	}
+	return key + "@" + computer
+}
+
+// seen is an entry of computer's file as own knows it: its number, the
+// entry it points at and the rules it names.
+func (e Entry) seen(s joined.Slots, computer, where, own string) Entry {
+	switch {
+	case e.RefIn != nil:
+		e.Ref, e.RefIn = s.ID(e.RefIn.Computer, e.RefIn.ID), nil
+	case e.Ref != 0:
+		e.Ref = s.ID(computer, e.Ref)
+	}
+	e.ID = s.ID(computer, e.ID)
+	if computer == own {
+		return e
+	}
+	e.Computer, e.Where = computer, where
+	e.Key = ruleSeen(e.Key, computer, own)
+	if e.Kind == KindRuleOrder {
+		e.Keys = slices.Clone(e.Keys)
+		for i, k := range e.Keys {
+			e.Keys[i] = ruleSeen(k, computer, own)
+		}
+	}
+	return e
 }
 
 // file is sorting.json.
@@ -187,8 +278,15 @@ type Store struct {
 	// Cache of the last read, kept while the file's size and time stay.
 	cached  []Entry
 	cacheOf fileStamp
-	warn    string
-	locked  string // why writing is refused, "" if it is not
+	// others are the other computers' files (v1.2.0; nil for Open: this
+	// computer's only), all what every file adds up to, slots the numbers
+	// it uses and later the time of the other computers' latest entry.
+	others *joined.Others[Entry]
+	all    []Entry
+	slots  joined.Slots
+	later  time.Time
+	warn   string
+	locked string // why writing is refused, "" if it is not
 }
 
 type fileStamp struct {
@@ -201,6 +299,16 @@ type fileStamp struct {
 // read or written until it is used.
 func Open(dataDir, computer string) *Store {
 	return &Store{path: Path(dataDir, computer)}
+}
+
+// OpenAll is Open with every other computer's decisions counted too
+// (v1.2.0): Entries gives them all in one order, and Add still writes only
+// this computer's file.
+func OpenAll(dataDir, computer string) *Store {
+	s := Open(dataDir, computer)
+	s.others = &joined.Others[Entry]{DataDir: dataDir, Own: computer, File: archive.SortingName,
+		Read: func(path string) ([]Entry, error) { e, _, err := readFile(path); return e, err }}
+	return s
 }
 
 // Path is where computer's sorting.json lives.
@@ -239,7 +347,30 @@ func (s *Store) Entries() ([]Entry, string, error) {
 	if err := s.load(); err != nil {
 		return nil, "", err
 	}
-	return append([]Entry(nil), s.cached...), s.warn, nil
+	return append([]Entry(nil), s.all...), s.warn, nil
+}
+
+// join puts this computer's entries and the others' in one order.
+func (s *Store) join(books []joined.Book[Entry]) {
+	if len(books) == 0 {
+		s.all, s.later = s.cached, time.Time{}
+		return
+	}
+	own := s.others.Own
+	var ids []string
+	for _, b := range books {
+		ids = append(ids, b.Computer)
+	}
+	s.slots = joined.NewSlots(own, ids)
+	seen := make([]joined.Book[Entry], 0, len(books)+1)
+	for _, b := range append([]joined.Book[Entry]{{Computer: own, Entries: s.cached}}, books...) {
+		list := make([]Entry, 0, len(b.Entries))
+		for _, e := range b.Entries {
+			list = append(list, e.seen(s.slots, b.Computer, b.Name, own))
+		}
+		seen = append(seen, joined.Book[Entry]{Computer: b.Computer, Entries: list})
+	}
+	s.all, s.later = joined.Merge(own, seen, Entry.when)
 }
 
 func stamp(path string) fileStamp {
@@ -255,6 +386,23 @@ func stamp(path string) fileStamp {
 // page says so, and the damaged file is kept beside it as
 // sorting.json.damaged before anything new is saved.
 func (s *Store) load() error {
+	was := s.cacheOf
+	had := s.cached != nil
+	if err := s.loadOwn(); err != nil {
+		return err
+	}
+	var books []joined.Book[Entry]
+	changed := false
+	if s.others != nil {
+		books, changed = s.others.Books()
+	}
+	if changed || !had || was != s.cacheOf || s.all == nil {
+		s.join(books)
+	}
+	return nil
+}
+
+func (s *Store) loadOwn() error {
 	st := stamp(s.path)
 	if s.cached != nil && st == s.cacheOf {
 		return nil
@@ -351,7 +499,7 @@ func (s *Store) add(now time.Time, strict bool, check func(State) error, add ...
 		return nil, ErrLocked{Why: ErrRecovered}
 	}
 	if check != nil {
-		if err := check(Derive(s.cached)); err != nil {
+		if err := check(Derive(s.all)); err != nil {
 			return nil, err
 		}
 	}
@@ -360,14 +508,25 @@ func (s *Store) add(now time.Time, strict bool, check func(State) error, add ...
 		next = s.cached[n-1].ID + 1
 	}
 	all := append([]Entry(nil), s.cached...)
+	at := now.UTC().Truncate(time.Second)
 	for i := range add {
-		add[i].ID, add[i].At, add[i].By = next, now.UTC().Truncate(time.Second), "you"
+		add[i].ID, add[i].At, add[i].By = next, at, "you"
 		next++
-		all = append(all, add[i])
+		e := add[i]
+		e.Order = joined.Order(at, s.later)
+		if joined.IsOther(e.Ref) {
+			ref, ok := s.slots.Split(e.Ref)
+			if !ok {
+				return nil, ErrNoEntry
+			}
+			e.Ref, e.RefIn = 0, &ref
+		}
+		all = append(all, e)
 	}
 	if err := s.save(all); err != nil {
 		return nil, ErrLocked{Why: ErrUnwritable, Cause: fsretry.Why(err)}
 	}
+	s.all = nil // put in order again at the next look
 	return add, nil
 }
 

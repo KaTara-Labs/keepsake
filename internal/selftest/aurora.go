@@ -176,7 +176,7 @@ func (r *run) auroraSteps() bool {
 	var st3 struct{ AvatarLabels map[string]string }
 	w.get("/api/status", &st3)
 	_, labelsErr := os.Stat(filepath.Join(state, "avatar-labels.json"))
-	untouched := same(before, tree(base)) && same(archBefore, tree(data))
+	untouched := same(before, tree(base)) && same(chatsOf(archBefore), chatsOf(tree(data)))
 	r.check("naming an Aurora account sets and clears a label only", setCode == http.StatusOK && named.Label == "Northern Lights" && named.Changed &&
 		st2.AvatarLabels[auroraKeyC] == "Northern Lights" && keyCode == http.StatusBadRequest && otherCode == http.StatusBadRequest &&
 		clearCode == http.StatusOK && cleared.Label == label && cleared.Own == "" && st3.AvatarLabels[auroraKeyC] == label && labelsErr == nil && untouched,
@@ -433,12 +433,12 @@ func (r *run) auroraNearby() bool {
 	w.post("/api/update", nil, nil)
 	w.idle()
 	type status struct {
-		Last         struct{ NoNearby []string }
+		Last         struct{ NoNearby []app.NearbyGap }
 		AvatarLabels map[string]string
 	}
 	var st status
 	w.get("/api/status", &st)
-	flagged := len(st.Last.NoNearby) == 1 && st.Last.NoNearby[0] == auroraKeyQuiet && accountLabel.MatchString(st.AvatarLabels[auroraKeyQuiet])
+	flagged := len(st.Last.NoNearby) == 1 && st.Last.NoNearby[0].Avatar == auroraKeyQuiet && st.Last.NoNearby[0].Folder != "" && st.Last.NoNearby[0].Ref != "" && accountLabel.MatchString(st.AvatarLabels[auroraKeyQuiet])
 	nameCode := w.post("/api/avatars/label", map[string]string{"ref": viewers.Ref(auroraKeyQuiet), "label": "Quiet Harbour"}, nil)
 	var st2 status
 	w.get("/api/status", &st2)
@@ -450,15 +450,32 @@ func (r *run) auroraNearby() bool {
 	ajs, _ := server.WebFile("app.js")
 	sjs, _ := server.WebFile("settings.js")
 	page, _ := server.WebFile("index.html")
-	fn := cssRule(ajs, "function nearbyWords(who, where) {")
-	neutral := "Your viewer may not be saving local (nearby) chat for "
-	words := strings.Contains(fn, "const names = (list) => list.map(avLabel).join(\", \");") &&
-		strings.Contains(ajs, `const words = nearbyWords(who, "bell");`) && strings.Contains(sjs, `const words = nearbyWords(who, "settings");`) &&
-		strings.Contains(ajs, `words.firestorm ? { label: "How to fix it in Firestorm", href: "#firestorm", primary: true } : null`) &&
-		strings.Contains(sjs, `if (words.firestorm) $("firestorm-help").open = true;`) &&
-		strings.Contains(ajs, neutral) && !strings.Contains(ajs[strings.Index(ajs, neutral):strings.Index(ajs, neutral)+300], "Firestorm") &&
-		!strings.Contains(ajs+sjs, `who.join(", ")`) &&
+	fn := cssRule(ajs, "function nearbyWords(gap) {")
+	words := strings.Contains(fn, "avLabel(gap.avatar)") && strings.Contains(fn, "hideKeys(gap.folder)") &&
+		strings.Contains(fn, `const firestorm = !ACCOUNT_KEY.test(gap.avatar);`) && strings.Contains(fn, `(firestorm ? "Firestorm" : "Your viewer")`) &&
+		strings.Contains(ajs, "const words = nearbyWords(g);") && strings.Contains(sjs, "const words = nearbyWords(g), label = avLabel(g.avatar);") &&
+		strings.Contains(ajs, `words.firestorm ? { label: NEARBY_WARN.fix, href: "#firestorm", primary: true } : null`) &&
+		strings.Contains(sjs, `if (firestorm) $("firestorm-help").open = true;`) &&
 		strings.Index(page, `id="nearby-warn"`) < strings.Index(page, `<details id="firestorm-help"`)
+	// Don't show again (v1.2.1) is for that avatar, until it is turned back
+	// on in Settings.
+	warned := func() int {
+		var s status
+		w.get("/api/status", &s)
+		return len(s.Last.NoNearby)
+	}
+	quiet := func(key string, on bool) int {
+		return w.post("/api/avatars/nearby", map[string]any{"name": key, "on": on}, nil)
+	}
+	other := quiet(auroraKeyFine, false) == http.StatusOK && warned() == 1
+	hushed := quiet(auroraKeyQuiet, false) == http.StatusOK && warned() == 0
+	w.post("/api/update", nil, nil)
+	w.idle()
+	kept, _ := settings.Load(state)
+	hushed = hushed && warned() == 0 && len(kept.NearbyQuiet) == 2
+	again := quiet(auroraKeyQuiet, true) == http.StatusOK && warned() == 1 && quiet("nobody_here", false) != http.StatusOK
+	r.check("Don't show again turns the nearby chat warning off for one avatar", other && hushed && again,
+		"another avatar's switch leaves it %v; off, also after the next check %v; back on, and an unknown avatar refused %v", other, hushed, again)
 	// An update's notes and the log window's title name avatars by label too.
 	notes := strings.Contains(ajs, "notes.push(...st.last.problems.map(hideKeys));") && strings.Contains(ajs, "notes.push(...st.last.rewritten.map(hideKeys));") &&
 		strings.Contains(ajs, `$("raw-title").textContent = avLabel(src.avatar) + " / " + src.file;`) && strings.Contains(ajs, `.replace(ANY_KEY, (k) => avLabel(k))`)

@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"time"
 
 	"keepsake/internal/archive"
 	"keepsake/internal/index"
+	"keepsake/internal/parcel"
 	"keepsake/internal/places"
 	"keepsake/internal/progress"
 	"keepsake/internal/reset"
@@ -34,6 +36,7 @@ type ResetView struct {
 	Backup       *time.Time `json:"backup,omitempty"`       // the last complete backup to the chosen folder
 	BackupFolder string     `json:"backupFolder,omitempty"` // the chosen backup folder
 	Cloud        string     `json:"cloud,omitempty"`        // the sync service the archive is in (Delete everything only)
+	ParcelFolder string     `json:"parcelFolder,omitempty"` // the drop-off folder, which both levels turn off (v1.2.0)
 	KeepPlaces   bool       `json:"keepPlaces,omitempty"`   // Reset settings keeps where the archive, index and computer ID are
 	Busy         string     `json:"busy,omitempty"`         // the job running now; a delete waits for it to end
 }
@@ -62,6 +65,14 @@ func (a *App) where(cfg Config, computer string) reset.Where {
 		AvatarsFile:  filepath.Join(cfg.StateDir, avatarsName),
 		LabelsFile:   filepath.Join(cfg.StateDir, labelsName),
 		NewChatsFile: filepath.Join(cfg.StateDir, newChatsName),
+		ParcelFile:   cfg.parcelFile(),
+	}
+	for _, k := range a.parcels.rec.Get().Known {
+		w.PickedUp = append(w.PickedUp, k.Placed...)
+	}
+	slices.Sort(w.PickedUp)
+	if box := cfg.Settings.ParcelDir; box != "" {
+		w.Protected = append(w.Protected, reset.Protected{Path: filepath.Join(box, parcel.FolderName), What: "the parcels in your drop-off folder"})
 	}
 	for _, root := range cfg.LogRoots {
 		w.Protected = append(w.Protected, reset.Protected{Path: root, What: "a chat log folder"})
@@ -81,11 +92,18 @@ func (a *App) where(cfg Config, computer string) reset.Where {
 // archive would look like another computer's.
 func keptPlaces(s settings.Settings) settings.Settings {
 	// The old copies of the archive (v0.23.6) are kept too, so Clean up
-	// still finds them.
-	return settings.Settings{DataDir: s.DataDir, IndexDir: s.IndexDir, IdentityDir: s.IdentityDir, OldArchives: s.OldArchives}
+	// still finds them, and so is the parcel drop's question having been
+	// answered (v1.2.1): it is asked once only.
+	return settings.Settings{DataDir: s.DataDir, IndexDir: s.IndexDir, IdentityDir: s.IdentityDir, OldArchives: s.OldArchives, ParcelAsked: s.ParcelAsked}
 }
 
-// anyPlace reports whether s names any of the places keptPlaces keeps.
+// anyKept reports whether there is anything in what keptPlaces returned, so
+// the settings file must stay (v1.2.2: it used to go when no place was
+// chosen, and the rest was forgotten at the next start).
+func anyKept(kept settings.Settings) bool { return !reflect.ValueOf(kept).IsZero() }
+
+// anyPlace reports whether s names any of the places keptPlaces keeps. It
+// is only for the words in the box (ResetView.KeepPlaces).
 func anyPlace(s settings.Settings) bool {
 	return s.DataDir != "" || s.IndexDir != "" || s.IdentityDir != ""
 }
@@ -97,7 +115,7 @@ func (a *App) PreviewReset(level string) (ResetView, error) {
 	}
 	a.mu.Lock()
 	cfg, me := a.cfg, a.Computer.ID
-	v := ResetView{BackupFolder: cfg.Settings.BackupDir, Backup: cfg.Settings.LastBackupHere()}
+	v := ResetView{ParcelFolder: cfg.Settings.ParcelDir, BackupFolder: cfg.Settings.BackupDir, Backup: cfg.Settings.LastBackupHere()}
 	if a.running {
 		v.Busy = a.job
 	}
@@ -192,19 +210,18 @@ func progressTo(t *progress.Tracker) func(reset.Progress) {
 	}
 }
 
-// resetSettings puts every setting back to its default, except where the
-// archive, the search index and the computer ID are (see keptPlaces). With
-// none of those chosen the settings file is simply deleted; otherwise it is
-// replaced in one step by one that holds only them, so there is never a
-// moment with no record of where the archive is.
+// resetSettings puts every setting back to its default, except what
+// keptPlaces keeps. With nothing to keep the settings file is simply
+// deleted; otherwise it is replaced in one step by one that holds only
+// that, so there is never a moment with no record of where the archive is.
 func (a *App) resetSettings(ctx context.Context, cfg Config, plan reset.Plan) (ResetResult, error) {
 	res := ResetResult{Level: reset.Settings}
 	kept := keptPlaces(cfg.Settings)
-	if anyPlace(kept) {
+	if anyKept(kept) {
+		if err := kept.Save(cfg.StateDir); err != nil {
+			return res, fmt.Errorf("could not reset the settings file, so nothing was changed: %w", err)
+		}
 		if plan.Files > 0 {
-			if err := kept.Save(cfg.StateDir); err != nil {
-				return res, fmt.Errorf("could not reset the settings file, so nothing was changed: %w", err)
-			}
 			res.Deleted, res.Bytes = 1, plan.Bytes
 		}
 	} else {
@@ -221,6 +238,7 @@ func (a *App) resetSettings(ctx context.Context, cfg Config, plan reset.Plan) (R
 	}
 	a.backupTried, a.paused = time.Time{}, false
 	a.mu.Unlock()
+	a.parcels.clear() // the drop-off folder is a setting: off again
 	return res, nil
 }
 
@@ -347,6 +365,8 @@ func (a *App) startFresh(old Config) error {
 
 	a.newChats.load(cfg.StateDir)
 	a.forgetAppChecks()
+	a.parcels.rec.Forget()
+	a.parcels.clear()
 
 	a.mu.Lock()
 	defer a.mu.Unlock()

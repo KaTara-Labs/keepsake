@@ -59,11 +59,7 @@ func (a *App) ruleEntries(d Decision, entries []sorting.Entry) ([]sorting.Entry,
 		}
 		e := sorting.Entry{Kind: sorting.KindRule, Rule: &spec, Name: or(spec.Name, spec.Sentence())}
 		if d.Key == "" {
-			next := 1
-			if n := len(entries); n > 0 {
-				next = entries[n-1].ID + 1
-			}
-			e.Key = "rule:" + strconv.Itoa(next)
+			e.Key = "rule:" + strconv.Itoa(sorting.NextID(entries))
 			if _, ok := st.Current(sorting.KindRule, e.Key); ok {
 				return nil, errRuleOrder
 			}
@@ -142,10 +138,8 @@ func (a *App) saveRule(store *sorting.Store, d Decision, now time.Time) ([]sorti
 	return store.Add(now, func(st sorting.State) error {
 		// The history must not have changed since the entries were worked
 		// out (another window saving at the same moment).
-		if n := len(entries); n > 0 {
-			if _, ok := st.Entry(entries[n-1].ID + 1); ok {
-				return errRuleOrder
-			}
+		if _, ok := st.Entry(sorting.NextID(entries)); ok {
+			return errRuleOrder
 		}
 		return nil
 	}, add...)
@@ -335,10 +329,7 @@ func (a *App) Preview(d Decision) (RulePreview, error) {
 		return RulePreview{}, err
 	}
 	after := slices.Clone(entries)
-	next := 1
-	if n := len(entries); n > 0 {
-		next = entries[n-1].ID + 1
-	}
+	next := sorting.NextID(entries)
 	for _, e := range add {
 		e.ID = next
 		next++

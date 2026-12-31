@@ -12,6 +12,7 @@ import (
 
 	"keepsake/internal/archive"
 	"keepsake/internal/fsretry"
+	"keepsake/internal/joined"
 )
 
 // travel.json lives in this computer's notebook folder, next to
@@ -29,13 +30,30 @@ import (
 //     save is a new entry, Undo and Redo add entries, and what a trip
 //     shows is worked out from them (see Derive).
 //
+// Since v1.2.0 the changes made on every computer with a notebook in the
+// archive count, the newest first (see package joined and OpenAll).
+//
 // Reset settings and Delete search index leave it alone; only Delete
 // everything removes it. Firestorm's own file and folder are never
 // written.
 
 // Version is the travel.json format this Keepsake writes. A file with a
 // higher number is shown as far as it can be read but never written.
-const Version = 1
+//
+// Version 2 (v1.2.0) adds entries that point at another computer's (refIn,
+// order), only written once the history holds one: until then the file
+// stays version 1.
+const Version = 2
+
+// version is the format a history needs.
+func version(entries []Entry) int {
+	for _, e := range entries {
+		if e.RefIn != nil || e.Order != nil {
+			return 2
+		}
+	}
+	return 1
+}
 
 // The kinds of entry. Strings are saved in the file and must not change.
 const (
@@ -89,6 +107,39 @@ type Entry struct {
 	From     string    `json:"from,omitempty"` // what it was before, in short ("pinned", "notes", a picture count)
 	Ref      int       `json:"ref,omitempty"`  // for undo and redo: the entry
 	By       string    `json:"by"`
+
+	// RefIn is Ref for an entry in another computer's file (v1.2.0), and
+	// Order the time this entry is put in order by when At would not do
+	// (see joined.Order).
+	RefIn *joined.Ref `json:"refIn,omitempty"`
+	Order *time.Time  `json:"order,omitempty"`
+
+	// Computer and Where are the ID and the name of the computer the entry
+	// was made on, when it is not this one. Never saved.
+	Computer string `json:"-"`
+	Where    string `json:"where,omitempty"`
+}
+
+func (e Entry) when() time.Time {
+	if e.Order != nil {
+		return *e.Order
+	}
+	return e.At
+}
+
+// seen is an entry of computer's file as own knows it.
+func (e Entry) seen(s joined.Slots, computer, where, own string) Entry {
+	switch {
+	case e.RefIn != nil:
+		e.Ref, e.RefIn = s.ID(e.RefIn.Computer, e.RefIn.ID), nil
+	case e.Ref != 0:
+		e.Ref = s.ID(computer, e.Ref)
+	}
+	e.ID = s.ID(computer, e.ID)
+	if computer != own {
+		e.Computer, e.Where = computer, where
+	}
+	return e
 }
 
 // File is the whole of travel.json.
@@ -117,8 +168,9 @@ type State struct {
 func Derive(entries []Entry) State {
 	st := State{Details: map[string]Details{}, Pictures: map[string][]string{}, Pinned: map[string]bool{}, Hidden: map[string]bool{}, NotWith: map[string][]string{},
 		Undone: map[int]bool{}, byID: map[int]Entry{}, latest: map[[2]string]int{}}
-	for _, e := range entries {
-		st.byID[e.ID] = e
+	pos := map[int]int{}
+	for i, e := range entries {
+		st.byID[e.ID], pos[e.ID] = e, i
 		switch e.Kind {
 		case KindUndo:
 			st.Undone[e.Ref] = true
@@ -130,7 +182,7 @@ func Derive(entries []Entry) State {
 	for id := range st.byID {
 		ids = append(ids, id)
 	}
-	sort.Ints(ids)
+	sort.Slice(ids, func(i, j int) bool { return pos[ids[i]] < pos[ids[j]] })
 	for _, id := range ids {
 		e := st.byID[id]
 		if !IsDecision(e.Kind) || st.Undone[id] || e.Trip == "" {
@@ -232,6 +284,13 @@ type Store struct {
 	cacheOf fileStamp
 	warn    string
 	locked  string
+	// others are the other computers' files (v1.2.0; nil for Open: this
+	// computer's only), all what every file adds up to, slots the numbers
+	// it uses and later the time of the other computers' latest entry.
+	others *joined.Others[Entry]
+	all    []Entry
+	slots  joined.Slots
+	later  time.Time
 }
 
 type fileStamp struct {
@@ -244,6 +303,22 @@ type fileStamp struct {
 // read or written until it is used.
 func Open(dataDir, computer string) *Store {
 	return &Store{path: Path(dataDir, computer)}
+}
+
+// OpenAll is Open with the changes made on every other computer counted
+// too (v1.2.0): Read gives them all in one order, and Add still writes
+// only this computer's file. Seen stays this computer's own.
+func OpenAll(dataDir, computer string) *Store {
+	s := Open(dataDir, computer)
+	s.others = &joined.Others[Entry]{DataDir: dataDir, Own: computer, File: archive.TravelName,
+		Read: func(path string) ([]Entry, error) {
+			f, _, err := ReadFile(path)
+			if err != nil {
+				return nil, err
+			}
+			return f.Entries, nil
+		}}
+	return s
 }
 
 // Path is where computer's travel.json lives.
@@ -302,7 +377,28 @@ func (s *Store) Read() (File, string, error) {
 	if err := s.load(); err != nil {
 		return File{}, "", err
 	}
-	return s.cached.clone(), s.warn, nil
+	f := s.cached.clone()
+	f.Entries = append([]Entry(nil), s.all...)
+	return f, s.warn, nil
+}
+
+// join puts this computer's entries and the others' in one order.
+func (s *Store) join(books []joined.Book[Entry]) {
+	own := filepath.Base(s.Dir())
+	var ids []string
+	for _, b := range books {
+		ids = append(ids, b.Computer)
+	}
+	s.slots = joined.NewSlots(own, ids)
+	seen := make([]joined.Book[Entry], 0, len(books)+1)
+	for _, b := range append([]joined.Book[Entry]{{Computer: own, Entries: s.cached.Entries}}, books...) {
+		list := make([]Entry, 0, len(b.Entries))
+		for _, e := range b.Entries {
+			list = append(list, e.seen(s.slots, b.Computer, b.Name, own))
+		}
+		seen = append(seen, joined.Book[Entry]{Computer: b.Computer, Entries: list})
+	}
+	s.all, s.later = joined.Merge(own, seen, Entry.when)
 }
 
 // Locked returns why saving is refused now ("" if it is not).
@@ -327,6 +423,22 @@ func (f *File) clone() File {
 // profiles.json, a damaged file refuses every new save, even when its
 // .bak copy can be shown.
 func (s *Store) load() error {
+	was := s.cacheOf
+	if err := s.loadOwn(); err != nil {
+		return err
+	}
+	var books []joined.Book[Entry]
+	changed := false
+	if s.others != nil {
+		books, changed = s.others.Books()
+	}
+	if changed || was != s.cacheOf || s.all == nil {
+		s.join(books)
+	}
+	return nil
+}
+
+func (s *Store) loadOwn() error {
 	st := stamp(s.path)
 	if s.cached != nil && st == s.cacheOf {
 		return nil
@@ -457,7 +569,7 @@ func (s *Store) Add(now time.Time, check func(st State, add []Entry) error, add 
 		return nil, ErrLocked{Why: s.locked}
 	}
 	if check != nil {
-		if err := check(Derive(s.cached.Entries), add); err != nil {
+		if err := check(Derive(s.all), add); err != nil {
 			return nil, err
 		}
 	}
@@ -466,14 +578,25 @@ func (s *Store) Add(now time.Time, check func(st State, add []Entry) error, add 
 		nextID = s.cached.Entries[n-1].ID + 1
 	}
 	next := s.cached.clone()
+	at := now.UTC().Truncate(time.Second)
 	for i := range add {
-		add[i].ID, add[i].At, add[i].By = nextID, now.UTC().Truncate(time.Second), "you"
+		add[i].ID, add[i].At, add[i].By = nextID, at, "you"
 		nextID++
-		next.Entries = append(next.Entries, add[i])
+		e := add[i]
+		e.Order = joined.Order(at, s.later)
+		if joined.IsOther(e.Ref) {
+			ref, ok := s.slots.Split(e.Ref)
+			if !ok {
+				return nil, ErrNoEntry
+			}
+			e.Ref, e.RefIn = 0, &ref
+		}
+		next.Entries = append(next.Entries, e)
 	}
 	if err := s.save(&next); err != nil {
 		return nil, ErrLocked{Why: ErrUnwritable, Cause: fsretry.Why(err)}
 	}
+	s.all = nil // put in order again at the next look
 	return add, nil
 }
 
@@ -490,7 +613,7 @@ func (s *Store) save(f *File) error {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	f.Version = Version
+	f.Version = version(f.Entries)
 	b, err := json.MarshalIndent(f, "", " ")
 	if err != nil {
 		return err

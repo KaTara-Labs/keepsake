@@ -495,6 +495,7 @@ const STOP_TIPS = Object.freeze({
   backup: "Stop safely. Files already copied and checked are kept, and the next backup carries on from here.",
   tidy: "Stop safely. What is done stays done, and your archive stays complete.",
   import: "Stop safely. Nothing from the folder you chose is added.",
+  parcel: "Stop safely. What arrived or was dropped off so far is kept, and the next time carries on from here.",
 });
 
 // progressView drives one progress panel. Every long job reports the same
@@ -538,12 +539,13 @@ function progressView(root, onStop) {
           : (p.note ? p.note + " " : "") + "You can keep searching while this runs.";
       } else if (p.job === "reset" || p.job === "cleanup") {
         q("job-note").textContent = p.note || "";
-      } else if (p.job === "check" || p.job === "backup" || p.job === "tidy" || p.job === "import") {
+      } else if (p.job === "check" || p.job === "backup" || p.job === "tidy" || p.job === "import" || p.job === "parcel") {
         q("job-note").textContent = p.stopping
           ? { check: "Stopping. Nothing was changed.",
             backup: "Stopping once the file in hand is dealt with. Files already copied and checked are kept.",
             tidy: "Stopping once the files in hand are merged and checked. Your archive stays complete.",
-            import: "Stopping. Nothing from the folder is added; it was only read." }[p.job]
+            import: "Stopping. Nothing from the folder is added; it was only read.",
+            parcel: "Stopping once the file in hand is dealt with. What is done so far is kept." }[p.job]
           : (p.note ? p.note + " " : "") + "You can keep searching while this runs.";
       } else {
         q("job-note").textContent = p.stopping
@@ -555,7 +557,7 @@ function progressView(root, onStop) {
       stop.hidden = p.job === "reset" || p.job === "cleanup";
       stop.disabled = p.stopping;
       stop.textContent = p.stopping ? (moving ? "Cancelling…" : "Stopping…")
-        : ({ move: "Cancel move", check: "Stop check", backup: "Stop backup", tidy: "Stop tidy", import: "Stop import" }[p.job] || "Stop");
+        : ({ move: "Cancel move", check: "Stop check", backup: "Stop backup", tidy: "Stop tidy", import: "Stop import", parcel: "Stop sync" }[p.job] || "Stop");
       const says = STOP_TIPS[p.job] || STOP_TIPS.update;
       if (stop.dataset.tip !== says) stop.dataset.tip = says;
       // Screen readers get a plain sentence when the step changes and every
@@ -641,6 +643,25 @@ function whereLine(path, id) {
   return path ? el("span", { class: "av-where muted small", id: id || null }, path) : null;
 }
 
+// ON_MAC says Keepsake runs on a Mac (v1.1.0): the server marks the page.
+// MAC_WINDOW says the page is in Keepsake's own window there, whose web view
+// carries this word in its name (internal/window, window_darwin.go).
+const ON_MAC = document.body.dataset.os === "mac";
+const MAC_WINDOW = ON_MAC && / KeepsakeWindow$/.test(navigator.userAgent);
+
+// RUN_WORDS_MAC is RUN_WORDS on a Mac. "temp" is the hidden copy macOS runs
+// a downloaded app from until it is moved in Finder.
+const RUN_WORDS_MAC = Object.freeze({
+  downloads: Object.freeze({
+    head: "Keepsake is running from your Downloads folder.",
+    why: "That folder is easy to empty by mistake. Quit Keepsake, drag it from Downloads to your Applications folder in Finder, and open it from there. Your chats and settings are not affected.",
+  }),
+  temp: Object.freeze({
+    head: "Keepsake is not in your Applications folder yet.",
+    why: "Until you move it, macOS runs it from a hidden temporary copy. Quit Keepsake, drag it to your Applications folder in Finder, and open it from there. Your chats and settings are not affected.",
+  }),
+});
+
 // RUN_WORDS is the box for a Keepsake that runs from the Downloads folder
 // or from inside its zip (v0.99.3).
 const RUN_WORDS = Object.freeze({
@@ -657,7 +678,7 @@ const RUN_WORDS = Object.freeze({
 // renderRunWarn shows or hides that box. It is advice only: nothing is
 // moved and nothing stops working.
 function renderRunWarn(st) {
-  const w = RUN_WORDS[st.runFrom];
+  const w = (ON_MAC ? RUN_WORDS_MAC : RUN_WORDS)[st.runFrom];
   if (w) {
     if ($("run-warn-head").textContent !== w.head) $("run-warn-head").textContent = w.head;
     if ($("run-warn-why").textContent !== w.why) $("run-warn-why").textContent = w.why;
@@ -732,6 +753,7 @@ async function refreshStatus() {
   showFolderBanner(st);
   showGoneBanner(st);
   showAppUpdate(st);
+  showParcels(st);
   showStyleBanner(st.last);
   // The day/month question (v0.23.0) is asked once a check has finished,
   // and again only when the archive's lines change.
@@ -758,6 +780,7 @@ async function refreshStatus() {
     setTimeout(renderStatus, CAUGHT_UP_MS + 50);
   } else if (otherJob(st) || notClean(st)) state.caughtUpUntil = 0; // another job started, or a check with something to tell ended: the moment is over
   state.status = st;
+  offerParcels();
   renderStatus();
   // Settings' section headers (v0.23.3) show "New" for what the bell found.
   if (window.renderSectionHeads && !$("view-settings").hidden) renderSectionHeads();
@@ -1131,24 +1154,20 @@ function noticeNewLines(lines) {
   else { state.newLines = true; showSummary(); }
 }
 
-// showNearbyBanner is the bell's safety notice when Firestorm seems not to
-// be saving local chat for an avatar (it is a separate checkbox in
-// Firestorm). It keeps the bell's dot warm until it is fixed or hidden
-// (Hide lasts for the rest of the visit).
+// showNearbyBanner is the bell's safety notice when a viewer seems not to
+// be saving nearby chat for an avatar (it is a separate checkbox in
+// Firestorm): one for each avatar (v1.2.1). It keeps the bell's dot warm
+// until it is fixed or turned off with Don't show again.
 function showNearbyBanner(last) {
-  const who = (last && last.noNearby) || [];
-  let hidden = "";
-  try { hidden = sessionStorage.getItem("keepsake-nearby-hidden") || ""; } catch (e) { /* private window */ }
-  if (!who.length || hidden === who.join("\n")) { setNotice("nearby", null); return; }
-  const words = nearbyWords(who, "bell");
-  setNotice("nearby", { id: "nearby", warm: true,
-    text: words.text,
-    // Firestorm's steps are only offered for a Firestorm avatar.
-    actions: [words.firestorm ? { label: "How to fix it in Firestorm", href: "#firestorm", primary: true } : null,
-      { label: "Hide", primary: !words.firestorm, run: () => {
-        try { sessionStorage.setItem("keepsake-nearby-hidden", who.join("\n")); } catch (e) { /* private window */ }
-        setNotice("nearby", null);
-      } }].filter(Boolean) });
+  const gaps = (last && last.noNearby) || [];
+  setNotice("nearby", gaps.length ? gaps.map((g) => {
+    const words = nearbyWords(g);
+    return { id: g.id, warm: true, text: words.text,
+      actions: [{ label: NEARBY_WARN.show, run: () => showGapFolder(g) },
+        // Firestorm's steps are only offered for a Firestorm avatar.
+        words.firestorm ? { label: NEARBY_WARN.fix, href: "#firestorm", primary: true } : null,
+        { label: NEARBY_WARN.never, run: () => quietNearby(g.avatar) }].filter(Boolean) };
+  }) : null);
 }
 
 // showBackupBanner is the polite reminder when there has been no backup
@@ -1517,7 +1536,7 @@ function stuckPanel(o) {
     b.addEventListener("click", run);
     return b;
   };
-  const how = W.savingHow[o.viewer] ? [W.savingHow[o.viewer]] : Object.values(W.savingHow);
+  const how = (W.savingHow[o.viewer] ? [W.savingHow[o.viewer]] : Object.values(W.savingHow)).map((t) => ON_MAC ? t.replace(" (Ctrl-P)", "") : t);
   const step = (n, ask, says, ...ctl) => el("li", { class: "stuck-step", id: id + "-step-" + n },
     el("b", {}, ask), el("p", { class: "small" }, says), el("div", { class: "stuck-acts" }, ...ctl.flat()));
   return el("section", { class: "stuck", id, role: "region", "aria-labelledby": id + "-title" },
@@ -1558,20 +1577,42 @@ function hideKeys(text) {
   return String(text || "").replace(ANY_KEY, (k) => avLabel(k));
 }
 
-// nearbyWords is the warning that local (nearby) chat may not be saved
-// (v0.21.2: for the bell and Settings, by label, never a key). Firestorm
-// gets its own name and its fix (Steps 1 to 3 in Settings); an Aurora
-// account, or any avatar named by its key, gets the viewer-neutral line,
-// as Keepsake doesn't know Aurora's setting.
-function nearbyWords(who, where) {
-  const fs = who.filter((n) => !ACCOUNT_KEY.test(n)), other = who.filter((n) => ACCOUNT_KEY.test(n));
-  const names = (list) => list.map(avLabel).join(", ");
-  const out = [];
-  if (fs.length) out.push("Firestorm may not be saving local " + (where === "bell" ? "(nearby) " : "") + "chat for " + names(fs) +
-    ": its instant messages are " + (where === "bell" ? "" : "being ") + "saved, but no nearby chat is." + (where === "bell" ? "" : " Turn it on in Firestorm to fix that."));
-  if (other.length) out.push("Your viewer may not be saving local (nearby) chat for " + names(other) +
-    ": its instant messages are being saved, but no nearby chat is. Check that saving nearby chat is turned on in your viewer's chat log settings.");
-  return { text: out.join(" "), firestorm: fs.length > 0 };
+// nearbyWords is the warning that nearby chat may not be saved for one
+// avatar (v0.21.2: for the bell and Settings, by label, never a key; v1.2.1:
+// one avatar at a time, with the folder that has its newest IMs, a key in
+// the path hidden as everywhere). Firestorm gets its own name and its fix
+// (Steps 1 to 3 in Settings); an Aurora account, or any avatar named by its
+// key, gets the viewer-neutral line, as Keepsake doesn't know Aurora's
+// setting.
+const NEARBY_WARN = Object.freeze({
+  show: "Show folder",
+  fix: "How to fix it",
+  never: "Don't show again",
+  again: "Warn me again",
+  off: "Nearby chat warning is off",
+  quiet: (label) => "Keepsake won't warn you about nearby chat for " + label + " on this computer again. To turn the warning back on, press Warn me again beside this avatar in Settings › Chats › Your avatars.",
+});
+function nearbyWords(gap) {
+  const firestorm = !ACCOUNT_KEY.test(gap.avatar);
+  return { firestorm, text: (firestorm ? "Firestorm" : "Your viewer") + " may not be saving nearby chat for " + avLabel(gap.avatar) +
+    ". The folder “" + hideKeys(gap.folder) + "” has recent IMs but no recent nearby chat (chat.txt)." +
+    (firestorm ? "" : " Check that saving nearby chat is turned on in your viewer's chat log settings.") };
+}
+
+// showGapFolder opens the folder a nearby chat warning is about.
+async function showGapFolder(gap) {
+  let r;
+  try { r = await postJSON("/api/reveal-folder", { key: "chat", ref: gap.ref }); } catch (e) { showNotice(NEARBY_WARN.show, FOLDER_WORDS.failed); return; }
+  if (r && r.gone) showNotice(NEARBY_WARN.show, FOLDER_WORDS.gone);
+}
+
+// quietNearby is Don't show again: for one avatar, on this computer, until
+// Warn me again on its row in Settings.
+async function quietNearby(name) {
+  try { await postJSON("/api/avatars/nearby", { name, on: false }); } catch (e) { showNotice("That was not changed", e.message); return; }
+  await refreshStatus();
+  if (window.loadSettings && !$("view-settings").hidden) loadSettings();
+  showNotice(NEARBY_WARN.off, NEARBY_WARN.quiet(avLabel(name)));
 }
 
 // NAME_WORDS are every word the page says about naming an avatar
@@ -1923,8 +1964,8 @@ function showStyleBanner(last) {
 // pulse for a moment. The Firestorm notice keeps the dot warm until it is
 // fixed or hidden, even after the panel was opened.
 
-const NOTICE_ORDER = ["gone", "viewer", "folder", "avatar", "import", "nearby", "dates", "style", "size", "backup", "tidy", "same", "travel", "app"];
-const notices = new Map(); // group → { id, text, warm, warn, actions }
+const NOTICE_ORDER = ["gone", "parcel", "viewer", "folder", "avatar", "import", "nearby", "dates", "style", "size", "backup", "tidy", "same", "travel", "app"];
+const notices = new Map(); // group → { id, text, warm, warn, actions }, or a list of them
 const bell = { seen: null, sig: "", opened: false, pulsed: false };
 
 // setNotice puts up, changes or takes down one group's notice.
@@ -1935,7 +1976,7 @@ function setNotice(group, n) {
 
 // bellList is the notices in the order the panel shows them.
 function bellList() {
-  return NOTICE_ORDER.filter((g) => notices.has(g)).map((g) => notices.get(g));
+  return NOTICE_ORDER.filter((g) => notices.has(g)).flatMap((g) => notices.get(g));
 }
 
 // unseenNotices are the notices the panel has not listed before.
@@ -1996,17 +2037,22 @@ function bellText(n) {
 // with 12 px to spare each side. The width is worked out from the window's
 // inner width (without its scroll bar), so a 360 px window no longer pushes
 // it past the left edge.
-function placeBell() { placeUnder($("bell-panel"), $("bell")); }
+// Since v1.2.2 it is wide enough for a notice's three buttons on one row,
+// beside its scroll bar.
+function placeBell() { placeUnder($("bell-panel"), $("bell"), 480); }
 
 // placeUnder does it for any panel and its button (v0.99.5: the status
-// pill's too).
-function placeUnder(p, button) {
+// pill's too), at most most px wide. A bigger text size zooms the page, so
+// the window and the button are first put in the panel's own pixels
+// (v1.2.2: the panel could go past the left edge).
+function placeUnder(p, button, most = 380) {
   if (p.hidden) return;
-  const r = button.getBoundingClientRect(), vw = document.documentElement.clientWidth;
-  const w = Math.max(0, Math.min(380, vw - 24));
+  const zoom = p.getBoundingClientRect().width / p.offsetWidth || 1;
+  const r = button.getBoundingClientRect(), vw = document.documentElement.clientWidth / zoom;
+  const w = Math.max(0, Math.min(most, vw - 24));
   p.style.width = w + "px";
-  p.style.top = Math.round(r.bottom + 8) + "px";
-  p.style.right = Math.round(Math.min(Math.max(12, vw - r.right), vw - w - 12)) + "px";
+  p.style.top = Math.round(r.bottom / zoom + 8) + "px";
+  p.style.right = Math.round(Math.min(Math.max(12, vw - r.right / zoom), vw - w - 12)) + "px";
 }
 
 function openBell() {
@@ -2187,16 +2233,145 @@ function watchStatus() {
 // In Keepsake's own window, closing the window quits. In a browser,
 // closing the tab leaves Keepsake running (so it can carry on updating),
 // so the page offers Quit. The window's web view is the only one with
-// window.chrome.webview.
-const IN_WINDOW = !!(window.chrome && window.chrome.webview);
+// window.chrome.webview, or on a Mac the only one with its name.
+const IN_WINDOW = MAC_WINDOW || !!(window.chrome && window.chrome.webview);
 $("quit").hidden = IN_WINDOW;
 
 async function quitApp() {
-  try { await postJSON("/api/quit", {}); } catch (e) { message(e.message, true); return; }
+  let r;
+  try { r = await postJSON("/api/quit", {}); } catch (e) { message(e.message, true); return; }
+  // A parcel is dropped off first (v1.2.0): watchClosing shows it, and
+  // says goodbye once Keepsake has gone.
+  if (r.parcel) { watchClosing(); return; }
+  sayClosed();
+}
+
+function sayClosed() {
   state.closed = true;
   document.body.replaceChildren(el("main", { class: "wrap closed-note" },
     el("h1", {}, "Keepsake has closed."),
     el("p", { class: "muted" }, "You can close this tab. Start Keepsake again to search your chats.")));
+}
+
+// ---------- the parcel drop (v1.2.0) ----------
+
+// PARCEL_WORDS are the parcel drop's words, in one place.
+const PARCEL_WORDS = Object.freeze({
+  dropping: "Creating your parcel drop… please wait for it to land",
+  small: "It goes to your drop-off folder. If that is in Dropbox, OneDrive or the like, its app may still be uploading after this closes.",
+  skip: "Skip for now",
+  checking: "Looking for the last new chat before Keepsake closes…",
+  checkingSmall: "What is done so far is kept.",
+  close: "Close now",
+  landed: "Your parcel has landed.",
+  landedSmall: "Keepsake is closing. A cloud app may still be uploading, so give it a moment before you turn the computer off.",
+  failed: "Your parcel could not be dropped off",
+  failedSmall: " Nothing is lost: it is kept, and goes the next time. Keepsake closes by itself in a moment.",
+  // arrived says what a pick-up brought: counts only.
+  arrived: (a) => {
+    const n = (k, one, many) => k === 1 ? "1 " + one : num(k) + " " + many;
+    const bits = [];
+    if (a.lines) bits.push(n(a.lines, "new line", "new lines") + (a.chats ? " in " + n(a.chats, "chat", "chats") : ""));
+    if (a.trips) bits.push(n(a.trips, "trip", "trips"));
+    if (a.yours) bits.push("changes to your notes, pictures, trips or lists");
+    return !bits.length ? "" : bits.length === 1 ? bits[0] : bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1];
+  },
+  askTitle: (name) => "Pick up chats from “" + name + "”?",
+  ask: (c) => ["Keepsake found a parcel in your drop-off folder from a computer called “" + c.name + "”" + (c.at ? ", dropped off " + fmtStamp(c.at) : "") + " (" + fmtBytes(c.bytes || 0) + ").",
+    "Say yes only if it is your own computer. Its chats, notes and sorting are then added to what you see here, now and each time it drops off something new. Once added they cannot be taken out again one by one."],
+  changed: "You said yes to a computer with this ID before, but this parcel comes from another installation of Keepsake. That is fine if you set Keepsake up again there, or put it back from a copy.",
+  yes: "Yes, it is mine",
+  no: "No, leave it",
+});
+
+// showParcels keeps the bell in step with the parcel drop: a computer to
+// ask about, what arrived, and a drop-off folder that could not be used.
+function showParcels(st) {
+  const p = st.parcels;
+  if (!p) { setNotice("parcel", null); return; }
+  watchClosing();
+  let gone = "";
+  try { gone = sessionStorage.getItem("keepsake-parcel-hidden") || ""; } catch (e) { /* private window */ }
+  const put = (id, n) => {
+    if (gone.split(" ").includes(id)) return false;
+    const hide = { label: n.hide || "OK", run: () => {
+      try { sessionStorage.setItem("keepsake-parcel-hidden", gone + " " + id); } catch (e) { /* private window */ }
+      setNotice("parcel", null);
+      refreshStatus();
+    } };
+    setNotice("parcel", { id, text: n.text, warm: n.warm, actions: [...(n.actions || []), hide] });
+    return true;
+  };
+  const see = { label: "See Settings", href: "#settings/storage/parcels", primary: true };
+  const ask = p.computers.find((c) => c.status === "ask" || c.status === "changed");
+  if (ask && put("parcel-ask-" + ask.id.slice(0, 8), { warm: true, hide: "Not now",
+    text: "A parcel from a computer called “" + ask.name + "” is in your drop-off folder. Is it yours?",
+    actions: [{ label: "Look at it", primary: true, run: () => askParcel(ask) }] })) return;
+  if (p.problem && put("parcel-problem", { warm: true, text: p.problem, actions: [see] })) return;
+  const what = p.arrived ? PARCEL_WORDS.arrived(p.arrived) : "";
+  if (what && put("parcel-" + Date.parse(p.arrived.at), { text: "Your parcel arrived: " + what + "." })) return;
+  setNotice("parcel", null);
+}
+
+// askParcel asks about one computer, by name, and tells the app.
+async function askParcel(c) {
+  const yes = await confirmBox(PARCEL_WORDS.askTitle(c.name), [...PARCEL_WORDS.ask(c), c.status === "changed" ? PARCEL_WORDS.changed : null], PARCEL_WORDS.yes, PARCEL_WORDS.no, true);
+  // Escape is no answer: Keepsake asks again next time.
+  if (!yes && $("confirm").returnValue !== "no") return;
+  await answerParcel(c, yes);
+}
+
+async function answerParcel(c, yes) {
+  let r;
+  try { r = await postJSON("/api/parcels/answer", { id: c.id, yes }); } catch (e) { message(e.message, true); return; }
+  if (r.started) followSync();
+  else { refreshStatus(); if (!$("view-settings").hidden) loadSettings(); }
+}
+
+// watchClosing waits for Keepsake to close and shows the splash then. The
+// question stays open until there is something to say, so the splash is
+// there at once.
+async function watchClosing() {
+  if (state.closingWatched) return;
+  state.closingWatched = true;
+  let n = 0, late = null, misses = 0;
+  for (;;) {
+    let st;
+    try { st = await api("/api/closing", { n }); misses = 0; } catch (e) {
+      clearTimeout(late);
+      if (n > 0) { if (!IN_WINDOW) sayClosed(); return; } // it has closed
+      if (++misses > 3) { state.closingWatched = false; return; } // the next status starts it again
+      await new Promise((r) => setTimeout(r, 1000));
+      continue;
+    }
+    if (st.n === n) continue;
+    n = st.n;
+    clearTimeout(late);
+    // Most of the time there is nothing to finish and Keepsake just goes.
+    if (st.phase === "checking") late = setTimeout(() => renderClosing(st), 700);
+    else renderClosing(st);
+  }
+}
+
+function renderClosing(st) {
+  const W = PARCEL_WORDS, d = $("closing");
+  const checking = st.phase === "checking", failed = st.phase === "failed", landed = st.phase === "landed";
+  const say = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+  say("closing-title", checking ? W.checking : failed ? W.failed : landed ? W.landed : W.dropping);
+  say("closing-small", checking ? W.checkingSmall : failed ? (st.words || "") + W.failedSmall : landed ? W.landedSmall : W.small);
+  say("closing-skip", checking || failed ? W.close : W.skip);
+  $("closing-skip").hidden = landed;
+  const bar = $("closing-bar");
+  bar.hidden = failed;
+  bar.classList.toggle("unknown", checking);
+  bar.firstElementChild.style.width = checking ? "" : st.percent + "%";
+  if (checking) bar.removeAttribute("aria-valuenow"); else bar.setAttribute("aria-valuenow", st.percent);
+  if (!d.open) { d.showModal(); $("closing-skip").focus(); }
+}
+
+async function skipParcel() {
+  $("closing-skip").disabled = true;
+  try { await postJSON("/api/closing/skip", {}); } catch (e) { /* it has closed already */ }
 }
 
 // ---------- avatar picker ----------
@@ -3827,6 +4002,10 @@ function historyAct(action, e) {
 
 const HISTORY_STORES = { profiles: "pictures and notes ", travel: "trips ", avatars: "avatars ", dates: "dates ", names: "avatar names " };
 
+// OWN_IDS: an entry made on another computer (v1.2.0) has a long number of
+// the app's own from here up, which would tell nobody anything.
+const OWN_IDS = 2 ** 20;
+
 function historyRow(e) {
   const status = e.undone ? "Undone" : e.current ? "In effect" : "Replaced by a later choice";
   const acts = [];
@@ -3838,8 +4017,8 @@ function historyRow(e) {
   return el("li", { class: "inbox-entry" + (e.undone ? " undone" : "") },
     el("div", { class: "grow" },
       el("div", {}, describe(e)),
-      el("div", { class: "muted small" }, fmtStamp(e.at) + " · by you" + (e.via === "suggestion" ? " (Same chat? answer)" : "") + " · " + status +
-        (e.ref ? " · changes #" + e.ref : "") + " · " + (HISTORY_STORES[e.store] || "") + "#" + e.id)),
+      el("div", { class: "muted small" }, fmtStamp(e.at) + " · by you" + (e.where ? " on “" + e.where + "”" : "") + (e.via === "suggestion" ? " (Same chat? answer)" : "") + " · " + status +
+        (e.ref && e.ref < OWN_IDS ? " · changes #" + e.ref : "") + (e.id < OWN_IDS ? " · " + (HISTORY_STORES[e.store] || "") + "#" + e.id : ""))),
     el("div", { class: "inbox-acts" }, ...acts));
 }
 
@@ -4295,9 +4474,12 @@ function renderSameNotice() {
 let sameTimer = 0;
 let lastTyped = 0;
 const SAME_QUIET = 10000, SAME_RETRY = 3000; // milliseconds
-function sameMayOpen() {
+function sameMayOpen() { return quietNow() && state.status.stats.lines > 0; }
+
+// quietNow says whether a box may open by itself.
+function quietNow() {
   const st = state.status, a = document.activeElement;
-  if (!st || st.running || !st.stats.lines || firstCopying(st) || document.hidden) return false;
+  if (!st || st.running || firstCopying(st) || document.hidden) return false;
   if (document.querySelector("dialog[open]") || document.body.classList.contains("welcome-on")) return false;
   if (["rowmenu", "bell-panel", "check-panel"].some((id) => !$(id).hidden)) return false;
   if (Date.now() - lastTyped < SAME_QUIET) return false;
@@ -4309,6 +4491,39 @@ function offerSame() {
   if (!same.fresh || $("same").open) return;
   if (sameMayOpen()) openSame();
   else sameTimer = setTimeout(offerSame, SAME_RETRY);
+}
+
+// ---------- the parcel drop, asked once (v1.2.1) ----------
+
+// Someone who had Keepsake before is asked once whether to set the parcel
+// drop up, at a quiet moment as Same chat? is; a new user is asked in the
+// setup guide, which has the folder setup in it. Either button (or Esc, as
+// Not now) is the answer for good.
+const PARCEL_ASK = Object.freeze({
+  place: "#settings/storage/parcels",
+  laterTitle: "Maybe later",
+  later: "You can set up the parcel drop any time in Settings › Storage and backup › Parcel drop between your computers. Keepsake won't ask again.",
+});
+let parcelAskTimer = 0;
+let parcelAskShown = false; // never twice in a visit: a status asked for before the answer may still say to ask
+function offerParcels() {
+  clearTimeout(parcelAskTimer);
+  if (parcelAskShown || !state.status || !state.status.askParcels || $("parcel-ask").open) return;
+  if (quietNow()) openParcelAsk();
+  else parcelAskTimer = setTimeout(offerParcels, SAME_RETRY);
+}
+
+function openParcelAsk() {
+  const d = $("parcel-ask");
+  parcelAskShown = true;
+  d.returnValue = "";
+  d.onclose = async () => {
+    const yes = d.returnValue === "yes";
+    try { await postJSON("/api/parcels/asked", {}); } catch (e) { showNotice("That was not saved", e.message); return; }
+    if (yes) location.hash = PARCEL_ASK.place;
+    else showNotice(PARCEL_ASK.laterTitle, PARCEL_ASK.later);
+  };
+  d.showModal();
 }
 
 function openSame() {
@@ -5171,8 +5386,8 @@ function renderJoined(joined) {
     return el("div", { class: "pf-joined" },
       j.picture ? el("img", { class: "pf-joined-pic", src: picURL(j.picture), alt: "Picture saved for " + j.name }) : null,
       el("div", { class: "grow" },
-        el("div", { class: "pf-flabel" }, "Also saved for “" + j.name + "”"),
-        el("p", { class: "pf-hint" }, "It is in this row because " + (JOIN_WORDS[j.how] || "it is one of this row's names") +
+        el("div", { class: "pf-flabel" }, j.how === "computer" ? "Your notes from “" + j.where + "”" : "Also saved for “" + j.name + "”" + (j.where ? " on “" + j.where + "”" : "")),
+        el("p", { class: "pf-hint" }, j.how === "computer" ? "You wrote these on your other computer. Both notes are kept: to change these, open Keepsake there." : "It is in this row because " + (JOIN_WORDS[j.how] || "it is one of this row's names") +
           ". These are kept as they were saved for “" + j.name + "”: they show here while the two are one row, and stay with it if you unmerge it or split it off."),
         facts.length ? el("dl", { class: "pf-joined-facts" }, ...facts.map(([k, x]) => el("div", {}, el("dt", {}, k), el("dd", {}, x)))) : null,
         (n.tags || []).length ? el("div", { class: "pf-chips" }, ...n.tags.map((t) => el("span", { class: "pf-tag" }, t))) : null));
@@ -5623,6 +5838,7 @@ const SAVE_TYPES = {
 // is no picker to ask with, and throws if the file could not be written.
 // It must be called straight from a click: the picker needs one.
 async function saveAs(url, name, kind) {
+  if (MAC_WINDOW) return saveInWindow(url);
   if (typeof window.showSaveFilePicker !== "function") return { fallback: true };
   let handle;
   try {
@@ -5650,6 +5866,25 @@ async function saveAs(url, name, kind) {
   return { saved: handle.name };
 }
 
+// saveInWindow saves from Keepsake's own window on a Mac (v1.1.0), whose web
+// view has no Save picker of its own: the window shows the Mac's, writes the
+// file and calls keepsakeSaved with the same answers saveAs gives, or
+// { error: words }. The name comes with the file (the server's suggestion).
+let saveWaiting = null;
+window.keepsakeSaved = (r) => {
+  const w = saveWaiting;
+  saveWaiting = null;
+  if (!w) return;
+  if (r.error) w.reject(new Error(r.error)); else w.resolve(r);
+};
+function saveInWindow(url) {
+  if (saveWaiting) saveWaiting.resolve({ cancelled: true });
+  return new Promise((resolve, reject) => {
+    saveWaiting = { resolve, reject };
+    download(url);
+  });
+}
+
 // download is the old way, for when there is no Save picker: the browser
 // or Keepsake's window decides where the file goes.
 function download(url) {
@@ -5669,7 +5904,7 @@ function rawSaveName(file) {
 
 // saveRaw is "Save a copy as .txt" with the Save picker.
 async function saveRaw(e) {
-  if (typeof window.showSaveFilePicker !== "function") return; // the link downloads as before
+  if (!MAC_WINDOW && typeof window.showSaveFilePicker !== "function") return; // the link downloads as before
   e.preventDefault();
   const main = state.sources[0];
   if (!main) return;
@@ -6229,6 +6464,8 @@ function wire() {
   $("unread-again").addEventListener("click", () => { $("unread").close(); startUpdate(); });
   $("unread-close").addEventListener("click", () => $("unread").close());
   $("quit").addEventListener("click", quitApp);
+  $("closing-skip").addEventListener("click", skipParcel);
+  $("closing").addEventListener("cancel", (e) => e.preventDefault()); // Escape does not skip by accident
   $("run-warn-hide").addEventListener("click", () => hideForNow("runfrom", "run-warn"));
   $("copied-ok").addEventListener("click", () => hideForNow("firstcopy", "copied"));
   // The menu's word for the page already open goes back to its top.

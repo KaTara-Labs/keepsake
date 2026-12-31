@@ -251,7 +251,7 @@ func TestReadOnlyArchive(t *testing.T) {
 	keep := liveSave
 	liveSave = 0
 	defer func() { liveSave = keep }()
-	sum := a.update(context.Background(), a.Config(), a.ix, a.nb, true, true)
+	sum := a.update(context.Background(), a.Config(), a.ix, a.nb, true, true, parcelWork{})
 	if sum.Error == "" || sum.NoSave != want {
 		t.Fatalf("automatic check: error %q, words %q", sum.Error, sum.NoSave)
 	}

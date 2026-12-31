@@ -162,6 +162,38 @@ func TestResetSettings(t *testing.T) {
 	}
 }
 
+// With every folder in its default place, Reset settings still keeps what
+// else it promises to (v1.2.2): the old copies Clean up lists. With nothing
+// to keep, the settings file goes.
+func TestResetKeepsWithoutPlaces(t *testing.T) {
+	for _, old := range []bool{true, false} {
+		a, dir, _ := openReset(t)
+		if old {
+			rec := settings.OldArchive{ID: "oc1", Path: filepath.Join(dir, "old archive"), MovedAt: time.Now()}
+			if err := a.switchTo(func(c *Config) { c.Settings.OldArchives = []settings.OldArchive{rec} }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if v, _ := a.PreviewReset(reset.Settings); v.Files != 1 || v.KeepPlaces {
+			t.Fatalf("old copy %v: preview: %+v", old, v)
+		}
+		if err := a.StartReset(reset.Settings, ConfirmWord); err != nil {
+			t.Fatal(err)
+		}
+		if r := waitJob(t, a); !r.OK || r.Reset == nil || r.Reset.Deleted != 1 {
+			t.Fatalf("old copy %v: reset: %+v", old, r)
+		}
+		_, err := os.Stat(filepath.Join(dir, "state", settings.FileName))
+		if old != (err == nil) {
+			t.Fatalf("old copy %v: settings file after reset: %v", old, err)
+		}
+		s := reopen(t, a).Config().Settings
+		if (len(s.OldArchives) == 1) != old || s.Theme != "" || s.BackupDir != "" {
+			t.Fatalf("old copy %v: the next start has %+v", old, s)
+		}
+	}
+}
+
 // Delete search index: only the index goes; it is built again from the
 // archive, with the same results.
 func TestDeleteSearchIndex(t *testing.T) {

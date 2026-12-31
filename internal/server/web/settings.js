@@ -223,6 +223,7 @@ function settingsParts(v) {
     () => { renderAppCheck(); loadAppCheck(); },
     () => { renderDates(); loadDates(); },
     () => renderBackup(v),
+    () => renderParcels(v),
     () => renderTidy(v),
     () => { if (v.lastCheck && !set.checkShown) renderCheck(v.lastCheck); },
     () => renderNearbyWarning(),
@@ -405,10 +406,27 @@ function renderAvatarList(v) {
         el("br"), el("span", { class: "muted small" }, facts.join(" · ")),
         a.own ? el("span", { class: "muted small known-as", id: "av-known-" + n }, " · " + NAME_WORDS.knownAs(a.default)) : null,
         ...(a.where || []).map((w, i) => whereLine(w, "av-where-" + n + "-" + i)),
-        a.beta ? betaNote("av-beta-note-" + n) : null),
+        a.beta ? betaNote("av-beta-note-" + n) : null,
+        // Don't show again (v1.2.1), turned back on here.
+        a.nearbyQuiet ? nearbyQuietLine(a.name, label, n) : null),
       rename,
       el("label", { class: "inline", for: id, "data-tip": a.locked ? "Keepsake needs at least one avatar to read." : "On: Keepsake reads this avatar. Off: it is not read and is hidden from search." }, box, " Use this avatar")));
   });
+}
+
+// nearbyQuietLine is the line on an avatar's row while its nearby chat
+// warning is off.
+function nearbyQuietLine(name, label, n) {
+  return el("span", { class: "small nearby-quiet" }, NEARBY_WARN.off + ". ",
+    el("button", { type: "button", class: "link small", id: "av-nearby-" + n, "aria-label": NEARBY_WARN.again + " about nearby chat: " + label, onclick: () => warnNearbyAgain(name, label) }, NEARBY_WARN.again));
+}
+
+// warnNearbyAgain turns an avatar's nearby chat warning back on.
+async function warnNearbyAgain(name, label) {
+  try { await postJSON("/api/avatars/nearby", { name, on: true }); } catch (e) { message(e.message, true); return; }
+  message("Keepsake warns you again if nearby chat stops being saved for " + label + ".");
+  await refreshStatus();
+  await loadSettings();
 }
 
 // renamedHere is how a name given with a Settings row's Rename button is
@@ -1057,13 +1075,158 @@ async function saveAuto(choice) {
 // a way to the Firestorm help for a Firestorm one. Avatars are shown by
 // label, never a key (nearbyWords).
 function renderNearbyWarning() {
-  const who = (state.status && state.status.last && state.status.last.noNearby) || [];
-  $("nearby-warn").hidden = !who.length;
-  const words = nearbyWords(who, "settings");
-  $("nearby-warn").replaceChildren(...[el("span", {}, words.text), words.firestorm
-    ? el("button", { type: "button", class: "ghost pill small-btn", id: "nearby-how", onclick: () => openSectionFor("firestorm-help", { focus: true }) }, "Show me how") : null].filter(Boolean));
+  const gaps = (state.status && state.status.last && state.status.last.noNearby) || [];
+  $("nearby-warn").hidden = !gaps.length;
+  let firestorm = false;
+  $("nearby-warn").replaceChildren(...gaps.map((g, n) => {
+    const words = nearbyWords(g), label = avLabel(g.avatar);
+    firestorm = firestorm || words.firestorm;
+    const btn = (id, text, run) => el("button", { type: "button", class: "ghost pill small-btn", id: id + "-" + n, "aria-label": text + ": " + label, onclick: run }, text);
+    return el("div", { class: "nearby-gap" }, el("p", {}, words.text), el("div", { class: "pick-row" },
+      btn("nearby-show", NEARBY_WARN.show, () => showGapFolder(g)),
+      words.firestorm ? btn("nearby-how", NEARBY_WARN.fix, () => openSectionFor("firestorm-help", { focus: true })) : null,
+      btn("nearby-never", NEARBY_WARN.never, () => quietNearby(g.avatar))));
+  }));
   // Firestorm's steps open only for a Firestorm avatar (v0.21.2).
-  if (words.firestorm) $("firestorm-help").open = true;
+  if (firestorm) $("firestorm-help").open = true;
+}
+
+// ---------- the parcel drop (v1.2.0) ----------
+
+const PARCEL_CLOUD = Object.freeze({
+  first: "Your chats will be in that cloud.",
+  says: (service) => "This folder is inside " + service + ". That works for the parcel drop: only finished copies go there, never your live archive. But the parcels are not encrypted, and " + service + " then stores your chats, notes and pictures too.",
+  yes: "Use it",
+});
+
+const PARCEL_NONE = "Off. Choose a folder below that your other computer can see too.";
+function parcelBadge(service) {
+  return el("span", { class: "badge cloud", "data-tip": "This folder is inside " + service + ", which copies it to the internet and your other computers." }, "In " + service);
+}
+
+function renderParcels(v) {
+  const p = v.parcels;
+  $("parcels-folder").textContent = p ? p.folder : PARCEL_NONE;
+  $("parcels-folder").classList.toggle("muted", !p);
+  $("parcels-folder").classList.toggle("path", !!p);
+  $("parcels-show").hidden = $("parcels-off").hidden = !p;
+  $("parcels-sync").parentElement.hidden = !p;
+  $("parcels-badges").replaceChildren(...(p && p.cloud ? [parcelBadge(p.cloud)] : []));
+  if (!set.parcelTyped) $("parcel-path").value = p ? p.folder : "";
+  typedParcelChanged();
+  $("parcels-last").textContent = !p ? "" : (p.lastDrop ? "Last dropped off: " + fmtStamp(p.lastDrop) + "." : "Nothing dropped off in this folder yet.") +
+    (p.lastPick ? " Last picked up: " + fmtStamp(p.lastPick) + "." : "");
+  const what = p && p.arrived ? PARCEL_WORDS.arrived(p.arrived) : "";
+  $("parcels-arrived").hidden = !what;
+  $("parcels-arrived").textContent = what ? "Arrived " + fmtStamp(p.arrived.at) + ": " + what + "." : "";
+  const list = p ? p.computers : [];
+  $("parcels-others").hidden = !p;
+  $("parcels-list").replaceChildren(...(list.length ? list.map(parcelRow)
+    : [el("li", { class: "muted" }, "No parcel from another computer yet. Open Keepsake there, pick the same drop-off folder, and close it.")]));
+}
+
+function parcelRow(c) {
+  const says = { ready: c.onlineOnly ? "Yours. Its parcel is not on this computer yet." : "Yours. Picked up each time Keepsake opens.",
+    ask: "New: Keepsake has not picked anything up from it yet.",
+    changed: "Another installation of Keepsake with an ID you said yes to before.",
+    refused: "You said no: nothing is picked up from it.",
+    newer: "Its parcel is from a newer Keepsake" + (c.app ? " (" + c.app + ")" : "") + ". Update Keepsake here to pick it up.",
+    waiting: "Its parcel has not arrived in full yet. Keepsake looks again next time." }[c.status] || "";
+  const btn = (label, primary, run) => el("button", { type: "button", class: (primary ? "primary" : "ghost") + " pill small-btn", "aria-label": label + ": " + (c.name || "unnamed computer"), onclick: run }, label);
+  return el("li", {},
+    el("div", { class: "grow" }, el("b", {}, c.name || "A computer without a name yet"),
+      el("div", { class: "muted small" }, says + (c.at ? " Dropped off " + fmtStamp(c.at) + ", " + fmtBytes(c.bytes || 0) + "." : ""))),
+    c.status === "ask" || c.status === "changed" ? btn("Look at it…", true, () => askParcel(c)) : null,
+    c.status === "ready" ? btn("Stop picking up", false, () => stopPicking(c)) : null,
+    c.status === "refused" ? btn("Pick up after all…", false, () => askParcel(c)) : null);
+}
+
+async function stopPicking(c) {
+  const ok = await confirmBox("Stop picking up from “" + c.name + "”?",
+    ["Nothing new is picked up from it. What arrived before stays in your archive, and its parcel stays in the drop-off folder."], "Stop picking up");
+  if (ok) await answerParcel(c, false);
+}
+
+// parcelCloudOK asks before a drop-off folder in a cloud folder is used,
+// here and in the setup guide.
+function parcelCloudOK(service) {
+  return confirmBox("That folder is in " + service, [el("p", { class: "keep-warn cloud-warn" }, el("strong", {}, PARCEL_CLOUD.first), " " + PARCEL_CLOUD.says(service))], PARCEL_CLOUD.yes, CLOUD_WORDS.other, true);
+}
+
+// setParcelFolder makes the folder in the box the drop-off folder, as
+// setBackupFolder does for backups; the first parcel goes there at once.
+async function setParcelFolder(allowCloud, picked) {
+  const path = $("parcel-path").value.trim();
+  if (!path) { message("Type or browse to a folder first.", true); return; }
+  let r;
+  try { r = await postJSON("/api/parcels/folder", { path, allowCloud }); } catch (e) {
+    if (picked) showCurrentParcel();
+    message(e.message, true);
+    return;
+  }
+  if (r.cloud) {
+    if (await parcelCloudOK(r.cloud)) setParcelFolder(true, picked);
+    else showCurrentParcel();
+    return;
+  }
+  set.parcelTyped = false;
+  $("parcel-path").value = r.path;
+  loadSettings();
+  if (r.started) followSync();
+  else { message("Saved. Press Sync now when the job that is running has finished."); refreshStatus(); }
+}
+
+function showCurrentParcel() {
+  set.parcelTyped = false;
+  $("parcel-path").value = (set.view && set.view.parcels && set.view.parcels.folder) || "";
+  typedParcelChanged();
+}
+
+function typedParcelChanged() {
+  const typed = $("parcel-path").value.trim();
+  $("parcels-set").disabled = !typed || typed === ((set.view && set.view.parcels && set.view.parcels.folder) || "");
+}
+
+async function turnOffParcels() {
+  const ok = await confirmBox("Turn the parcel drop off?",
+    ["Keepsake stops dropping off and picking up on this computer. Nothing is deleted: the parcels stay in the drop-off folder, and what was picked up stays in your archive."], "Turn off");
+  if (!ok) return;
+  try { await postJSON("/api/parcels/folder", { off: true }); } catch (e) { message(e.message, true); return; }
+  set.parcelTyped = false;
+  message("The parcel drop is off.");
+  loadSettings();
+  refreshStatus();
+}
+
+async function syncNow() {
+  const waiting = busyNote("the sync");
+  try { await postJSON("/api/parcels/sync", {}); } catch (e) { waiting(); message(e.message, true); return; }
+  waiting();
+  followSync();
+}
+
+// followSync follows a sync that has started, as for a backup.
+function followSync() {
+  set.awaiting = true;
+  state.refreshAfter = true;
+  message("");
+  window.scrollTo({ top: 0 });
+  poll();
+}
+
+// syncResult says what a sync did, and asks about a computer it found.
+async function syncResult(r, st) {
+  const d = r.parcels || {}, p = st.parcels;
+  const what = PARCEL_WORDS.arrived(d.arrived || {});
+  const came = what ? "Arrived: " + what + ". " : "";
+  if (r.cancelled) message("Sync stopped. " + came + "The next one carries on from here.");
+  else if (r.error || d.problem) message(came + (d.problem || "The sync did not finish: " + r.error), true);
+  else message((came || "Nothing new to pick up. ") + "Your own parcel is up to date." +
+    (p && p.onlineOnly ? "\n" + plural(p.onlineOnly, "file is", "files are") + " only online so far. Set the folder “Keepsake parcels” to stay on this computer, then press Sync now again."
+      : p && p.waiting ? "\n" + plural(p.waiting, "file has", "files have") + " not arrived yet. Keepsake looks again next time." : "") +
+    (p && p.damaged ? "\n" + plural(p.damaged, "file was", "files were") + " left out because they are damaged here. Run Check archive health." : ""));
+  const ask = p && p.computers.find((c) => c.status === "ask" || c.status === "changed");
+  if (ask && !$("notice").open) await askParcel(ask);
 }
 
 // ---------- backup ----------
@@ -1421,7 +1584,7 @@ function cleanupResult(r) {
 const DANGER = {
   settings: {
     title: "Reset settings?",
-    what: "Every choice in Settings goes back to its default: chat log folders, backup folder, checking for new chats by itself, look, size levels, the rezday banner (back on), the search filters (folded again), Firestorm's own folder for Travel (back to the usual one) and which notifications the bell has shown. Your archive, your search index, your sorting decisions (Change History: rows you moved, hid, merged or named, and friends' nicknames), your friends' pictures and notes and your trips stay exactly as they are.",
+    what: "Every choice in Settings goes back to its default: chat log folders, backup folder, drop-off folder (the parcel drop is off again; the parcels stay), checking for new chats by itself, look, size levels, the rezday banner (back on), the search filters (folded again), Firestorm's own folder for Travel (back to the usual one) and which notifications the bell has shown. Your archive, your search index, your sorting decisions (Change History: rows you moved, hid, merged or named, and friends' nicknames), your friends' pictures and notes and your trips stay exactly as they are.",
     button: "Reset settings",
   },
   index: {
@@ -1462,6 +1625,8 @@ async function dangerOpen(level) {
     v.trips || v.tripChanges ? " (travel.json). Deleted with the archive; Back up now keeps a copy. Firestorm's own teleport list is never touched." : " (none saved)."));
   if (level === "everything" && v.imports && v.imports.length) out.push(el("p", {}, el("b", {}, "Imported chats deleted with the archive: " + num(v.imports.length)),
     " (" + v.imports.join("; ") + "). The folders you imported from are never touched."));
+  if (level === "everything" && v.parcelFolder) out.push(el("p", { class: "note" }, "The parcel drop is turned off. The parcels in your drop-off folder stay, this computer's included, and your other computers keep what they picked up. If you pick that folder again later, Keepsake asks about each computer before anything comes back. The drop-off folder: ",
+    el("span", { class: "path" }, shownPath(v.parcelFolder))));
   if (v.keepPlaces) out.push(el("p", { class: "small" }, "Where your archive, search index and computer ID are kept is remembered, so Keepsake still finds them."));
   if (v.kept) out.push(el("p", { class: "small" }, (v.kept === 1 ? "1 other item" : num(v.kept) + " other items") +
     " in this computer's archive folder " + (v.kept === 1 ? "was" : "were") + " not made by Keepsake. " + (v.kept === 1 ? "It stays" : "They stay") + ", and so does the folder."));
@@ -1768,6 +1933,9 @@ const SECTION_WORDS = Object.freeze({
   sorting: "Every change is kept in Change History",
   places: (data, index) => "Archive " + fmtBytes(data) + ", search index " + fmtBytes(index),
   backup: (setUp, last) => !setUp ? "Not set up" : !last ? "Set up, nothing backed up yet" : "Set up, last backup " + SECTION_WORDS.ago(last),
+  parcels: (p) => !p ? "Off" : p.lastDrop ? "On, last dropped off " + SECTION_WORDS.ago(p.lastDrop) : "On, nothing dropped off yet",
+  parcelAsk: { what: "new computer", says: "A parcel from a computer Keepsake does not know yet is in your drop-off folder. Look at it below." },
+  parcelProblem: "drop-off folder",
   tidy: (td) => td.last ? "Last tidied " + SECTION_WORDS.ago(td.last) : "Not tidied yet",
   size: (files, bytes) => SECTION_WORDS.count(files, "chat file", "chat files") + ", " + fmtBytes(bytes),
   computers: (n) => SECTION_WORDS.count(n, "computer", "computers"),
@@ -1912,6 +2080,8 @@ function renderSectionHeads() {
     places: { sum: (v.places || []).length ? W.places(place("data"), place("index")) : "",
       check: [(v.places || []).some((p) => p.key === "data" && p.cloud) ? { what: CLOUD_WORDS.what, at: "cloud-data" } : null] },
     backup: { sum: W.backup(!!b.folder, b.last), check: [b.due && v.lines > 0 ? { what: b.last ? W.backupDue.old : W.backupDue.none, says: W.backupDue.says(b.last) } : null, b.cloud ? { what: CLOUD_WORDS.what, at: "backup-warn" } : null] },
+    parcels: { sum: W.parcels(v.parcels), check: [v.parcels && v.parcels.problem ? { what: W.parcelProblem, says: v.parcels.problem } : null,
+      v.parcels && v.parcels.computers.some((c) => c.status === "ask" || c.status === "changed") ? W.parcelAsk : null] },
     tidy: { sum: W.tidy(td), check: [td.due && v.lines > 0 ? W.tidyDue : null] },
     size: { sum: comps.length ? W.size(comps.reduce((n, c) => n + (c.files || 0), 0), v.watch ? v.watch.bytes : comps.reduce((n, c) => n + (c.bytes || 0), 0)) : "",
       check: [v.watch && v.watch.level ? W.sizeUp : null] },
@@ -2067,7 +2237,7 @@ async function browse(inputId) {
   const start = $(inputId).value.trim() || startFolder(inputId);
   const buttons = document.querySelectorAll('[data-browse="' + inputId + '"]');
   for (const b of buttons) b.disabled = true;
-  const hint = "Choose a folder in the window that opened. If you cannot see it, look behind this window or on the taskbar.";
+  const hint = "Choose a folder in the window that opened." + (MAC_WINDOW ? "" : " If you cannot see it, look behind this window or " + (ON_MAC ? "in the Dock." : "on the taskbar."));
   // Inside the Import chats window the page's own message line is hidden
   // behind it, so the hint shows in the window itself, and what was there
   // comes back if the folder window is cancelled (v0.20.1).
@@ -2108,6 +2278,7 @@ async function browse(inputId) {
 async function usePicked(inputId, path) {
   $(inputId).value = path;
   if (inputId === "backup-path") return setBackupFolder(false, true);
+  if (inputId === "parcel-path") return setParcelFolder(false, true);
   if (inputId === "firestorm-path") return setFirestorm(path);
   if (inputId === "import-path") return importLook();
   if (inputId === "manual-path") return manualLook();
@@ -2132,7 +2303,7 @@ function startFolder(inputId) {
   if (!v) return "";
   if (inputId === "backup-path") return (v.backup && v.backup.folder) || "";
   if (inputId === "firestorm-path") return (v.firestorm && v.firestorm.path) || "";
-  if (inputId === "import-path" || inputId === "manual-path" || inputId === "vp-path") return "";
+  if (inputId === "import-path" || inputId === "manual-path" || inputId === "parcel-path" || inputId === "welcome-parcel-path" || inputId === "vp-path") return "";
   const key = inputId.replace("move-", "");
   const p = v.places.find((x) => x.key === key);
   if (p) return p.path;
@@ -2300,6 +2471,17 @@ function wireSettings() {
     e.preventDefault();
     openSectionFor("privacy", { focus: $("h-privacy") });
   });
+  if (ON_MAC) {
+    // The page's own examples are Windows ones.
+    for (const [id, words] of Object.entries({
+      "firestorm-path": "Folder path, for example /Users/someone/Library/Application Support/Firestorm",
+      "backup-path": "Backup folder, for example /Volumes/USB stick/Keepsake backup",
+      "parcel-path": "Drop-off folder, for example /Volumes/USB stick/Keepsake drop-off",
+      "welcome-parcel-path": "Drop-off folder, for example /Volumes/USB stick/Keepsake drop-off",
+      "import-path": "Folder path, for example /Volumes/USB stick/Old Firestorm logs",
+      "manual-path": "Folder path, for example /Users/someone/My viewer/logs",
+    })) $(id).placeholder = words;
+  }
   for (const b of document.querySelectorAll('[data-browse="firestorm-path"]')) b.addEventListener("click", () => browse("firestorm-path"));
   $("firestorm-set").addEventListener("click", () => { const p = $("firestorm-path").value.trim(); if (p) setFirestorm(p); else message("Type or browse to a folder first.", true); });
   $("firestorm-path").addEventListener("keydown", (e) => { if (e.key === "Enter") $("firestorm-set").click(); });
@@ -2383,6 +2565,14 @@ function wireSettings() {
   $("import-add").closest(".pick-row").before(avatarWarnBox("import-warn", "import"));
   $("import-cancel").addEventListener("click", () => $("import").close());
   for (const b of document.querySelectorAll(".danger-open")) b.addEventListener("click", () => dangerOpen(b.dataset.level));
+  for (const b of document.querySelectorAll('[data-browse="parcel-path"]')) b.addEventListener("click", () => browse("parcel-path"));
+  $("parcel-path").addEventListener("input", () => { set.parcelTyped = true; typedParcelChanged(); });
+  $("parcel-path").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("parcels-set").disabled) setParcelFolder(false, false); });
+  $("parcels-set").addEventListener("click", () => setParcelFolder(false, false));
+  $("parcels-sync").addEventListener("click", syncNow);
+  $("parcels-off").addEventListener("click", turnOffParcels);
+  $("parcels-show").addEventListener("click", () => revealFolder("parcels", 0));
+  $("parcels-help-link").addEventListener("click", (e) => { e.preventDefault(); openSectionFor("parcels-help", { focus: true }); });
   $("danger-word").addEventListener("input", dangerTyped);
   // Enter in the box, or on the button, never deletes: only a click (or
   // Space on the focused button) after typing the word.
@@ -2406,6 +2596,7 @@ function wireSettings() {
       openSectionFor("check-result", { scroll: false });
     }
     if (st.job.job === "backup") backupResult(st.job);
+    if (st.job.job === "parcel") syncResult(st.job, st);
     if (st.job.job === "tidy") await tidyResult(st.job);
     if (st.job.job === "cleanup") cleanupResult(st.job);
     if (st.job.job === "import") importResult(st.job);

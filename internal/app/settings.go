@@ -89,6 +89,8 @@ type SettingsView struct {
 	// Avatars is Settings, Avatars (v0.21.0): every avatar Keepsake
 	// knows on this computer and whether it is used.
 	Avatars AvatarsView `json:"avatars"`
+	// Parcels is the parcel drop (v1.2.0), nil while it is off.
+	Parcels *ParcelStatus `json:"parcels,omitempty"`
 }
 
 // Settings gathers the Settings screen. Measuring folder sizes reads only
@@ -125,6 +127,7 @@ func (a *App) Settings() (SettingsView, error) {
 		Firestorm:     a.firestormFolder(),
 		PicturesBytes: a.PicturesBytes(),
 		Avatars:       a.Avatars(),
+		Parcels:       a.parcelStatus(),
 	}
 	if cfg.NoAutoUpdate {
 		v.AutoLocked = "-no-update"
@@ -134,7 +137,7 @@ func (a *App) Settings() (SettingsView, error) {
 		place("data", cfg.DataDir, dataSize, cfg.DefaultDataDir == "" || same(cfg.DataDir, cfg.DefaultDataDir), cfg.Locked["data"], true, true),
 		place("index", cfg.indexDir(), places.FileSizes(index.Files(idx)...), same(cfg.indexDir(), cfg.StateDir), "", true, false),
 		place("identity", cfg.identityDir(), places.FileSizes(filepath.Join(cfg.identityDir(), identityFile)), same(cfg.identityDir(), cfg.StateDir), "", true, false),
-		place("settings", cfg.StateDir, places.FileSizes(filepath.Join(cfg.StateDir, settings.FileName), filepath.Join(cfg.StateDir, historyName), filepath.Join(cfg.StateDir, avatarsName), filepath.Join(cfg.StateDir, labelsName), filepath.Join(cfg.StateDir, newChatsName)), true, "", false, false),
+		place("settings", cfg.StateDir, places.FileSizes(filepath.Join(cfg.StateDir, settings.FileName), filepath.Join(cfg.StateDir, historyName), filepath.Join(cfg.StateDir, avatarsName), filepath.Join(cfg.StateDir, labelsName), filepath.Join(cfg.StateDir, newChatsName), cfg.parcelFile()), true, "", false, false),
 	}
 	for _, root := range cfg.LogRoots {
 		f := LogFolder{Path: root, Default: !cfg.Settings.LogRootsChosen && cfg.Locked["logs"] == "", Ref: folderRef(filepath.Clean(root))}
@@ -181,6 +184,11 @@ func (a *App) Folder(key string, n int) (string, bool) {
 		return cfg.StateDir, true
 	case "backup":
 		return cfg.Settings.BackupDir, cfg.Settings.BackupDir != ""
+	case "parcels":
+		if box := cfg.Settings.ParcelDir; box != "" {
+			return box, true
+		}
+		return "", false
 	case "setaside":
 		// The small files Tidy archive set aside (v0.23.6).
 		p := filepath.Join(cfg.DataDir, archive.NotebooksDir, a.Computer.ID, archive.SetAsideDir)

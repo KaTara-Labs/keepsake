@@ -49,6 +49,7 @@ type State struct {
 
 	Undone map[int]bool  // entry ID -> undone now
 	byID   map[int]Entry // every entry
+	pos    map[int]int   // entry ID -> its place in the history (later is newer)
 	latest map[aspectKey]int
 }
 
@@ -87,12 +88,12 @@ func or(a, b string) string {
 func Derive(entries []Entry) State {
 	st := State{
 		Place: map[string]string{}, Merge: map[string]string{}, Names: map[string]string{},
-		MergeName: map[string]string{}, Undone: map[int]bool{}, byID: map[int]Entry{}, latest: map[aspectKey]int{},
+		MergeName: map[string]string{}, Undone: map[int]bool{}, byID: map[int]Entry{}, pos: map[int]int{}, latest: map[aspectKey]int{},
 		NotTails: map[string]bool{}, NotPairs: map[[2]string]bool{}, Split: map[string]int{},
 		Nicknames: map[string][]string{}, NoFirst: map[string]bool{}, Agents: map[string]string{},
 	}
-	for _, e := range entries {
-		st.byID[e.ID] = e
+	for i, e := range entries {
+		st.byID[e.ID], st.pos[e.ID] = e, i
 		switch e.Kind {
 		case KindUndo:
 			st.Undone[e.Ref] = true
@@ -105,7 +106,7 @@ func Derive(entries []Entry) State {
 	for id := range st.byID {
 		ids = append(ids, id)
 	}
-	sort.Ints(ids)
+	st.sortIDs(ids)
 	for _, id := range ids {
 		e := st.byID[id]
 		if !IsDecision(e.Kind) || st.Undone[id] || e.Key == "" {
@@ -166,7 +167,7 @@ func Derive(entries []Entry) State {
 			nickIDs = append(nickIDs, id)
 		}
 	}
-	sort.Ints(nickIDs)
+	st.sortIDs(nickIDs)
 	for _, id := range nickIDs {
 		e := st.byID[id]
 		st.Nicknames[e.Key] = append(st.Nicknames[e.Key], e.To)
@@ -181,6 +182,12 @@ func Derive(entries []Entry) State {
 	}
 	st.deriveRules()
 	return st
+}
+
+// sortIDs puts entries in the order they were made. Their numbers do not
+// say: another computer's are made up (see package joined).
+func (st *State) sortIDs(ids []int) {
+	sort.Slice(ids, func(i, j int) bool { return st.pos[ids[i]] < st.pos[ids[j]] })
 }
 
 // follow walks merges from k to the row it ends in. ok is false for a loop.
@@ -227,7 +234,7 @@ func (st State) SplitOff(k string) bool {
 	if !ok {
 		return false
 	}
-	if m, ok := st.Current(KindMerge, k); ok && m.ID > id && m.To != "" {
+	if m, ok := st.Current(KindMerge, k); ok && st.pos[m.ID] > st.pos[id] && m.To != "" {
 		return false
 	}
 	return true

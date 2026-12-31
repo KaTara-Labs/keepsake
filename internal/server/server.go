@@ -27,8 +27,10 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 
 	"keepsake/internal/app"
 	"keepsake/internal/brand"
@@ -54,12 +56,18 @@ type Server struct {
 	mux     *http.ServeMux
 	pick    func(title, start string) (string, error) // the system folder window; replaced in tests
 
+	end    chan struct{} // closed when the server shuts down
+	ending sync.Once
+
 	exportLimit int // the most lines an export may hold; 0 is index.ExportLimit (tests set a smaller one)
 
 	// Set these before Serve; each may be nil.
 	OnShow func()             // a second launch asked to see Keepsake: bring the window or the browser tab back
 	OnLook func(theme string) // the theme changed in Settings, for the window's title bar
 	OnQuit func()             // the page's Quit button (shown in the browser, where closing the tab does not quit)
+	// OnClose is asked first by the Quit button (v1.2.0): true means a
+	// parcel may be dropped off before Keepsake quits, by itself.
+	OnClose func() bool
 	// OnOpenPage opens the release page (v0.99.9), the website or the
 	// feedback page (v0.99.10) in the user's browser.
 	// Nil (a test run) opens nothing, and the page gives the address.
@@ -82,7 +90,7 @@ func New(a *app.App, port int) (*Server, error) {
 		ln.Close()
 		return nil, err
 	}
-	s := &Server{app: a, token: hex.EncodeToString(b), showKey: key, port: ln.Addr().(*net.TCPAddr).Port, ln: ln, pick: pickfolder.Pick}
+	s := &Server{app: a, token: hex.EncodeToString(b), showKey: key, port: ln.Addr().(*net.TCPAddr).Port, ln: ln, pick: pickfolder.Pick, end: make(chan struct{})}
 	s.srv = &http.Server{Handler: s}
 	s.routes()
 	return s, nil
@@ -105,7 +113,10 @@ func (s *Server) Serve() error { return s.srv.Serve(s.ln) }
 
 // Shutdown stops taking requests and waits for the ones under way to
 // finish, or for ctx to end.
-func (s *Server) Shutdown(ctx context.Context) error { return s.srv.Shutdown(ctx) }
+func (s *Server) Shutdown(ctx context.Context) error {
+	s.ending.Do(func() { close(s.end) }) // the page's waiting question (closingState) is answered now
+	return s.srv.Shutdown(ctx)
+}
 
 // Close stops the server at once.
 func (s *Server) Close() error { return s.srv.Close() }
@@ -181,6 +192,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/avatars", s.avatars)
 	m.HandleFunc("POST /api/avatars/use", s.useAvatar)
 	m.HandleFunc("POST /api/avatars/undo", s.undoAvatar)
+	m.HandleFunc("POST /api/avatars/nearby", s.warnNearby)
 	m.HandleFunc("POST /api/avatars/label", s.labelAvatar)
 	m.HandleFunc("POST /api/avatars/label/undo", s.undoLabel)
 	m.HandleFunc("GET /api/dates", s.dates)
@@ -209,6 +221,12 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/backup", s.backup)
 	m.HandleFunc("POST /api/backup/folder", s.backupFolder)
 	m.HandleFunc("POST /api/backup/every", s.backupEvery)
+	m.HandleFunc("POST /api/parcels/folder", s.parcelFolder)
+	m.HandleFunc("POST /api/parcels/sync", s.parcelSync)
+	m.HandleFunc("POST /api/parcels/answer", s.parcelAnswer)
+	m.HandleFunc("POST /api/parcels/asked", s.parcelsAsked)
+	m.HandleFunc("GET /api/closing", s.closingState)
+	m.HandleFunc("POST /api/closing/skip", s.closingSkip)
 	m.HandleFunc("GET /api/tidy", s.tidyPreview)
 	m.HandleFunc("POST /api/tidy", s.tidy)
 	m.HandleFunc("POST /api/import/preview", s.importPreview)
@@ -295,6 +313,10 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	}
 	attrs += regionAttrs()
 	b = bytes.Replace(b, []byte(`<html lang="en">`), []byte(`<html lang="en"`+attrs+`>`), 1)
+	if runtime.GOOS == "darwin" {
+		// For the few words that differ there (app.js, ON_MAC).
+		b = bytes.Replace(b, []byte("<body"), []byte(`<body data-os="mac"`), 1)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	brandText.WriteString(w, string(b))
 }
@@ -318,6 +340,10 @@ func (s *Server) show(w http.ResponseWriter, r *http.Request) {
 func (s *Server) quit(w http.ResponseWriter, r *http.Request) {
 	if s.OnQuit == nil {
 		http.Error(w, "Quit is not available here.", http.StatusNotFound)
+		return
+	}
+	if s.OnClose != nil && s.OnClose() {
+		writeJSON(w, map[string]bool{"ok": true, "parcel": true})
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true})

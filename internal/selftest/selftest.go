@@ -470,6 +470,8 @@ func (r *run) all() bool {
 	r.nearbyTabSteps()
 	// 49. The page stays put, and quoted words are whole words (v0.99.16).
 	r.stayPutSteps()
+	// 50. The parcel drop between two computers (v1.2.0).
+	r.parcelSteps()
 	return r.passed == r.steps
 }
 

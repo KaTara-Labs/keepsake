@@ -256,7 +256,7 @@ func TestVersionThreeOnlyWithASplit(t *testing.T) {
 	newer, ndir := newStore(t)
 	npath := Path(ndir, "test-pc-00000001")
 	os.MkdirAll(filepath.Dir(npath), 0o755)
-	body := `{"version": 8, "entries": []}`
+	body := `{"version": 9, "entries": []}`
 	os.WriteFile(npath, []byte(body), 0o644)
 	if _, err := newer.Add(t0, nil, Entry{Kind: KindSplit, Key: "x", From: "y"}); err == nil {
 		t.Error("a split was written over a newer file")

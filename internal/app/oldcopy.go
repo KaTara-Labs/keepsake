@@ -409,8 +409,7 @@ func archiveFile(rel string) bool {
 	}
 	switch len(parts) {
 	case 3: // a notebook's own files
-		return archive.IsChunk(name) || name == archive.ManifestName || name == archive.ChecksumsName || name == archive.MergedName ||
-			archive.IsSortingFile(name) || archive.IsProfilesFile(name) || archive.IsTravelFile(name) || strings.HasPrefix(name, archive.TempPrefix)
+		return archive.IsChunk(name) || archive.IsList(name) || strings.HasPrefix(name, archive.TempPrefix)
 	case 4:
 		switch parts[2] {
 		case archive.PicturesDir:

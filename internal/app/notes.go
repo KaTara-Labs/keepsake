@@ -3,15 +3,19 @@ package app
 import (
 	"errors"
 	"log"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"keepsake/internal/archive"
 	"keepsake/internal/fsretry"
 	"keepsake/internal/index"
 	"keepsake/internal/profiles"
 	"keepsake/internal/query"
 	"keepsake/internal/sorting"
+	"keepsake/internal/travel"
 )
 
 // A friend's picture and "Your notes" (v0.15.0), kept in profiles.json and
@@ -42,14 +46,54 @@ func (a *App) profilesStore() *profiles.Store {
 	defer a.mu.Unlock()
 	path := profiles.Path(cfg.DataDir, a.Computer.ID)
 	if a.profStore == nil || path != a.profPath {
-		a.profStore, a.profPath = profiles.Open(cfg.DataDir, a.Computer.ID), path
+		a.profStore, a.profPath = profiles.OpenAll(cfg.DataDir, a.Computer.ID), path
 	}
 	return a.profStore
 }
 
-// PicturesDir is where this computer's kept pictures are, for the page to
-// show them.
-func (a *App) PicturesDir() string { return a.profilesStore().PicturesDir() }
+// PictureFile is where a kept picture is, for the page to show it: this
+// computer's pictures folder, or another computer's in the archive
+// (v1.2.0), "" when it is in none.
+func (a *App) PictureFile(name string) string {
+	if _, ok := archive.PictureSum(name); !ok {
+		return ""
+	}
+	own := filepath.Join(a.profilesStore().PicturesDir(), name)
+	if _, err := os.Stat(own); err == nil {
+		return own
+	}
+	root := filepath.Join(a.Config().DataDir, archive.NotebooksDir)
+	books, _ := os.ReadDir(root)
+	for _, b := range books {
+		p := filepath.Join(root, b.Name(), archive.PicturesDir, name)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
+// keepOwn copies pictures another computer added into this computer's
+// pictures folder, before this computer saves an entry naming them: each
+// notebook holds every picture its own files name. One that is not there
+// yet is left; it shows once its computer's copy arrives.
+func (a *App) keepOwn(names []string) error {
+	store := a.profilesStore()
+	for _, n := range names {
+		p := a.PictureFile(n)
+		if p == "" || filepath.Dir(p) == store.PicturesDir() || profiles.CheckFile(p) != nil {
+			continue
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		if err := store.Keep(profiles.Picture{Name: n, Data: b}); err != nil {
+			return travel.ErrLocked{Why: travel.ErrUnwritable, Cause: fsretry.Why(err)}
+		}
+	}
+	return nil
+}
 
 // Mine is the user's own part of a profile page.
 type Mine struct {
@@ -70,10 +114,15 @@ type Mine struct {
 type JoinedMine struct {
 	Key     string         `json:"key"`
 	Name    string         `json:"name"`
-	How     string         `json:"how"` // index.Reason* or "merged"
+	How     string         `json:"how"`             // index.Reason*, "merged", or howComputer
+	Where   string         `json:"where,omitempty"` // the computer they were written on, when not this one
 	Notes   profiles.Notes `json:"notes"`
 	Picture string         `json:"picture,omitempty"`
 }
+
+// howComputer marks a friend's notes written on another computer, shown
+// beside this computer's (v1.2.0).
+const howComputer = "computer"
 
 // rowKeys are the keys a row's pictures and notes may be saved under
 // besides its own, each with how it is in the row: the rows joined into it
@@ -106,6 +155,12 @@ func rowKeys(row index.Person) []JoinedMine {
 func mineOf(row index.Person, st profiles.State) Mine {
 	m := Mine{Notes: st.Notes[row.Key], Picture: st.Picture[row.Key], Joined: []JoinedMine{}}
 	m.Shown = m.Picture
+	also := func(key, name string) {
+		for _, e := range st.Also[key] {
+			m.Joined = append(m.Joined, JoinedMine{Key: key, Name: name, How: howComputer, Where: e.Where, Notes: *e.Notes})
+		}
+	}
+	also(row.Key, row.Name)
 	for _, j := range rowKeys(row) {
 		n, hasNotes := st.Notes[j.Key]
 		pic := st.Picture[j.Key]
@@ -117,6 +172,7 @@ func mineOf(row index.Person, st profiles.State) Mine {
 			m.Shown, m.ShownFrom = pic, j.Name
 		}
 		m.Joined = append(m.Joined, j)
+		also(j.Key, j.Name)
 	}
 	return m
 }
@@ -385,7 +441,7 @@ func (a *App) profileHistory() ([]HistoryEntry, string, error) {
 			what = "added"
 		}
 		out = append(out, HistoryEntry{
-			Entry:   sorting.Entry{ID: e.ID, At: e.At, Kind: e.Kind, Key: e.Key, Name: e.Name, To: what, By: e.By},
+			Entry:   sorting.Entry{ID: e.ID, At: e.At, Kind: e.Kind, Key: e.Key, Name: e.Name, To: what, By: e.By, Where: e.Where},
 			Store:   "profiles",
 			Undone:  st.Undone[e.ID],
 			Current: st.IsCurrent(e),

@@ -54,6 +54,10 @@ type WelcomeView struct {
 	BackupDir  string `json:"backupDir,omitempty"`
 	Theme      string `json:"theme"`
 
+	// AskParcels (v1.2.1): the guide has the step about the parcel drop,
+	// which is asked once only.
+	AskParcels bool `json:"askParcels,omitempty"`
+
 	LogRoots   []string `json:"logRoots"`
 	LogsLocked string   `json:"logsLocked,omitempty"`
 	// Off are the avatars turned off now (Run setup again starts with
@@ -71,6 +75,7 @@ func (a *App) Welcome() WelcomeView {
 	v := WelcomeView{Show: show, Fresh: fresh, DataDir: cfg.DataDir, DefaultDataDir: cfg.DefaultDataDir, DataLocked: cfg.Locked["data"],
 		BackupDir: cfg.Settings.BackupDir, Theme: cfg.Settings.Look(), LogRoots: append([]string{}, cfg.LogRoots...), LogsLocked: cfg.Locked["logs"],
 		Off: []string{}}
+	v.AskParcels = a.parcelQuestion()
 	v.DataCloud, _ = places.Cloud(cfg.DataDir)
 	v.DataFixed = v.DataLocked != "" || !fresh || a.archiveUsed()
 	if v.DataCloud != "" && !v.DataFixed && cfg.LocalDataDir != "" {
@@ -111,7 +116,8 @@ func hasArchive(dir string) bool {
 	return false
 }
 
-// FolderCheck is what the guide is told about an archive folder picked.
+// FolderCheck is what the guide is told about a folder picked for the
+// archive, or for the parcel drop.
 type FolderCheck struct {
 	Path    string `json:"path"`
 	Archive bool   `json:"archive"` // it holds a Keepsake archive already: "Use it?"
@@ -135,6 +141,26 @@ func (a *App) CheckArchiveFolder(path string) (FolderCheck, error) {
 	}
 	out := FolderCheck{Path: path, Archive: hasArchive(path)}
 	out.Cloud, _ = places.Cloud(path)
+	return out, nil
+}
+
+// CheckParcelFolder looks at a folder picked in the guide as the drop-off
+// folder (v1.2.2). dataDir and backupDir are the guide's own choices so far
+// ("" as they are now). It only reads: Start checks again and saves.
+func (a *App) CheckParcelFolder(path, dataDir, backupDir string) (FolderCheck, error) {
+	cfg := a.Config()
+	if dataDir != "" {
+		cfg.DataDir = dataDir
+	}
+	if backupDir != "" {
+		cfg.Settings.BackupDir = backupDir
+	}
+	box, err := parcelTarget(cfg, path, true)
+	if err != nil {
+		return FolderCheck{}, err
+	}
+	out := FolderCheck{Path: box}
+	out.Cloud, _ = places.Cloud(box)
 	return out, nil
 }
 
@@ -162,6 +188,14 @@ type SetupChoices struct {
 	// closes with nothing chosen and the archive empty and working.
 	Picks []PickChoice `json:"picks"`
 	Later bool         `json:"later"`
+	// ParcelAsked: the step about the parcel drop was shown (v1.2.1), so it
+	// is not asked again, whatever the answer.
+	ParcelAsked bool `json:"parcelAsked"`
+	// ParcelDir is the drop-off folder chosen in that step (v1.2.2); ""
+	// leaves the parcel drop as it is. ParcelCloudOK: the user saw that it
+	// is in a cloud folder and chose it anyway.
+	ParcelDir     string `json:"parcelDir"`
+	ParcelCloudOK bool   `json:"parcelCloudOK"`
 }
 
 // SetupResult is what Start did, for the page.
@@ -342,6 +376,23 @@ func (a *App) FinishSetup(ch SetupChoices) (SetupResult, error) {
 			return out, &CloudError{svc}
 		}
 	}
+	// The drop-off folder, checked against the folders as they will be.
+	parcelDir := ""
+	if ch.ParcelDir != "" {
+		then := next
+		then.DataDir, then.LogRoots = dataDir, roots
+		if ch.BackupDir != "" {
+			then.Settings.BackupDir = ch.BackupDir
+		}
+		var err error
+		if parcelDir, err = parcelTarget(then, ch.ParcelDir, ch.ParcelCloudOK); err != nil {
+			var ce *CloudError
+			if errors.As(err, &ce) {
+				return out, err
+			}
+			return out, &query.Error{Msg: "The drop-off folder for your parcels can't be used: " + err.Error() + ". Press Back to choose another one, or leave it empty."}
+		}
+	}
 	if dataDir != cfg.DataDir {
 		if err := a.useArchiveFolder(dataDir); err != nil {
 			return out, err
@@ -371,6 +422,10 @@ func (a *App) FinishSetup(ch SetupChoices) (SetupResult, error) {
 			}
 		}
 		c.Settings.SetupPending = false
+		c.Settings.ParcelAsked = c.Settings.ParcelAsked || ch.ParcelAsked
+		if parcelDir != "" {
+			c.Settings.ParcelDir, c.Settings.ParcelAsked = parcelDir, true
+		}
 	})
 	if err != nil {
 		return out, err
@@ -400,6 +455,11 @@ func (a *App) FinishSetup(ch SetupChoices) (SetupResult, error) {
 
 	a.mu.Lock()
 	a.welcome, a.welcomeFresh, a.paused, a.fresh = false, false, false, false
+	if parcelDir != "" {
+		// As when the folder is picked in Settings: this first check also
+		// looks for the other computers' parcels and drops off its own.
+		a.parcelNext = parcelWork{pick: true, drop: true}
+	}
 	a.mu.Unlock()
 	log.Printf("setup: %d chat log folders, %d avatars on, %d off", out.Folders, out.On, out.Off)
 	out.Reading = a.StartUpdate(true)

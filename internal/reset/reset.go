@@ -62,6 +62,13 @@ type Where struct {
 	// (v0.99.9, new-chats.json beside the settings), kept and removed with
 	// HistoryFile.
 	NewChatsFile string
+	// ParcelFile is this computer's record of its parcel drops (v1.2.0,
+	// parcel-drop.json beside the settings), and PickedUp the notebook
+	// folders it made for other computers' parcels: copies, which Delete
+	// everything removes with the rest. Reset settings keeps both. Nothing
+	// in the drop-off folder is ever deleted.
+	ParcelFile string
+	PickedUp   []string
 
 	// Protected are folders that must never be touched: the chat log
 	// folders and the backup folders. A plan that would delete a file
@@ -118,6 +125,9 @@ type Plan struct {
 	// each, with its date and lines. Imports made on another computer
 	// sharing the archive stay, and are in LeftAlone.
 	Imports []string `json:"imports,omitempty"`
+	// PickedUp counts the notebooks picked up from other computers' parcels
+	// (v1.2.0) that Delete everything removes.
+	PickedUp int `json:"pickedUp,omitempty"`
 
 	files   []string // what Run deletes, in order
 	folders []string // what Run removes afterwards if then truly empty, deepest first
@@ -142,10 +152,14 @@ func Make(level string, w Where) (Plan, error) {
 		if err := p.addImports(w); err != nil {
 			return Plan{}, err
 		}
+		if err := p.addPickedUp(w); err != nil {
+			return Plan{}, err
+		}
 		p.addFiles("Search index", w.IndexFiles...)
 		p.addFiles("Archive size history", w.HistoryFile)
 		p.addFiles("List of new chats found", w.NewChatsFile)
 		p.addFiles("Avatars turned on and off", w.AvatarsFile, w.LabelsFile)
+		p.addFiles("Record of your parcel drops", w.ParcelFile)
 		p.addFiles("Computer ID", w.IdentityFile)
 		// The settings file goes last: if anything stops the delete before
 		// the end, Keepsake still knows where everything is, and pressing
@@ -249,7 +263,7 @@ func (p *Plan) addNotebook(w Where) error {
 			p.addOne(filepath.Join(dir, name), &mine)
 		case archive.IsTravelFile(name):
 			p.addOne(filepath.Join(dir, name), &trips)
-		case archive.IsChunk(name) || isTemp(name):
+		case archive.IsChunk(name) || isTemp(name) || name == archive.NamesName:
 			p.addOne(filepath.Join(dir, name), &main)
 		default:
 			p.Kept++
@@ -366,6 +380,9 @@ func others(w Where) []string {
 	for _, im := range ownImports(w) {
 		mine[im.ID] = true
 	}
+	for _, id := range w.PickedUp {
+		mine[id] = true
+	}
 	var out []string
 	for _, e := range entries {
 		if e.IsDir() && e.Name() != w.Computer && !mine[e.Name()] {
@@ -432,13 +449,71 @@ func (p *Plan) addImports(w Where) error {
 		p.Imports = append(p.Imports, label)
 		dirs = append(dirs, dir)
 	}
-	// The import folders go before the notebooks folder, which is last.
+	p.addFolders(books, dirs)
+	return nil
+}
+
+// addPickedUp adds the copies of other computers' notebooks this computer
+// picked up from their parcels (v1.2.0): what a parcel holds, by name.
+// Anything else in such a folder stays, and so does the folder then.
+func (p *Plan) addPickedUp(w Where) error {
+	books := filepath.Join(w.DataDir, archive.NotebooksDir)
+	g := Group{What: "Copies of your other computers' chats and notes (from the parcel drop)", Path: books}
+	var dirs []string
+	for _, id := range w.PickedUp {
+		dir := filepath.Join(books, id)
+		entries, err := os.ReadDir(dir)
+		if !safeName(id) || id == w.Computer || errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		pics := filepath.Join(dir, archive.PicturesDir)
+		var last []string
+		for _, e := range entries {
+			name := e.Name()
+			switch {
+			case e.IsDir() && name == archive.PicturesDir:
+				n, err := p.addPictures(pics, &g)
+				if err != nil {
+					return err
+				}
+				p.Kept += n
+			case !e.Type().IsRegular():
+				p.Kept++
+			case archive.IsList(name):
+				last = append(last, name)
+			case archive.IsChunk(name) || isTemp(name):
+				p.addOne(filepath.Join(dir, name), &g)
+			default:
+				p.Kept++
+			}
+		}
+		sort.Slice(last, func(i, j int) bool { return listOrder(last[i]) < listOrder(last[j]) })
+		for _, name := range last {
+			p.addOne(filepath.Join(dir, name), &g)
+		}
+		p.PickedUp++
+		dirs = append(dirs, pics, dir)
+	}
+	if g.Files > 0 {
+		p.Groups = append(p.Groups, g)
+		p.Files += g.Files
+		p.Bytes += g.Bytes
+	}
+	p.addFolders(books, dirs)
+	return nil
+}
+
+// addFolders adds notebook folders to remove once empty. They go before the
+// notebooks folder, which is last.
+func (p *Plan) addFolders(books string, dirs []string) {
 	if n := len(p.folders); n > 0 && p.folders[n-1] == books {
 		p.folders = append(append(p.folders[:n-1:n-1], dirs...), books)
 	} else {
 		p.folders = append(p.folders, dirs...)
 	}
-	return nil
 }
 
 // check refuses a plan that would delete a file inside a protected folder,

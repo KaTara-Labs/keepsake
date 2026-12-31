@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"keepsake/internal/version"
 )
 
 const siteFolder = "../../site"
@@ -42,7 +44,7 @@ func pages(t *testing.T) map[string][]byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"index.html", "verify/index.html", "windows-warning/index.html"} {
+	for _, name := range []string{"index.html", "verify/index.html", "windows-warning/index.html", "mac/index.html"} {
 		if found[name] == nil {
 			t.Errorf("site/%s is missing", name)
 		}
@@ -196,5 +198,21 @@ func TestNoTestVersions(t *testing.T) {
 		if bytes.Contains(comment.ReplaceAll(page, nil), []byte("0.99")) {
 			t.Errorf("%s names a version from before 1.0.0", name)
 		}
+	}
+}
+
+// TestDownloadButtons: the two download buttons name the files of this
+// version, so a new version cannot be published with old links.
+func TestDownloadButtons(t *testing.T) {
+	page := pages(t)["index.html"]
+	v := version.Version
+	for _, system := range []string{"windows-amd64", "macos-arm64"} {
+		want := "/releases/download/v" + v + "/keepsake-" + v + "-" + system + ".zip\""
+		if !bytes.Contains(page, []byte(want)) {
+			t.Errorf("site/index.html has no download button ending %s", want)
+		}
+	}
+	if !bytes.Contains(page, []byte("Version: "+v)) {
+		t.Errorf("site/index.html does not say Version: %s", v)
 	}
 }

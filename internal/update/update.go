@@ -110,12 +110,16 @@ type Result struct {
 	UnknownFiles int
 
 	Activity []Activity // per avatar folder, from the folder listing
+	// Unlisted are the avatars with a folder that could not be listed this
+	// time, so what Activity says about them may not be all of it.
+	Unlisted []string
 }
 
 // Activity is what an avatar folder's listing says about which chats
 // Firestorm is saving. It comes from file names and times only.
 type Activity struct {
 	Avatar       string
+	Dir          string    // the folder the newest IM log is in, on this computer
 	IMs          int       // IM, group and conference logs
 	NewestIM     time.Time // last change to any of them
 	Nearby       int       // nearby (local) chat logs: chat.txt, or one per day with dates in the names
@@ -141,6 +145,34 @@ func NearbyMissing(a Activity, now time.Time) bool {
 		return false
 	}
 	return a.Nearby == 0 || a.NewestIM.Sub(a.NewestNearby) > nearbyBehind
+}
+
+// ByAvatar puts each avatar's folders together (v1.2.1): one avatar can have
+// chats in more than one place, such as the viewer's usual folder and one
+// they were moved to, and nearby chat saved in any of them is saved. Dir is
+// the folder with the newest IMs. The order is that of first appearance.
+func ByAvatar(folders []Activity) []Activity {
+	var out []Activity
+	at := map[string]int{}
+	for _, f := range folders {
+		k := textnorm.Key(f.Avatar)
+		i, ok := at[k]
+		if !ok {
+			at[k] = len(out)
+			out = append(out, f)
+			continue
+		}
+		a := &out[i]
+		a.IMs += f.IMs
+		a.Nearby += f.Nearby
+		if f.NewestIM.After(a.NewestIM) {
+			a.Avatar, a.NewestIM, a.Dir = f.Avatar, f.NewestIM, f.Dir
+		}
+		if f.NewestNearby.After(a.NewestNearby) {
+			a.NewestNearby = f.NewestNearby
+		}
+	}
+	return out
 }
 
 // Avatar is one avatar folder found in a source root.
@@ -340,6 +372,7 @@ func RunWith(ctx context.Context, roots []string, nb *archive.Notebook, ms *arch
 		for _, l := range locked {
 			if opts.Read == nil || opts.Read(l.av.Name) {
 				res.Problems = append(res.Problems, fmt.Sprintf("%s: %v", l.av.Dir, l.err))
+				res.Unlisted = append(res.Unlisted, l.av.Name)
 			}
 		}
 		for _, av := range avatars {
@@ -356,6 +389,7 @@ func RunWith(ctx context.Context, roots []string, nb *archive.Notebook, ms *arch
 			files, err := listLogsIn(av, keep)
 			if err != nil {
 				res.Problems = append(res.Problems, fmt.Sprintf("%s: %v", av.Dir, err))
+				res.Unlisted = append(res.Unlisted, av.Name)
 				continue
 			}
 			res.Files += len(files)
@@ -373,7 +407,7 @@ func RunWith(ctx context.Context, roots []string, nb *archive.Notebook, ms *arch
 				default:
 					act.IMs++
 					if f.mod.After(act.NewestIM) {
-						act.NewestIM = f.mod
+						act.NewestIM, act.Dir = f.mod, filepath.Dir(f.path)
 					}
 				}
 			}

@@ -326,6 +326,11 @@ func CheckFile(path string) error {
 	if hex.EncodeToString(sum[:]) != want {
 		return ErrPictureDamaged
 	}
+	return CheckBytes(b)
+}
+
+// CheckBytes checks that a kept picture's contents decode.
+func CheckBytes(b []byte) error {
 	if _, _, err := image.Decode(bytes.NewReader(b)); err != nil {
 		return ErrPictureDamaged
 	}

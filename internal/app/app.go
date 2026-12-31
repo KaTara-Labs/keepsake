@@ -21,6 +21,7 @@ import (
 	"keepsake/internal/importer"
 	"keepsake/internal/index"
 	"keepsake/internal/logwalk"
+	"keepsake/internal/parcel"
 	"keepsake/internal/parser"
 	"keepsake/internal/profiles"
 	"keepsake/internal/progress"
@@ -202,6 +203,7 @@ type App struct {
 	// (it was not there), so a first setup that picks another may remove
 	// it again while it is still empty.
 	welcome, welcomeFresh, madeData bool
+	askParcels                      bool // the box about the parcel drop may show in this run (v1.2.1); set once at the start
 
 	// newFolders are the folders the last update found in a chat log
 	// folder read with its subfolders that the user never answered for
@@ -215,6 +217,11 @@ type App struct {
 	runFromHidden bool
 	firstCopy     string
 	looks         looks
+
+	// The parcel drop (v1.2.0, see parcels.go), with its own locks.
+	// parcelNext, under mu, is what the next update also does about it.
+	parcels    parcels
+	parcelNext parcelWork
 
 	// v0.99.9, each with its own lock: the checks for a newer Keepsake
 	// (appcheck.go), and the last checks that found new chats
@@ -250,9 +257,8 @@ type Summary struct {
 	PendingFor int `json:"pendingFor,omitempty"`
 
 	// NoNearby lists avatars whose nearby (local) chat the viewer seems not
-	// to be saving; see update.NearbyMissing. These are folder names, so an
-	// Aurora account's is its key: the page shows its label (AvatarLabels).
-	NoNearby []string `json:"noNearby,omitempty"`
+	// to be saving; see nearbywarn.go.
+	NoNearby []NearbyGap `json:"noNearby,omitempty"`
 
 	// UnknownStyle is how many of the files read have many lines in a
 	// date or time style Keepsake does not know yet (v0.23.0); the bell
@@ -300,6 +306,8 @@ func Open(cfg Config) (*App, error) {
 	archive.StampApp(cfg.DataDir, comp.ID, version.Version)
 	a := &App{cfg: cfg, Computer: comp, ix: ix, nb: nb, building: !ix.Built(), endedAt: time.Now()}
 	a.madeData = madeData
+	a.parcels.rec = parcel.OpenRecord(cfg.StateDir)
+	a.askParcels = !fresh && a.parcelQuestion()
 	a.newChats.load(cfg.StateDir)
 	if fresh || cfg.ForceWelcome {
 		a.welcome, a.welcomeFresh = true, fresh
@@ -310,6 +318,9 @@ func Open(cfg Config) (*App, error) {
 	}
 	if ms, err := archive.LoadManifests(cfg.DataDir, comp.ID, comp.Name); err == nil && !ms.Own.Updated.IsZero() {
 		a.lastAt = ms.Own.Updated
+	}
+	if f, bad := a.readLabels(); !bad {
+		a.shareLabels(f)
 	}
 	// The Change History button counts from here (v0.23.2).
 	a.SessionChanges()
@@ -470,6 +481,13 @@ type Status struct {
 	// run, for the bell.
 	NewChats  []NewChats `json:"newChats,omitempty"`
 	AppUpdate string     `json:"appUpdate,omitempty"`
+
+	// Parcels (v1.2.0) is the parcel drop, nil while it is off.
+	Parcels *ParcelStatus `json:"parcels,omitempty"`
+	// AskParcels (v1.2.1): ask once whether to set the parcel drop up. Only
+	// for someone who had Keepsake before this start; a new user is asked
+	// in the first-run guide.
+	AskParcels bool `json:"askParcels,omitempty"`
 }
 
 // NewAvatar is a new avatar folder for the bell: its name and the
@@ -509,6 +527,8 @@ type JobResult struct {
 	Import *importer.Result `json:"import,omitempty"` // what Import chats did (v0.20.0)
 	// Cleanup is what Clean up did (v0.23.6).
 	Cleanup *CleanupResult `json:"cleanup,omitempty"`
+	// Parcels is what Sync now did (v1.2.0).
+	Parcels *ParcelDone `json:"parcels,omitempty"`
 }
 
 // Status reports what the app is doing and what it holds.
@@ -566,7 +586,12 @@ func (a *App) Status() (Status, error) {
 	if s.Last != nil {
 		// The last update's notes name avatars by folder: an account's is
 		// its key, so the page gets its label for them too (v0.21.2).
-		named = append(named, s.Last.NoNearby...)
+		last := *s.Last
+		last.NoNearby = a.shownGaps(last.NoNearby)
+		s.Last = &last
+		for _, g := range last.NoNearby {
+			named = append(named, g.Avatar)
+		}
 	}
 	if m := l.labels(named...); len(m) > 0 {
 		s.AvatarLabels = m
@@ -582,6 +607,8 @@ func (a *App) Status() (Status, error) {
 	s.Computers = archive.Count(dataDir)
 	s.Changes = a.SessionChanges()
 	s.NewChats, s.AppUpdate = a.newChats.list(), a.appUpdateFound()
+	s.Parcels = a.parcelStatus()
+	s.AskParcels = a.askParcels && !s.Welcome && a.parcelQuestion()
 	return s, nil
 }
 
@@ -643,12 +670,29 @@ func (a *App) start(readLogs, auto bool) bool {
 	if a.needTidy {
 		steps++
 	}
+	work := a.parcelNext
+	a.parcelNext = parcelWork{}
+	if a.cfg.Settings.ParcelDir == "" {
+		work = parcelWork{}
+	}
+	if work.pick {
+		steps += 2 // the pick-up, and indexing what came
+	}
+	if work.drop {
+		steps++
+	}
+	if work.asked {
+		a.job = "parcel"
+	}
 	a.tracker = progress.New(a.job, steps, a.why())
 	cfg, ix, nb := a.cfg, a.ix, a.nb
 	a.mu.Unlock()
 
 	go func() {
-		sum := a.update(ctx, cfg, ix, nb, readLogs, auto)
+		sum := a.update(ctx, cfg, ix, nb, readLogs, auto, work)
+		if work.asked {
+			a.syncDone(sum)
+		}
 		stop()
 		a.finish(sum, readLogs, a.checkSize(cfg))
 	}()
@@ -879,6 +923,7 @@ func (a *App) Stop() bool {
 //
 // Call Close afterwards to release the index.
 func (a *App) Shutdown(ctx context.Context) error {
+	a.endClosing()
 	a.mu.Lock()
 	a.closing = true
 	if a.running && a.stop != nil {
@@ -891,7 +936,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 		running := a.running
 		a.mu.Unlock()
 		if !running {
-			return a.writePending(ctx)
+			return a.writePending(ctx, false)
 		}
 		select {
 		case <-ctx.Done():
@@ -905,17 +950,18 @@ func (a *App) Shutdown(ctx context.Context) error {
 // liveSave) before Keepsake quits, so the archive on disk is complete when
 // it closes. It runs one ordinary update within ctx. If that cannot finish,
 // nothing is lost: the lines are still in Firestorm's logs and the next
-// launch archives them.
-func (a *App) writePending(ctx context.Context) error {
+// launch archives them. With look it also looks for lines written since the
+// last check, for the parcel about to be dropped off (v1.2.0).
+func (a *App) writePending(ctx context.Context, look bool) error {
 	a.mu.Lock()
-	if a.pendingSince.IsZero() || a.running {
+	if (a.pendingSince.IsZero() && !look) || a.running {
 		a.mu.Unlock()
 		return nil
 	}
 	a.running, a.job, a.tracker = true, "update", progress.New("update", 4, "")
 	cfg, ix, nb := a.cfg, a.ix, a.nb
 	a.mu.Unlock()
-	sum := a.update(ctx, cfg, ix, nb, true, false)
+	sum := a.update(ctx, cfg, ix, nb, true, false, parcelWork{})
 	a.mu.Lock()
 	a.running, a.last = false, &sum
 	a.mu.Unlock()
@@ -942,8 +988,10 @@ const (
 // out: first index what other computers archived, so their lines count as
 // known; then archive this computer's new lines; then index those; then,
 // after a big change, tidy the index. With readLogs false it does only the
-// first and last steps.
-func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archive.Notebook, readLogs, auto bool) (sum Summary) {
+// first and last steps. work is what it does about the parcel drop: other
+// computers' parcels are picked up before the logs are read, so lines they
+// bring count as known, and this computer's is dropped off at the end.
+func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archive.Notebook, readLogs, auto bool, work parcelWork) (sum Summary) {
 	// The status line's words for what could not be read (v0.23.6),
 	// whichever way the update ends.
 	defer func() { sum.UnreadLine = unreadLine(sum.Unread, runtime.GOOS) }()
@@ -983,6 +1031,18 @@ func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archi
 	if _, err := syncIndex(); err != nil {
 		sum.Error = err.Error()
 		return sum
+	}
+	if work.pick && !sum.Stopped {
+		step++
+		if a.pickUp(ctx, cfg, ix, t, step) {
+			r, err := syncIndex()
+			if err != nil {
+				sum.Error = err.Error()
+				return sum
+			}
+			a.arrivedLines(r.Lines)
+		}
+		sum.Stopped = sum.Stopped || ctx.Err() != nil
 	}
 	if readLogs && !sum.Stopped {
 		ms, err := archive.LoadManifests(cfg.DataDir, a.Computer.ID, a.Computer.Name)
@@ -1028,11 +1088,7 @@ func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archi
 		if res.UnknownLines > 0 {
 			log.Printf("dates: %d lines in a date or time style not known yet, %d files with many", res.UnknownLines, res.UnknownFiles)
 		}
-		for _, act := range res.Activity {
-			if update.NearbyMissing(act, time.Now()) {
-				sum.NoNearby = append(sum.NoNearby, act.Avatar)
-			}
-		}
+		sum.NoNearby = nearbyGaps(res, time.Now())
 		if err != nil {
 			sum.Error = err.Error()
 			sum.NoSave = noSave(err, cfg.DataDir)
@@ -1084,6 +1140,11 @@ func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archi
 		a.mu.Lock()
 		a.needTidy = false
 		a.mu.Unlock()
+	}
+	if work.drop {
+		step++
+		a.dropOff(ctx, cfg, t, step)
+		sum.Stopped = sum.Stopped || ctx.Err() != nil
 	}
 	return sum
 }

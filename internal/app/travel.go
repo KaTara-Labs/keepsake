@@ -88,7 +88,7 @@ func (a *App) travelStore() *travel.Store {
 	defer a.mu.Unlock()
 	path := travel.Path(cfg.DataDir, a.Computer.ID)
 	if a.travStore == nil || path != a.travPath {
-		a.travStore, a.travPath = travel.Open(cfg.DataDir, a.Computer.ID), path
+		a.travStore, a.travPath = travel.OpenAll(cfg.DataDir, a.Computer.ID), path
 	}
 	return a.travStore
 }
@@ -786,6 +786,9 @@ func (a *App) AddTripPicture(key string, src []byte, now time.Time) ([]travel.En
 	if err := a.profilesStore().Keep(pic); err != nil {
 		return nil, travel.ErrLocked{Why: travel.ErrUnwritable, Cause: fsretry.Why(err)}
 	}
+	if err := a.keepOwn(t.Pictures); err != nil {
+		return nil, err
+	}
 	pics := append(append([]string{}, t.Pictures...), pic.Name)
 	added, err := store.Add(now, func(st travel.State, add []travel.Entry) error {
 		if len(st.Pictures[t.Key]) >= travel.MaxPictures {
@@ -821,6 +824,9 @@ func (a *App) RemoveTripPicture(key, name string, now time.Time) ([]travel.Entry
 	}
 	if !found {
 		return nil, &query.Error{Msg: "That picture is not on this trip any more."}
+	}
+	if err := a.keepOwn(pics); err != nil {
+		return nil, err
 	}
 	return a.travelStore().Add(now, func(st travel.State, add []travel.Entry) error {
 		add[0].From = num(len(st.Pictures[t.Key]))
@@ -936,7 +942,7 @@ func (a *App) travelHistory() ([]HistoryEntry, string, error) {
 			}
 		}
 		out = append(out, HistoryEntry{
-			Entry:   sorting.Entry{ID: e.ID, At: e.At, Kind: e.Kind, Key: e.Trip, Name: e.Name, To: what, By: e.By},
+			Entry:   sorting.Entry{ID: e.ID, At: e.At, Kind: e.Kind, Key: e.Trip, Name: e.Name, To: what, By: e.By, Where: e.Where},
 			Store:   "travel",
 			Undone:  st.Undone[e.ID],
 			Current: st.IsCurrent(e),

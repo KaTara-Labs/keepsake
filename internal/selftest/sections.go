@@ -25,7 +25,7 @@ var settingsSections = []struct {
 	keys []string
 }{
 	{"chats", []string{"logs", "avatars", "dates", "import", "firestorm", "auto", "sorting"}},
-	{"storage", []string{"places", "backup", "tidy", "size", "computers", "imports", "danger"}},
+	{"storage", []string{"places", "backup", "parcels", "tidy", "size", "computers", "imports", "danger"}},
 	{"look", []string{"display", "rezbanner"}},
 	{"troubleshooting", []string{"trouble", "setup", "health"}},
 	{"about", []string{"about", "app"}},
@@ -33,13 +33,14 @@ var settingsSections = []struct {
 
 // aboutHelp are About's Help boxes, folding already, which sit beside its
 // section and follow Open all and Close all.
-var aboutHelp = []string{"find-help", "privacy", "why-no-ai", "format-help", "export-help", "picker-help", "avatars-help", "import-help", "travel-help"}
+var aboutHelp = []string{"find-help", "privacy", "why-no-ai", "format-help", "export-help", "picker-help", "avatars-help", "import-help", "parcels-help", "travel-help"}
 
 // sectionLinks are every way into Settings with a section (v0.23.3 item
 // B6): the address, and the source file that holds it.
 var sectionLinks = []struct{ hash, file string }{
 	{"#settings/storage/size", "app.js"},              // the bell: the archive is getting big
 	{"#settings/storage/backup", "app.js"},            // the bell: Set up a backup / Back up now
+	{"#settings/storage/parcels", "app.js"},           // the bell: the drop-off folder could not be used
 	{"#settings/storage/tidy", "app.js"},              // the bell: Tidy archive
 	{"#settings/chats/logs", "app.js"},                // the bell: Choose another; the status line's Add one in Settings
 	{"#settings/storage/imports", "settings.js"},      // the bell: Show imports
@@ -171,7 +172,7 @@ func (r *run) sectionSteps() bool {
 		inner = inner && strings.Contains(between(view, `<details class="sec" id="sec-`+d[0]+`">`, "\n    </section>"), `<details id="`+d[1]+`" class="help-box">`)
 	}
 	allH2 := strings.Count(view, `<h2 id="h-`) == strings.Count(view, `<summary class="sec-head"><h2 id="h-`)
-	r.check("every Settings section on all five tabs folds and starts folded", folds == keys && keys == 21 && len(openOnes) == 0 && helpOpen == 0 && inner && allH2,
+	r.check("every Settings section on all five tabs folds and starts folded", folds == keys && keys == 22 && len(openOnes) == 0 && helpOpen == 0 && inner && allH2,
 		"%d of %d sections fold (a details in its card, its h2 in the summary row), none open in the page, About's %d Help boxes folded too; the boxes inside a section stay as they were (%v)",
 		folds, keys, len(aboutHelp), inner)
 
@@ -196,11 +197,11 @@ func (r *run) sectionSteps() bool {
 		"const gone = logs.filter((l) => !l.exists).map((l) => shownPath(l.path));", "",
 		"const newAvatars = avatars.filter((a) => a.new).map((a) => a.label || avLabel(a.name));", "").Replace(heads + body(sjs, "const SECTION_WORDS = Object.freeze({"))
 	forbidden := len(regexp.MustCompile(`\.(path|ref|name|sample|folder|text|sub|label)\b|keyEnd|innerHTML`).FindAllString(words, -1))
-	oneLine := sums == 21 && entries == 21 && forbidden == 0 && strings.Contains(heads, `if (sum) sum.textContent = h.sum || "";`) && strings.Contains(heads, `const what = now.map((x) => x.what).join(", ");`) &&
+	oneLine := sums == 22 && entries == 22 && forbidden == 0 && strings.Contains(heads, `if (sum) sum.textContent = h.sum || "";`) && strings.Contains(heads, `const what = now.map((x) => x.what).join(", ");`) &&
 		strings.Contains(view, `<span class="sec-sum" id="sum-about">Version `) && strings.Contains(sjs, `logs: (viewers, folders) => folders ? SECTION_WORDS.count(viewers, "viewer", "viewers") + ", " + SECTION_WORDS.count(folders, "folder", "folders")`) &&
 		strings.Contains(sjs, `danger: "Be careful in here",`) && strings.Contains(cssRule(css, ".sec-sum {"), "overflow-wrap: anywhere")
 	r.check("each folded section shows a one-line summary, no key, no path", oneLine,
-		"%d of 21 summary lines, each filled as text from counts and settings (“2 viewers, 3 folders”, “Not set up”, “Be careful in here”…); %d uses of a path, key, name or chat text", sums, forbidden)
+		"%d of 22 summary lines, each filled as text from counts and settings (“2 viewers, 3 folders”, “Not set up”, “Be careful in here”…); %d uses of a path, key, name or chat text", sums, forbidden)
 
 	// 6. Something waiting shows a quiet badge on its folded section: a
 	// new avatar folder (made up here) and no backup yet.
@@ -228,7 +229,7 @@ func (r *run) sectionSteps() bool {
 	// 6b (v0.99.7). A badge is a button that opens its section at its
 	// warning, and the warning is the first thing in the section.
 	buttons, tops, warned := strings.Count(view, `class="badge sec-badge"`), 0, 0
-	for _, k := range []string{"logs", "avatars", "dates", "firestorm", "backup", "tidy", "size", "health"} {
+	for _, k := range []string{"logs", "avatars", "dates", "firestorm", "backup", "parcels", "tidy", "size", "health"} {
 		sec := between(view, `<details class="sec" id="sec-`+k+`">`, "\n    </section>")
 		if i := strings.Index(sec, "</summary>"); i > 0 && strings.HasPrefix(strings.TrimSpace(sec[i+len("</summary>"):]), `<div id="warn-`+k+`" class="note sec-warn"`) {
 			tops++
@@ -239,9 +240,9 @@ func (r *run) sectionSteps() bool {
 	}
 	open := body(sjs, "function openBadge(k) {")
 	plain := strings.Count(view, `<button type="button" class="badge sec-badge" id="badge-`)
-	r.check("a badge opens its section at the warning, which is at the top", buttons == 21 && plain == 21 && tops == 8 && warned == 8 &&
+	r.check("a badge opens its section at the warning, which is at the top", buttons == 22 && plain == 22 && tops == 9 && warned == 9 &&
 		strings.Contains(open, `openSectionFor("sec-" + k, { focus: at && !at.hidden ? at : true });`) && strings.Contains(sjs, "openBadge("),
-		"%d of 21 badges are buttons; %d of the 8 sections that can show one have the warning first, and %d fill it", plain, tops, warned)
+		"%d of 22 badges are buttons; %d of the 9 sections that can show one have the warning first, and %d fill it", plain, tops, warned)
 
 	// 7. Open all and Close all at the top of every tab.
 	bars := 0
@@ -356,7 +357,7 @@ func (r *run) sectionSteps() bool {
 		strings.Contains(osf, `if (f && f.focus) f.focus({ preventScroll: true });`) &&
 		strings.Contains(ren, `if (back && back.focus && document.contains(back)) back.focus();`) &&
 		strings.Contains(body(sjs, "async function renamedHere(r, name) {"), "again.focus();") &&
-		strings.Count(view, `<summary class="sec-head"><h2 id="h-`) == 21
+		strings.Count(view, `<summary class="sec-head"><h2 id="h-`) == 22
 	r.check("section headers work by keyboard and screen reader", keyboard,
 		"each header a summary (Tab, Enter and Space; open or closed told by the browser), its h2 kept for screen readers, a focus ring; a jump moves the keyboard to the header; the Rename window gives focus back as before")
 

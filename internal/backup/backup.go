@@ -335,7 +335,7 @@ func list(dataDir string) ([]item, error) {
 		for _, e := range entries {
 			name := e.Name()
 			isChunk := archive.IsChunk(name)
-			isMeta := name == archive.ManifestName || name == archive.ChecksumsName || name == archive.MergedName || archive.IsSortingFile(name) || archive.IsProfilesFile(name) || archive.IsTravelFile(name)
+			isMeta := archive.IsList(name)
 			if !isChunk && !isMeta {
 				continue
 			}

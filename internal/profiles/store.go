@@ -11,6 +11,13 @@
 // Derive). Reset settings and Delete search index leave both alone; only
 // Delete everything removes them. Nothing here ever touches the original
 // chat logs, the archive's chunks or the search index.
+//
+// Since v1.2.0 what the user saved on every computer with a notebook in
+// the archive counts (see package joined and OpenAll). For a picture the
+// newest wins. Notes are the user's own words, so none is hidden: a save
+// says which other computer's notes were on the card when it was made
+// (Over), and notes nobody has replaced that way are all shown, each under
+// its computer's name.
 package profiles
 
 import (
@@ -19,19 +26,36 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
 
 	"keepsake/internal/archive"
 	"keepsake/internal/fsretry"
+	"keepsake/internal/joined"
 )
 
 // Version is the profiles.json format this Keepsake writes. A file with a
 // higher number was written by a newer Keepsake: it is shown as far as it
 // can be read but never written, so nothing the newer version saved is
 // lost.
-const Version = 1
+//
+// Version 2 (v1.2.0) adds entries that point at another computer's (refIn,
+// over, order). It is only written once the history holds one: until then
+// the file stays version 1, and a version 2 file is shown but never
+// rewritten by an older Keepsake.
+const Version = 2
+
+// version is the format a history needs.
+func version(entries []Entry) int {
+	for _, e := range entries {
+		if e.RefIn != nil || e.Order != nil || len(e.Over) > 0 {
+			return 2
+		}
+	}
+	return 1
+}
 
 // The kinds of entry. Strings are saved in the file and must not change.
 const (
@@ -76,6 +100,52 @@ type Entry struct {
 	From    string    `json:"from,omitempty"`
 	Ref     int       `json:"ref,omitempty"` // for undo and redo: the entry
 	By      string    `json:"by"`            // "you": every entry is the user's own
+
+	// RefIn is Ref for an entry in another computer's file (v1.2.0), Order
+	// the time this entry is put in order by when At would not do (see
+	// joined.Order), and Over, for notes, the other computers' notes these
+	// were written over.
+	RefIn *joined.Ref  `json:"refIn,omitempty"`
+	Order *time.Time   `json:"order,omitempty"`
+	Over  []joined.Ref `json:"over,omitempty"`
+
+	// Computer and Where are the ID and the name of the computer the entry
+	// was made on. Computer is "" and Where empty for this one's. Never
+	// saved.
+	Computer string `json:"-"`
+	Where    string `json:"where,omitempty"`
+	local    int    // its number in its own file
+}
+
+func (e Entry) when() time.Time {
+	if e.Order != nil {
+		return *e.Order
+	}
+	return e.At
+}
+
+// seen is an entry of computer's file as own knows it.
+func (e Entry) seen(s joined.Slots, computer, where, own string) Entry {
+	switch {
+	case e.RefIn != nil:
+		e.Ref, e.RefIn = s.ID(e.RefIn.Computer, e.RefIn.ID), nil
+	case e.Ref != 0:
+		e.Ref = s.ID(computer, e.Ref)
+	}
+	if len(e.Over) > 0 {
+		// This computer is "" in what is shown, as in Computer.
+		e.Over = slices.Clone(e.Over)
+		for i := range e.Over {
+			if e.Over[i].Computer == own {
+				e.Over[i].Computer = ""
+			}
+		}
+	}
+	e.local, e.ID = e.ID, s.ID(computer, e.ID)
+	if computer != own {
+		e.Computer, e.Where = computer, where
+	}
+	return e
 }
 
 type file struct {
@@ -88,17 +158,24 @@ type file struct {
 type State struct {
 	Notes   map[string]Notes  // row key -> notes (absent: none)
 	Picture map[string]string // row key -> picture file (absent: none)
-	Undone  map[int]bool      // entry ID -> undone now
-	byID    map[int]Entry
-	latest  map[[2]string]int // {kind, key} -> the live entry
+	// Also are a friend's other notes: those of other computers that none
+	// has written over (v1.2.0). Notes holds this computer's then, or the
+	// newest when it has none.
+	Also   map[string][]Entry
+	Undone map[int]bool // entry ID -> undone now
+	byID   map[int]Entry
+	latest map[[2]string]int // {kind, key} -> the live entry
+	shown  map[int]bool      // the notes entries that show
+	over   map[string][]joined.Ref
 }
 
 // Derive works out the State from a history, oldest entry first.
 func Derive(entries []Entry) State {
-	st := State{Notes: map[string]Notes{}, Picture: map[string]string{}, Undone: map[int]bool{},
-		byID: map[int]Entry{}, latest: map[[2]string]int{}}
-	for _, e := range entries {
-		st.byID[e.ID] = e
+	st := State{Notes: map[string]Notes{}, Picture: map[string]string{}, Undone: map[int]bool{}, Also: map[string][]Entry{},
+		byID: map[int]Entry{}, latest: map[[2]string]int{}, shown: map[int]bool{}, over: map[string][]joined.Ref{}}
+	pos := map[int]int{}
+	for i, e := range entries {
+		st.byID[e.ID], pos[e.ID] = e, i
 		switch e.Kind {
 		case KindUndo:
 			st.Undone[e.Ref] = true
@@ -110,21 +187,28 @@ func Derive(entries []Entry) State {
 	for id := range st.byID {
 		ids = append(ids, id)
 	}
-	sort.Ints(ids)
+	sort.Slice(ids, func(i, j int) bool { return pos[ids[i]] < pos[ids[j]] })
+	notes := map[string]map[string]Entry{} // friend -> computer -> its newest live notes
 	for _, id := range ids {
 		e := st.byID[id]
 		if !IsDecision(e.Kind) || st.Undone[id] || e.Key == "" {
 			continue
 		}
+		if e.Kind == KindNotes {
+			if notes[e.Key] == nil {
+				notes[e.Key] = map[string]Entry{}
+			}
+			notes[e.Key][e.Computer] = e
+			continue
+		}
 		st.latest[[2]string{e.Kind, e.Key}] = id
+	}
+	for key, by := range notes {
+		st.derive(key, by, pos)
 	}
 	for k, id := range st.latest {
 		e := st.byID[id]
 		switch k[0] {
-		case KindNotes:
-			if e.Notes != nil && !e.Notes.Empty() {
-				st.Notes[k[1]] = *e.Notes
-			}
 		case KindPicture:
 			if e.Picture != "" {
 				st.Picture[k[1]] = e.Picture
@@ -134,8 +218,100 @@ func Derive(entries []Entry) State {
 	return st
 }
 
+// derive works out one friend's notes from each computer's newest ones.
+func (st *State) derive(key string, by map[string]Entry, pos map[int]int) {
+	var heads []Entry
+	for c, e := range by {
+		replaced := false
+		for c2, o := range by {
+			if c2 == c || pos[o.ID] < pos[e.ID] {
+				continue
+			}
+			replaced = replaced || slices.ContainsFunc(o.Over, func(r joined.Ref) bool { return r.Computer == c && r.ID >= e.local })
+		}
+		if !replaced {
+			heads = append(heads, e)
+		}
+	}
+	sort.Slice(heads, func(i, j int) bool { return pos[heads[i].ID] > pos[heads[j].ID] })
+	// The card is this computer's notes, else the newest.
+	main := -1
+	for i, e := range heads {
+		if e.Notes == nil || e.Notes.Empty() {
+			continue
+		}
+		if main < 0 || e.Computer == "" {
+			main = i
+		}
+	}
+	over := slices.Clone(by[""].Over)
+	if main < 0 {
+		// Cleared, or nothing written: the newest says so.
+		if len(heads) > 0 {
+			st.latest[[2]string{KindNotes, key}], st.shown[heads[0].ID] = heads[0].ID, true
+		}
+	} else {
+		m := heads[main]
+		st.Notes[key] = *m.Notes
+		st.latest[[2]string{KindNotes, key}], st.shown[m.ID] = m.ID, true
+		if m.Computer != "" {
+			over = append(append(over, joined.Ref{Computer: m.Computer, ID: m.local}), m.Over...)
+		}
+		for i, e := range heads {
+			if i == main || e.Notes == nil || e.Notes.Empty() {
+				continue
+			}
+			st.shown[e.ID] = true
+			if !e.Notes.Same(*m.Notes) {
+				st.Also[key] = append(st.Also[key], e)
+			} else if e.Computer != "" {
+				over = append(over, joined.Ref{Computer: e.Computer, ID: e.local})
+			}
+		}
+	}
+	// Notes cleared on another computer stay replaced by what is saved next.
+	st.over[key] = tidyOver(over)
+}
+
+// tidyOver keeps the highest number of each computer, this one left out.
+func tidyOver(over []joined.Ref) []joined.Ref {
+	top := map[string]int{}
+	for _, r := range over {
+		if r.Computer != "" && r.ID > top[r.Computer] {
+			top[r.Computer] = r.ID
+		}
+	}
+	var out []joined.Ref
+	for c, id := range top {
+		out = append(out, joined.Ref{Computer: c, ID: id})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Computer < out[j].Computer })
+	return out
+}
+
+// Same reports whether two notes say the same.
+func (n Notes) Same(o Notes) bool {
+	return n.Rezday == o.Rezday && n.Met == o.Met && n.Notes == o.Notes && slices.Equal(n.Tags, o.Tags)
+}
+
+// Rezday is the rezday typed for a friend, on whichever computer.
+func (st State) Rezday(key string) string {
+	if r := st.Notes[key].Rezday; r != "" {
+		return r
+	}
+	for _, e := range st.Also[key] {
+		if e.Notes.Rezday != "" {
+			return e.Notes.Rezday
+		}
+	}
+	return ""
+}
+
 // IsCurrent reports whether e is what its friend shows now.
 func (st State) IsCurrent(e Entry) bool {
+	if e.Kind == KindNotes {
+		return st.shown[e.ID]
+	}
 	id, ok := st.latest[[2]string{e.Kind, e.Key}]
 	return ok && id == e.ID
 }
@@ -203,6 +379,13 @@ type Store struct {
 	cacheOf fileStamp
 	warn    string
 	locked  string // why saving is refused, "" if it is not
+	// others are the other computers' files (v1.2.0; nil for Open: this
+	// computer's only), all what every file adds up to, slots the numbers
+	// it uses and later the time of the other computers' latest entry.
+	others *joined.Others[Entry]
+	all    []Entry
+	slots  joined.Slots
+	later  time.Time
 }
 
 type fileStamp struct {
@@ -215,6 +398,16 @@ type fileStamp struct {
 // read or written until it is used.
 func Open(dataDir, computer string) *Store {
 	return &Store{path: Path(dataDir, computer)}
+}
+
+// OpenAll is Open with what every other computer saved counted too
+// (v1.2.0): Entries gives them all in one order, and Add still writes only
+// this computer's file.
+func OpenAll(dataDir, computer string) *Store {
+	s := Open(dataDir, computer)
+	s.others = &joined.Others[Entry]{DataDir: dataDir, Own: computer, File: archive.ProfilesName,
+		Read: func(path string) ([]Entry, error) { e, _, err := ReadFile(path); return e, err }}
+	return s
 }
 
 // Path is where computer's profiles.json lives.
@@ -265,7 +458,26 @@ func (s *Store) Entries() ([]Entry, string, error) {
 	if err := s.load(); err != nil {
 		return nil, "", err
 	}
-	return append([]Entry(nil), s.cached...), s.warn, nil
+	return append([]Entry(nil), s.all...), s.warn, nil
+}
+
+// join puts this computer's entries and the others' in one order.
+func (s *Store) join(books []joined.Book[Entry]) {
+	own := filepath.Base(s.Dir())
+	var ids []string
+	for _, b := range books {
+		ids = append(ids, b.Computer)
+	}
+	s.slots = joined.NewSlots(own, ids)
+	seen := make([]joined.Book[Entry], 0, len(books)+1)
+	for _, b := range append([]joined.Book[Entry]{{Computer: own, Entries: s.cached}}, books...) {
+		list := make([]Entry, 0, len(b.Entries))
+		for _, e := range b.Entries {
+			list = append(list, e.seen(s.slots, b.Computer, b.Name, own))
+		}
+		seen = append(seen, joined.Book[Entry]{Computer: b.Computer, Entries: list})
+	}
+	s.all, s.later = joined.Merge(own, seen, Entry.when)
 }
 
 // Locked returns why saving is refused now ("" if it is not).
@@ -291,6 +503,22 @@ func stamp(path string) fileStamp {
 // copy can be shown: the user's notes are their own words, so nothing is
 // saved on top of a history that is not whole.
 func (s *Store) load() error {
+	was := s.cacheOf
+	if err := s.loadOwn(); err != nil {
+		return err
+	}
+	var books []joined.Book[Entry]
+	changed := false
+	if s.others != nil {
+		books, changed = s.others.Books()
+	}
+	if changed || was != s.cacheOf || s.all == nil {
+		s.join(books)
+	}
+	return nil
+}
+
+func (s *Store) loadOwn() error {
 	st := stamp(s.path)
 	if s.cached != nil && st == s.cacheOf {
 		return nil
@@ -371,7 +599,7 @@ func (s *Store) Add(now time.Time, check func(st State, add []Entry) error, add 
 		return nil, ErrLocked{Why: s.locked}
 	}
 	if check != nil {
-		if err := check(Derive(s.cached), add); err != nil {
+		if err := check(Derive(s.all), add); err != nil {
 			return nil, err
 		}
 	}
@@ -380,14 +608,28 @@ func (s *Store) Add(now time.Time, check func(st State, add []Entry) error, add 
 		next = s.cached[n-1].ID + 1
 	}
 	all := append([]Entry(nil), s.cached...)
+	at := now.UTC().Truncate(time.Second)
 	for i := range add {
-		add[i].ID, add[i].At, add[i].By = next, now.UTC().Truncate(time.Second), "you"
+		add[i].ID, add[i].At, add[i].By = next, at, "you"
 		next++
-		all = append(all, add[i])
+		e := add[i]
+		e.Order = joined.Order(at, s.later)
+		if e.Kind == KindNotes {
+			e.Over = Derive(s.all).over[e.Key]
+		}
+		if joined.IsOther(e.Ref) {
+			ref, ok := s.slots.Split(e.Ref)
+			if !ok {
+				return nil, ErrNoEntry
+			}
+			e.Ref, e.RefIn = 0, &ref
+		}
+		all = append(all, e)
 	}
 	if err := s.save(all); err != nil {
 		return nil, ErrLocked{Why: ErrUnwritable, Cause: fsretry.Why(err)}
 	}
+	s.all = nil // put in order again at the next look
 	return add, nil
 }
 
@@ -405,7 +647,7 @@ func (s *Store) save(entries []Entry) error {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	b, err := json.MarshalIndent(file{Version: Version, Entries: entries}, "", " ")
+	b, err := json.MarshalIndent(file{Version: version(entries), Entries: entries}, "", " ")
 	if err != nil {
 		return err
 	}

@@ -1,10 +1,12 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"keepsake/internal/app"
@@ -202,7 +204,9 @@ var pickTitles = map[string]string{
 	"vp-path": "Choose the folder where your viewer saves chat logs",
 	// The first-run guide (v0.21.1).
 	"welcome-archive-path": "Choose a folder for your Keepsake archive",
+	"parcel-path":          "Choose the drop-off folder for your parcels",
 	"welcome-backup-path":  "Choose a folder for your Keepsake backups",
+	"welcome-parcel-path":  "Choose the drop-off folder for your parcels",
 }
 
 // pickFolder opens the operating system's own folder window, starting at
@@ -380,6 +384,98 @@ func (s *Server) backupEvery(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
+// parcelFolder chooses the drop-off folder of the parcel drop (v1.2.0), or
+// with no path turns it off. A folder in a cloud-synced folder gets the
+// warning first, and is only saved when the page asks again with
+// allowCloud. Once saved, the first parcel is dropped off.
+func (s *Server) parcelFolder(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Path            string
+		AllowCloud, Off bool
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Off {
+		if err := s.app.StopParcels(); err != nil {
+			failPlain(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"saved": true})
+		return
+	}
+	path, err := s.app.SetParcelFolder(req.Path, req.AllowCloud)
+	var ce *app.CloudError
+	if errors.As(err, &ce) {
+		writeJSON(w, map[string]any{"saved": false, "cloud": ce.Service, "warning": ce.Error()})
+		return
+	}
+	if err != nil {
+		failPlain(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"saved": true, "path": path, "started": s.syncNow(r) == nil})
+}
+
+func (s *Server) syncNow(r *http.Request) error {
+	release := s.app.WaitForAuto(r.Context()) // as for a move
+	defer release()
+	return s.app.SyncNow()
+}
+
+// parcelSync is Sync now.
+func (s *Server) parcelSync(w http.ResponseWriter, r *http.Request) {
+	if err := s.syncNow(r); err != nil {
+		failPlain(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"started": true})
+}
+
+// parcelAnswer is the user's answer about another computer: pick up from it
+// or not. After a yes its parcel is picked up at once.
+func (s *Server) parcelAnswer(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID  string
+		Yes bool
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := s.app.AnswerParcel(req.ID, req.Yes); err != nil {
+		failPlain(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true, "started": req.Yes && s.syncNow(r) == nil})
+}
+
+// closingWait is how long a question about closing waits for an answer
+// before the page asks again.
+var closingWait = 25 * time.Second
+
+// closingState answers when Keepsake starts closing, and at each step of the
+// drop-off then, so the page can show the splash the moment it is needed.
+// n is the state the page has.
+func (s *Server) closingState(w http.ResponseWriter, r *http.Request) {
+	n, _ := strconv.Atoi(r.URL.Query().Get("n"))
+	ctx, stop := context.WithTimeout(r.Context(), closingWait)
+	defer stop()
+	go func() {
+		select {
+		case <-s.end:
+			stop()
+		case <-ctx.Done():
+		}
+	}()
+	writeJSON(w, s.app.Closing(ctx, n))
+}
+
+// closingSkip is Skip for now.
+func (s *Server) closingSkip(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]bool{"ok": true})
+	go s.app.SkipParcel()
+}
+
 // tidyPreview says what Tidy archive would do now. It only reads.
 func (s *Server) tidyPreview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.app.PreviewTidy())
@@ -485,6 +581,31 @@ func (s *Server) useAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, res)
+}
+
+// warnNearby turns one avatar's nearby chat warning off or on again.
+func (s *Server) warnNearby(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name string `json:"name"`
+		On   bool   `json:"on"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := s.app.WarnNearby(req.Name, req.On); err != nil {
+		failPlain(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// parcelsAsked notes that the question about the parcel drop was answered.
+func (s *Server) parcelsAsked(w http.ResponseWriter, r *http.Request) {
+	if err := s.app.ParcelsAsked(); err != nil {
+		failPlain(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
 }
 
 // undoAvatar undoes or redoes one avatar switch from Change History.
@@ -684,11 +805,14 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request) {
 
 // welcomeAct opens the guide again ("open": Settings' Run setup again),
 // closes one opened again ("close"), or looks at a folder picked for the
-// archive ("folder": only read, nothing made).
+// archive ("folder") or the parcel drop ("parcels"): only read, nothing made.
 func (s *Server) welcomeAct(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Action string `json:"action"`
 		Path   string `json:"path"`
+		// The guide's archive and backup folders so far, for "parcels".
+		DataDir   string `json:"dataDir"`
+		BackupDir string `json:"backupDir"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -712,6 +836,13 @@ func (s *Server) welcomeAct(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, res)
 	case "folder":
 		res, err := s.app.CheckArchiveFolder(req.Path)
+		if err != nil {
+			failPlain(w, err)
+			return
+		}
+		writeJSON(w, res)
+	case "parcels":
+		res, err := s.app.CheckParcelFolder(req.Path, req.DataDir, req.BackupDir)
 		if err != nil {
 			failPlain(w, err)
 			return

@@ -1,6 +1,6 @@
 // Keepsake: the first-run Welcome guide (v0.21.1).
 //
-// A full page in six steps, shown only on a fresh install (no settings
+// A full page in seven steps, shown only on a fresh install (no settings
 // yet), or when Settings, Troubleshooting, Run setup again opens it (with
 // the current choices filled in). Every step has Back and Skip this step;
 // nothing is saved until Start, which sends every answer at once.
@@ -9,10 +9,13 @@
 // viewer keep your chats?", one step per viewer ticked, each a ticked
 // list; its Do this later starts with an empty archive. Avatars are
 // ticked there, so step 4 (Which of your avatars?) is no longer asked,
-// and the guide counts five steps.
+// and the guide counts six steps; five once the parcel drop (step 6,
+// v1.2.1) was asked about, which happens once. Its Set it up opens the
+// folder setup right there (v1.2.2).
 //
 // Uses the helpers in app.js ($, el, api, num, poll, refreshStatus),
-// settings.js (postJSON, holdLook, releaseLook, lookNow, PLACE_TEXT) and
+// settings.js (postJSON, holdLook, releaseLook, lookNow, PLACE_TEXT and
+// the parcel drop's parcelCloudOK, parcelBadge and PARCEL_NONE) and
 // picker.js (mountPicker).
 //
 // The look picked in step 5 is only previewed until Start: holdLook keeps
@@ -34,14 +37,15 @@
 (() => {
   "use strict";
 
-  const WELCOME_STEPS = 6;
+  const WELCOME_STEPS = 7;
   const WELCOME_TITLES = {
     1: "Welcome to " + (document.querySelector(".brand-name") || {}).textContent,
     2: "Your chats",
     3: "First, make sure your viewer is taking notes.",
     4: "Which of your avatars?",
     5: "Where to keep things",
-    6: "Ready when you are",
+    6: "Keepsake on another computer too?",
+    7: "Ready when you are",
   };
   const LOOK_NAMES = { katara: "KaTara Labs", plum: "Plum (dark)", light: "Rose (light)" };
 
@@ -52,12 +56,14 @@
     cloud: { data: "", backup: "" }, // the sync service each folder is in
     agreed: { data: "", backup: "" }, // a cloud folder the user chose anyway (v0.99.14)
     saving: null, busy: false,
+    parcels: "", // the answer in step 6: "yes", "no", or "" while not asked
+    parcelDir: "", parcelCloud: "", // the drop-off folder chosen there, and the sync service it is in
   };
 
   // stepUsed: step 4 (Which of your avatars?) is not asked since v0.22.2,
   // the picker in step 2 ticks avatars.
-  const stepUsed = (n) => n !== 4;
-  const USED = Array.from({ length: WELCOME_STEPS }, (_, i) => i + 1).filter(stepUsed);
+  const stepUsed = (n) => n !== 4 && (n !== 6 || !!(wz.view && wz.view.askParcels));
+  const usedSteps = () => Array.from({ length: WELCOME_STEPS }, (_, i) => i + 1).filter(stepUsed);
 
   // ---------- opening and closing ----------
 
@@ -73,6 +79,8 @@
     wz.theme = LOOK_NAMES[v.theme] ? v.theme : "katara";
     holdLook(lookNow.theme);
     wz.picks = [];
+    wz.parcels = wz.parcelDir = wz.parcelCloud = "";
+    $("welcome-parcel-path").value = "";
     wz.mounted = false;
     document.body.classList.add("welcome-on");
     fitHeader();
@@ -113,7 +121,7 @@
     view.classList.remove("welcome-fade");
     void view.offsetWidth; // so the fade starts again
     view.classList.add("welcome-fade");
-    const at = USED.indexOf(n);
+    const USED = usedSteps(), at = USED.indexOf(n);
     $("welcome-progress").textContent = "Step " + (at + 1) + " of " + USED.length;
     $("welcome-dots").querySelectorAll("li").forEach((d, i) => {
       const k = USED.indexOf(i + 1);
@@ -131,12 +139,14 @@
     $("welcome-next").textContent = n === 1 ? "Let's begin" : "Next";
     $("welcome-next").setAttribute("aria-label", n === 1 ? "Let's begin" : "Next step");
     $("welcome-back").disabled = n === 1;
-    $("welcome-skip").hidden = n === WELCOME_STEPS;
+    // Step 6's own two buttons are its answer; after Set it up, Next is
+    // the way on (renderParcelStep).
+    $("welcome-skip").hidden = n === WELCOME_STEPS || n === 6;
     $("welcome-next").hidden = n === WELCOME_STEPS;
     $("welcome-start").hidden = n !== WELCOME_STEPS;
     $("welcome-error").hidden = true;
     if (n === 3) showSaving(); else putSavingBack();
-    ({ 5: renderWelcomePlaces, 6: renderSummary }[n] || (() => {}))();
+    ({ 5: renderWelcomePlaces, 6: renderParcelStep, 7: renderSummary }[n] || (() => {}))();
     window.scrollTo({ top: 0 });
     if (picking) { showPicker(); return; } // the picker puts the focus on its heading
     $("welcome-title").focus();
@@ -308,7 +318,85 @@
     return true;
   }
 
-  // ---------- step 6: start ----------
+  // ---------- step 6: the parcel drop ----------
+
+  // renderParcelStep shows the question, and under it the folder setup once
+  // Set it up was pressed: the words and the cloud folder warning are the
+  // ones in Settings.
+  function renderParcelStep() {
+    const open = wz.parcels === "yes";
+    $("welcome-parcels-setup").hidden = !open;
+    $("welcome-next").hidden = !open;
+    const yes = $("welcome-parcels-yes");
+    yes.setAttribute("aria-expanded", String(open));
+    yes.classList.toggle("primary", !open);
+    yes.classList.toggle("ghost", open);
+    const warn = $("parcels-cloud").cloneNode(true);
+    for (const e of warn.querySelectorAll("[id]")) e.removeAttribute("id");
+    $("welcome-parcels-cloud").replaceChildren(...warn.childNodes);
+    const at = $("welcome-parcels-folder");
+    at.textContent = wz.parcelDir ? shownPath(wz.parcelDir) : PARCEL_NONE;
+    at.classList.toggle("path", !!wz.parcelDir);
+    at.classList.toggle("muted", !wz.parcelDir);
+    $("welcome-parcels-badges").replaceChildren(...(wz.parcelCloud ? [parcelBadge(wz.parcelCloud)] : []));
+    typedParcel();
+  }
+
+  // typedParcel offers Use typed path only for a path not used yet.
+  function typedParcel() {
+    const typed = $("welcome-parcel-path").value.trim();
+    $("welcome-parcels-set").disabled = !typed || typed === wz.parcelDir;
+  }
+
+  function setUpParcels() {
+    wz.parcels = "yes";
+    renderParcelStep();
+    $("welcome-parcels-browse").focus({ preventScroll: true });
+    $("welcome-parcels-setup").scrollIntoView({ block: "nearest" });
+  }
+
+  function notNowParcels() {
+    useParcelDir("", "");
+    wz.parcels = "no";
+    go(1);
+  }
+
+  function useParcelDir(path, cloud) {
+    wz.parcelDir = path;
+    wz.parcelCloud = cloud;
+    $("welcome-parcel-path").value = path;
+  }
+
+  // checkParcelFolder makes the folder in the box the one Start will save,
+  // after the checks and the cloud folder question of Settings. Nothing is
+  // saved or made yet. picked says it came from a folder window: refused,
+  // the box goes back to the folder chosen before; a typed path stays, to be
+  // corrected.
+  async function checkParcelFolder(picked) {
+    const path = $("welcome-parcel-path").value.trim();
+    if (path === wz.parcelDir) return true;
+    if (!path) { useParcelDir("", ""); renderParcelStep(); return true; }
+    let r;
+    try {
+      r = await postJSON("/api/welcome", { action: "parcels", path, dataDir: wz.dataDir, backupDir: wz.backupDir });
+    } catch (e) {
+      if (picked) $("welcome-parcel-path").value = wz.parcelDir;
+      typedParcel();
+      showError(e.message, "welcome-parcel-path");
+      return false;
+    }
+    if (r.cloud && r.path !== wz.parcelDir && !(await parcelCloudOK(r.cloud))) {
+      $("welcome-parcel-path").value = wz.parcelDir;
+      typedParcel();
+      $("welcome-parcels-browse").focus();
+      return false;
+    }
+    useParcelDir(r.path, r.cloud || "");
+    renderParcelStep();
+    return true;
+  }
+
+  // ---------- step 7: start ----------
 
   const PICK_NAMES = { secondlife: "the Second Life Viewer", firestorm: "Firestorm", aurora: "Aurora" };
 
@@ -322,6 +410,9 @@
       : "Reading the " + (ticked === 1 ? "1 ticked one" : num(ticked) + " ticked ones") + " from " + from.join(" and ") + ".";
     $("welcome-summary").textContent = reading + " Archive: " + (wz.dataDir || wz.view.dataDir) + "." +
       (wz.backupDir ? " Backups: " + wz.backupDir + "." : "") + " Look: " + LOOK_NAMES[wz.theme] + ".";
+    $("welcome-parcels-says").hidden = !wz.parcels;
+    $("welcome-parcels-says").textContent = wz.parcelDir ? "Parcel drop: " + shownPath(wz.parcelDir) + "."
+      : "Parcel drop: " + (wz.parcels === "yes" ? "no folder chosen yet" : "not now") + ". It is in Settings › Storage and backup › Parcel drop between your computers whenever you want it.";
   }
 
   // startSetup is Start, and the picker's Do this later (later: nothing
@@ -337,7 +428,8 @@
     $("welcome-start").disabled = true;
     const body = { picks: later ? [] : wz.picks, later, off: [],
       dataDir: later ? local : wz.dataDir === wz.view.dataDir ? "" : wz.dataDir, cloudOK: !later && !!(wz.cloud.data || wz.cloud.backup), useExisting: !later && wz.useExisting,
-      backupDir: later || wz.backupDir === (wz.view.backupDir || "") ? "" : wz.backupDir, theme: later ? "" : wz.theme };
+      backupDir: later || wz.backupDir === (wz.view.backupDir || "") ? "" : wz.backupDir, theme: later ? "" : wz.theme, parcelAsked: !later && !!wz.parcels,
+      parcelDir: later ? "" : wz.parcelDir, parcelCloudOK: !later && !!wz.parcelCloud };
     let r;
     try {
       const res = await fetch("/api/welcome/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -378,6 +470,7 @@
   async function welcomePicked(inputId, path) {
     if (inputId === "welcome-archive-path") return checkWelcomeArchive(path);
     if (inputId === "welcome-backup-path") return checkWelcomeBackup(path);
+    if (inputId === "welcome-parcel-path") return checkParcelFolder(true);
   }
   window.welcomePicked = welcomePicked;
 
@@ -388,10 +481,16 @@
     $("welcome-next").addEventListener("click", async () => {
       if (wz.step === 5 && !(await checkWelcomeArchive($("welcome-archive-path").value))) return;
       if (wz.step === 5) { leavePlaces(); return; }
+      if (wz.step === 6 && !(await checkParcelFolder(false))) return;
       go(1);
     });
     $("welcome-skip").addEventListener("click", skipStep);
     $("welcome-start").addEventListener("click", () => startSetup(false));
+    $("welcome-parcels-yes").addEventListener("click", setUpParcels);
+    $("welcome-parcels-no").addEventListener("click", notNowParcels);
+    $("welcome-parcels-set").addEventListener("click", () => checkParcelFolder(false));
+    $("welcome-parcel-path").addEventListener("input", typedParcel);
+    $("welcome-parcel-path").addEventListener("keydown", (e) => { if (e.key === "Enter") checkParcelFolder(false); });
     $("welcome-leave").addEventListener("click", leaveWelcome);
     $("welcome-existing-yes").addEventListener("click", () => { wz.useExisting = true; $("welcome-archive-existing").hidden = true; leavePlaces(); });
     $("welcome-archive-path").addEventListener("change", (e) => checkWelcomeArchive(e.target.value));

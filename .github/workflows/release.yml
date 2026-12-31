@@ -1,17 +1,20 @@
-# Builds the Windows release and puts it in a DRAFT release, for a person
-# to check and publish. It never publishes anything by itself.
+# Builds the Windows and Mac release and puts both in one DRAFT release, for
+# a person to check and publish. It never publishes anything by itself.
 #
-# Start it by hand: Actions > Windows release > Run workflow, and type the
+# Start it by hand: Actions > Release > Run workflow, and type the
 # version, which must match internal/version/version.go.
 #
 #   build     tests the code, builds the exe, the zip and SHA256SUMS.txt
 #   selftest  runs that same exe's own self-test on Windows
+#   mac       tests the code on a Mac, builds Keepsake.app, its zip and
+#             SHA256SUMS-macos.txt, and runs the self-test of the app in
+#             the zip
 #   draft     puts the same files in a draft release
 #
 # Only GitHub's own actions are used, each pinned to one exact commit, and
 # only the last job may write anything. It runs in the public repository
 # only: in any other one, a fork included, every job is skipped.
-name: Windows release
+name: Release
 
 on:
   workflow_dispatch:
@@ -100,8 +103,53 @@ jobs:
           Get-Content (Join-Path $folder 'selftest-report.txt') -Encoding utf8
           if ($run.ExitCode -ne 0) { throw "the self-test ended with $($run.ExitCode)" }
 
+  mac:
+    if: github.repository == 'KaTara-Labs/keepsake' && github.ref == 'refs/heads/main'
+    runs-on: macos-26 # Apple's own chip, as the app needs
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Check the version
+        run: |
+          code=$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/version/version.go)
+          if [ "$VERSION" != "$code" ]; then
+            echo "::error::You typed $VERSION, but the code says $code"
+            exit 1
+          fi
+      - name: Check and test the code
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Build the app
+        run: scripts/build-mac.sh
+      - name: Make the zip and its fingerprint
+        run: scripts/package-mac.sh "$RUNNER_TEMP/release"
+      - name: Check the fingerprint and run the self-test of the app in the zip
+        run: |
+          cd "$RUNNER_TEMP/release"
+          shasum -a 256 -c SHA256SUMS-macos.txt
+          ditto -x -k "keepsake-$VERSION-macos-arm64.zip" "$RUNNER_TEMP/unzipped"
+          codesign --verify --strict --deep "$RUNNER_TEMP/unzipped/Keepsake.app"
+          "$RUNNER_TEMP/unzipped/Keepsake.app/Contents/MacOS/Keepsake" -selftest "$RUNNER_TEMP/keepsake-selftest"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-mac
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 7
+
   draft:
-    needs: [build, selftest]
+    needs: [build, selftest, mac]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -114,20 +162,27 @@ jobs:
         with:
           name: release
           path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-mac
+          path: release
       - name: Make the draft release
         run: |
           cd release
-          sha256sum -c SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt SHA256SUMS-macos.txt
           {
-            echo "Keepsake $VERSION for 64-bit Windows 10 and 11. Mac coming soon."
+            echo "Keepsake $VERSION for 64-bit Windows 10 and 11, and for Macs with Apple's own chip (M1 or later) and macOS 13 or later."
             echo
-            echo "Download the zip, check its fingerprint, and extract it to a folder you will keep, such as C:\\Keepsake, NOT the Downloads folder. Then open Keepsake from there. Windows may show a warning the first time, because Keepsake is not code-signed: [what to do](https://github.com/$GH_REPO/blob/$GITHUB_SHA/UNSIGNED-APP-HELP.md)."
+            echo "**Windows:** download the Windows zip, check its fingerprint, and extract it to a folder you will keep, such as C:\\Keepsake, NOT the Downloads folder. Then open Keepsake from there. Windows may show a warning the first time, because Keepsake is not code-signed: [what to do](https://github.com/$GH_REPO/blob/$GITHUB_SHA/UNSIGNED-APP-HELP.md)."
             echo
-            echo "Fingerprints (SHA-256), also in SHA256SUMS.txt:"
+            echo "**Mac:** download the macos-arm64 zip, check its fingerprint, and drag Keepsake to your Applications folder. macOS stops it the first time, because it is not signed by a registered Apple developer: [what to do](https://github.com/$GH_REPO/blob/$GITHUB_SHA/UNSIGNED-APP-HELP.md#on-a-mac)."
+            echo
+            echo "Fingerprints (SHA-256), also in SHA256SUMS.txt (Windows) and SHA256SUMS-macos.txt (Mac):"
             echo
             echo '```'
-            cat SHA256SUMS.txt
+            cat SHA256SUMS.txt SHA256SUMS-macos.txt
             echo '```'
           } >"$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "Keepsake $VERSION" \
-            --notes-file "$RUNNER_TEMP/notes.md" "keepsake-$VERSION-windows-amd64.zip" SHA256SUMS.txt
+            --notes-file "$RUNNER_TEMP/notes.md" "keepsake-$VERSION-windows-amd64.zip" SHA256SUMS.txt \
+            "keepsake-$VERSION-macos-arm64.zip" SHA256SUMS-macos.txt

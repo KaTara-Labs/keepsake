@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -98,5 +99,30 @@ func TestSizeAndList(t *testing.T) {
 	}
 	if _, err := List("relative/path"); err == nil {
 		t.Error("a relative path should be refused")
+	}
+}
+
+// A folder in the home folder is shown with ~, as macOS writes it; one that
+// only starts with the same letters is not.
+func TestUnderHome(t *testing.T) {
+	home := filepath.Join(string(filepath.Separator)+"Users", "ivo")
+	in := filepath.Join(home, "Library", "Application Support", "Firestorm", "ivo_lark")
+	short := filepath.Join("~", "Library", "Application Support", "Firestorm", "ivo_lark")
+	for path, want := range map[string]string{
+		in: short, strings.ToUpper(home) + in[len(home):]: short, home: "~",
+		home + "ry": home + "ry", filepath.Join(home+"ry", "logs"): filepath.Join(home+"ry", "logs"),
+		filepath.Join(string(filepath.Separator)+"Volumes", "stick"): filepath.Join(string(filepath.Separator)+"Volumes", "stick"),
+	} {
+		if got := underHome(path, home); got != want {
+			t.Errorf("%s: %s, want %s", path, got, want)
+		}
+	}
+	for _, none := range []string{"", string(filepath.Separator)} {
+		if got := underHome(in, none); got != in {
+			t.Errorf("home %q: %s", none, got)
+		}
+	}
+	if h, err := os.UserHomeDir(); err == nil && (Short(filepath.Join(h, "logs")) != filepath.Join(h, "logs")) != (runtime.GOOS == "darwin") {
+		t.Error("only a Mac shortens the home folder")
 	}
 }

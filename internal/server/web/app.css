@@ -285,6 +285,17 @@ code { background: var(--code-bg); border: 1px solid var(--line); border-radius:
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) { .job-bar.unknown div { animation: none; width: 100%; opacity: .5; } }
 .job-detail { color: var(--text); font-variant-numeric: tabular-nums; }
+/* Closing (v1.2.0): the parcel on its way, over everything else. */
+#closing { width: min(480px, calc(100vw - 32px)); }
+.closing-body { text-align: center; }
+.closing-body h2 { font-size: 22px; line-height: 1.35; }
+.closing-body .job-bar { margin: 18px 0 12px; }
+.closing-body p { overflow-wrap: anywhere; }
+.closing-body .pick-row.end { justify-content: center; }
+.parcel-list { list-style: none; margin: 0; padding: 0; }
+.parcel-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.parcel-list li:first-child { border-top: 0; }
+.parcel-list .grow { min-width: min(240px, 100%); overflow-wrap: anywhere; }
 /* The same progress in the status pill's own panel (v0.99.5). */
 .check-panel { padding: 16px 18px; }
 .check-panel .job { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
@@ -710,6 +721,9 @@ dialog :is(.picker-list, .inbox-list, .same-list, .rules-body, .rule-fields, .ru
 .sec-warn { margin: 4px 0 12px; scroll-margin: calc(var(--top-h, 76px) + 16px) 0 72px; overflow-wrap: anywhere; }
 .sec-warn > p { margin: 0; }
 .sec-warn > p + p { margin-top: 6px; }
+.nearby-gap + .nearby-gap { margin-top: 14px; }
+.nearby-gap p { margin: 0 0 8px; }
+.nearby-quiet { display: block; margin-top: 4px; }
 .sec-warn:focus { outline: none; }
 .sec-warn:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
 #nearby-how { margin-left: 8px; }
@@ -730,6 +744,7 @@ dialog :is(.picker-list, .inbox-list, .same-list, .rules-body, .rule-fields, .ru
 .welcome #welcome-archive-local, .welcome .cloud-warn, .place-row .cloud-warn { margin-top: 12px; }
 .cloud-warn { overflow-wrap: anywhere; }
 .cloud-warn .link { margin-left: 0; text-align: left; }
+#welcome-parcels-setup .pick-row { margin-bottom: 12px; }
 /* The Beta tag (v0.21.2), wherever Aurora is named: the look's --attn
    pink, as text and a thin frame on no fill, so it reads at 4.5:1 or more
    on the window and on a card in every look (the self-test checks). */
@@ -758,7 +773,7 @@ dialog :is(.picker-list, .inbox-list, .same-list, .rules-body, .rule-fields, .ru
 .help-box[open] > summary::before { transform: translateY(-4px) rotate(45deg); }
 .help-box ol { margin: 6px 0 12px; padding-left: 22px; }
 .help-box li { margin: 4px 0; }
-#notice { width: min(560px, calc(100vw - 32px)); }
+#notice, #parcel-ask { width: min(560px, calc(100vw - 32px)); }
 
 /* The small "i" of a choice in a menu that opens (see app.js). Its reach
    is a little bigger than its circle. */

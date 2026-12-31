@@ -57,7 +57,15 @@ func main() {
 	preview := flag.String("preview", "", "also write a PNG showing the icon at 16, 24, 32, 48 and 256 pixels here (optional)")
 	logo := flag.String("logo", "", "also write the header logo here (optional)")
 	art := flag.String("art", "", "also write the larger picture here (optional)")
+	mac := flag.String("mac", "", "write what a Mac app needs into this folder instead: Keepsake.iconset and Info.plist (see mac.go)")
 	flag.Parse()
+	if *mac != "" && *ver != "" {
+		if err := macFiles(*dir, *ver, *mac); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *ver == "" || *out == "" {
 		fmt.Fprintln(os.Stderr, "usage: winres -brand folder -version 0.7.0 -o cmd/keepsake/rsrc_windows_amd64.syso")
 		os.Exit(2)

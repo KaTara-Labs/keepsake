@@ -3,7 +3,7 @@
 //
 // It reads the chat log folders (never changing them), copies every line
 // into its own archive in the data folder, and shows the search page in
-// Keepsake's own window (on Windows) or in the browser. It only goes
+// Keepsake's own window (on Windows and the Mac) or in the browser. It only goes
 // online to look for a new version of itself, and only when the user asks
 // for that (internal/appcheck): no account, no telemetry.
 //
@@ -34,6 +34,7 @@ import (
 	"keepsake/internal/app"
 	"keepsake/internal/appcheck"
 	"keepsake/internal/instance"
+	"keepsake/internal/pickfolder"
 	"keepsake/internal/runfrom"
 	"keepsake/internal/selftest"
 	"keepsake/internal/server"
@@ -51,6 +52,9 @@ const folderName = "Keepsake"
 // the thread that made it, and the Mac's windows only work on the main
 // thread. Locking it here, before main starts, keeps main on it.
 func init() { runtime.LockOSThread() }
+
+// computerWord is what people call the computer this is built for.
+var computerWord = map[bool]string{true: "Mac", false: "PC"}[runtime.GOOS == "darwin"]
 
 // Window sizes at normal (100%) scaling.
 const minWidth, minHeight = 720, 480
@@ -75,10 +79,16 @@ type options struct {
 	// runFrom shows the box about running from the Downloads or a
 	// temporary folder (v0.99.3, hidden, for tests).
 	runFrom string
+	// offscreen makes the Mac's window without showing it, and shows no
+	// message boxes (v1.1.0, hidden, for tests).
+	offscreen bool
 }
 
+// quiet is a test run that puts nothing on the screen.
+func (o options) quiet() bool { return o.noBrowser || o.offscreen }
+
 // hidden are options for tests only, left out of the -help list.
-var hidden = map[string]bool{"viewers": true, "welcome": true, "runfrom": true}
+var hidden = map[string]bool{"viewers": true, "welcome": true, "runfrom": true, "offscreen": true}
 
 func main() {
 	var o options
@@ -107,6 +117,7 @@ func main() {
 		o.runFrom = s
 		return nil
 	})
+	flag.BoolVar(&o.offscreen, "offscreen", false, "for tests on a Mac: make Keepsake's window but show nothing on the screen")
 	flag.Usage = usage
 	selfTest := flag.String("selftest", "", "run the headless self-test in this empty folder, on made-up chat logs only, write selftest-report.txt there and exit (0 pass, 1 fail)")
 	flag.Parse()
@@ -136,14 +147,14 @@ func main() {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		fail(err, "", o.noBrowser)
+		fail(err, "", o.quiet())
 	}
 	if o.state == "" {
 		o.state = stateDir(home, folderName)
 	}
 	logPath := openLog(o.state)
 	if err := run(o, home); err != nil {
-		fail(err, logPath, o.noBrowser)
+		fail(err, logPath, o.quiet())
 	}
 }
 
@@ -189,13 +200,17 @@ func run(o options, home string) error {
 	log.Printf("%s %s starting", version.Name, version.Version)
 	lock, err := instance.Acquire(o.state)
 	if errors.Is(err, instance.ErrRunning) {
-		if o.noBrowser {
+		if o.quiet() {
 			return errors.New("Keepsake is already running with this settings folder")
 		}
 		// Bring the running copy to the front instead of starting another.
 		if err := instance.Show(o.state, 15*time.Second); err != nil {
 			log.Print("could not reach the running copy: ", err)
-			window.Message(version.Name, "Keepsake is already running. Look for its window on the taskbar.")
+			where := "on the taskbar"
+			if runtime.GOOS == "darwin" {
+				where = "in the Dock"
+			}
+			window.Message(version.Name, "Keepsake is already running. Look for its window "+where+".")
 		}
 		return nil
 	}
@@ -231,6 +246,7 @@ func run(o options, home string) error {
 			return err
 		}
 	}
+	pickfolder.Use(window.PickFolder)
 	srv, err := server.New(a, o.port)
 	if err != nil {
 		return err
@@ -278,6 +294,12 @@ func run(o options, home string) error {
 		srv.OnOpenPage = server.OpenBrowser
 	}
 	srv.OnQuit = quit
+	// Closing Keepsake drops off its parcel first (v1.2.0), if the user
+	// picked a drop-off folder and there is anything new. The window stays
+	// for that and shows how far it is; Skip for now, or closing it again,
+	// closes it at once. Shutting the computer down is never held up.
+	beforeClose := func() bool { return a.BeginClose(quit, window.Focus) }
+	srv.OnClose = beforeClose
 	go func() {
 		stop := make(chan os.Signal, 1)
 		signal.Notify(stop, os.Interrupt)
@@ -293,7 +315,7 @@ func run(o options, home string) error {
 	if w := a.Welcome(); w.Show && w.Fresh {
 		log.Print("first run: the welcome guide is open; nothing is read until Start")
 	} else {
-		a.CheckNew(!o.noUpdate)
+		a.OpenCheck(!o.noUpdate)
 	}
 	// While the app is open it keeps looking for new lines by itself, as
 	// often as Settings says.
@@ -313,8 +335,8 @@ func run(o options, home string) error {
 		log.Print("opening the window")
 		b, err := window.Run(window.Options{
 			Title: version.Name, URL: srv.URL(), MinW: minWidth, MinH: minHeight, Bounds: saved,
-			Theme: set.Look(), HomeDir: cfg.StateDir, DevTools: o.devs,
-			OpenExternal: func(u string) { server.OpenBrowser(u) },
+			Theme: set.Look(), HomeDir: cfg.StateDir, DevTools: o.devs, Offscreen: o.offscreen,
+			OpenExternal: func(u string) { server.OpenBrowser(u) }, Closing: beforeClose,
 		})
 		inWindow.Store(false)
 		if b.W > 0 && b.H > 0 {
@@ -324,12 +346,17 @@ func run(o options, home string) error {
 		}
 		if err == nil {
 			log.Print("window closed")
-			return closeDown(a, srv, stopAuto)
+			window.Finish(func() { err = closeDown(a, srv, stopAuto) })
+			return err
+		}
+		if o.offscreen {
+			closeDown(a, srv, stopAuto)
+			return err
 		}
 		// The window could not open, or stopped working: carry on in the
 		// browser, so nothing the user was doing is lost.
 		log.Print("window: ", err)
-		window.Message(version.Name, "Keepsake's own window isn't working on this PC. Keepsake will open in your browser instead.")
+		window.Message(version.Name, "Keepsake's own window isn't working on this "+computerWord+". Keepsake will open in your browser instead.")
 	}
 
 	if !o.noBrowser {
@@ -375,9 +402,10 @@ func config(logs []string, data, state, home string) (app.Config, error) {
 	if err != nil {
 		return app.Config{}, err
 	}
+	standard := standardArchive(runtime.GOOS, home, firstRun(state) || set.SetupPending)
 	cfg := app.Config{
 		StateDir: state, IndexDir: set.IndexDir, IdentityDir: set.IdentityDir,
-		DefaultDataDir: filepath.Join(home, "Documents", folderName),
+		DefaultDataDir: standard,
 		LocalDataDir:   filepath.Join(home, folderName),
 		Locked:         map[string]string{}, Settings: set,
 	}
@@ -407,6 +435,27 @@ func config(logs []string, data, state, home string) (app.Config, error) {
 		cfg.DataDir = cfg.DefaultDataDir
 	}
 	return cfg, nil
+}
+
+// standardArchive is where the archive goes when no folder was chosen:
+// Keepsake in Documents, and on a Mac Keepsake in the user's folder
+// (v1.1.0). A Mac asks the user before an app may use Documents, all of it,
+// and iCloud may copy Documents to the internet; the user's own folder has
+// neither.
+//
+// Builds before v1.1.0 used Documents on a Mac too. An archive never moves
+// with a new version, so a settings folder that has been used (fresh is
+// false) stays with Documents unless the new place already holds an
+// archive. Documents itself is not looked at to find out.
+func standardArchive(goos, home string, fresh bool) string {
+	documents, own := filepath.Join(home, "Documents", folderName), filepath.Join(home, folderName)
+	if goos != "darwin" {
+		return documents
+	}
+	if fi, err := os.Stat(filepath.Join(own, "notebooks")); fresh || err == nil && fi.IsDir() {
+		return own
+	}
+	return documents
 }
 
 // viewerBases are the folders to look for viewers' chat folders in
@@ -452,7 +501,8 @@ func defaultLogs(home string) string {
 	case "windows":
 		candidates = []string{filepath.Join(os.Getenv("APPDATA"), "Firestorm_x64"), filepath.Join(os.Getenv("APPDATA"), "Firestorm")}
 	case "darwin":
-		candidates = []string{filepath.Join(home, "Library", "Application Support", "Firestorm_x64")}
+		support := filepath.Join(home, "Library", "Application Support")
+		candidates = []string{filepath.Join(support, "Firestorm_x64"), filepath.Join(support, "Firestorm")}
 	default:
 		candidates = []string{filepath.Join(home, ".firestorm_x64"), filepath.Join(home, ".firestorm")}
 	}

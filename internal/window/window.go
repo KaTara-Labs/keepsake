@@ -1,18 +1,18 @@
 // Package window shows Keepsake's page in its own app window, using the
-// web view the system already has: Microsoft Edge WebView2 on Windows.
+// web view the system already has: Microsoft Edge WebView2 on Windows,
+// WebKit on a Mac.
 // The window only hosts the page that the local server serves; the screens
 // and the engine are the same as in the browser.
 //
 // There is one file per system, as in package pickfolder, behind the same
-// small set of functions: Available, Run, Focus, Close, SetDark and
-// Message. Systems without a window yet (the Mac for now) report
+// small set of functions: Available, Run, Finish, Focus, Close, SetTheme,
+// PickFolder and Message. Systems without a window (Linux) report
 // ErrUnavailable from Available and Run, and Keepsake opens in the browser
 // as before.
 //
 // Run must be called from the program's main thread (main locks it in an
 // init function): Windows ties a window to the thread that made it, and the
-// Mac's windows only work on the main thread, so the later Mac file needs
-// the same.
+// Mac's windows only work on the main thread.
 package window
 
 import (
@@ -63,10 +63,26 @@ type Options struct {
 	// option, for developers).
 	DevTools bool
 
+	// Offscreen makes the window but never shows it, for tests on a Mac
+	// (v1.1.0). Windows has no use for it and ignores it.
+	Offscreen bool
+	// OffscreenSaves is the folder a file saved in such a window goes to,
+	// since no Save panel can ask; "" answers Cancel.
+	OffscreenSaves string
+
 	// OpenExternal opens an address that is not Keepsake's own page in the
 	// user's default browser.
 	OpenExternal func(url string)
+
+	// Closing is asked, on the main thread, when the user closes the window
+	// (its close button, Cmd+W, Cmd+Q, Quit in the Dock). True keeps it open
+	// for now: Close closes it later. It must answer at once. It is not
+	// asked by Close, nor when the computer logs off or shuts down.
+	Closing func() bool
 }
+
+// mayStay asks Closing.
+func (o Options) mayStay() bool { return o.Closing != nil && o.Closing() }
 
 // Background colours shown before the page has drawn, matching the page's
 // --bg colour for each theme (app.css), so the window never flashes white,

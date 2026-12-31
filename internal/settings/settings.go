@@ -107,6 +107,23 @@ type Settings struct {
 	LastBackup    *time.Time `json:"lastBackup,omitempty"`
 	LastBackupDir string     `json:"lastBackupDir,omitempty"`
 
+	// ParcelDir is the drop-off folder of the parcel drop (v1.2.0, package
+	// parcel); empty, as until the user picks one, is off. Reset settings
+	// clears it.
+	ParcelDir string `json:"parcelDir,omitempty"`
+
+	// ParcelAsked is set once the user answered, or was past, the question
+	// whether to set up the parcel drop (v1.2.1: a step of the first-run
+	// guide, or a box for people who had Keepsake already). It is asked
+	// once, so Reset settings keeps it.
+	ParcelAsked bool `json:"parcelAsked,omitempty"`
+
+	// NearbyQuiet are the avatars whose nearby chat warning was turned off
+	// with Don't show again (v1.2.1), by folder name as textnorm.Key writes
+	// it. Settings, Chats, Your avatars turns it on again. Reset settings
+	// clears it.
+	NearbyQuiet []string `json:"nearbyQuiet,omitempty"`
+
 	// The rezday banner (v0.16.0). RezdayBannerOff is the Settings switch
 	// "Show the rezday banner when Keepsake opens" turned off (the banner
 	// is on by default). RezdayBannerNotToday is the day ("YYYY-MM-DD",

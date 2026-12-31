@@ -12,6 +12,7 @@ import (
 	"keepsake/internal/archive"
 	"keepsake/internal/fsretry"
 	"keepsake/internal/index"
+	"keepsake/internal/parcel"
 	"keepsake/internal/places"
 	"keepsake/internal/progress"
 	"keepsake/internal/relocate"
@@ -71,6 +72,9 @@ func (a *App) StartMove(what, to string, allowCloud bool) error {
 		}
 		if !same(cfg.identityDir(), cfg.StateDir) {
 			avoid["computer ID folder"] = cfg.identityDir()
+		}
+		if box := cfg.Settings.ParcelDir; box != "" {
+			avoid["drop-off folder"] = filepath.Join(box, parcel.FolderName)
 		}
 		to, err = relocate.Target(from, to, avoid)
 	case MoveIndex:

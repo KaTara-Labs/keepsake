@@ -5,8 +5,9 @@
 // computer's own settings, and only read.
 //
 // On Windows it comes from the user's regional format (Settings, Time &
-// language, Region), read with GetLocaleInfoEx. Elsewhere (the Mac and
-// Linux builds used for development) it comes from LC_ALL, LC_TIME or LANG.
+// language, Region), read with GetLocaleInfoEx, and on a Mac from Language
+// & Region in System Settings. Elsewhere (the Linux builds used for
+// development) it comes from LC_ALL, LC_TIME or LANG.
 package region
 
 import (

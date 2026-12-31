@@ -151,3 +151,36 @@ func TestAddresses(t *testing.T) {
 		}
 	}
 }
+
+// TestFilePerSystem: a Mac is only told about a release that has the Mac's
+// file, and which one it is. Windows' check is as it always was (v1.1.0).
+func TestFilePerSystem(t *testing.T) {
+	const windowsOnly = `{"tag_name":"v1.3.0","assets":[{"name":"keepsake-1.3.0-windows-amd64.zip"},{"name":"SHA256SUMS.txt"}]}`
+	const both = `{"tag_name":"v1.3.0","assets":[{"name":"keepsake-1.3.0-windows-amd64.zip"},{"name":"keepsake-1.3.0-macos-arm64.zip"}]}`
+	const older = `{"tag_name":"v1.3.0","assets":[{"name":"keepsake-1.2.9-macos-arm64.zip"}]}`
+	const plainNews = "Version 1.3.0 is out. You have 1.2.3."
+	const none = "You have the newest version (1.2.3)."
+	for _, c := range []struct {
+		goos, body string
+		kind       Kind
+		words      string
+	}{
+		{"windows", windowsOnly, Newer, plainNews},
+		{"windows", both, Newer, plainNews},
+		{"windows", `{"tag_name":"v1.3.0"}`, Newer, plainNews},
+		{"darwin", both, Newer, plainNews + " The file for this Mac is keepsake-1.3.0-macos-arm64.zip."},
+		{"darwin", windowsOnly, UpToDate, none},
+		{"darwin", older, UpToDate, none},
+		{"darwin", `{"tag_name":"v1.3.0"}`, UpToDate, none},
+	} {
+		srv := httptest.NewServer(reply(200, c.body))
+		ch, err := ForTestOn(c.goos, srv.URL, "1.2.3")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r := ch.Check(context.Background()); r.Kind != c.kind || r.Words != c.words {
+			t.Errorf("%s %s: %q %q, want %q %q", c.goos, c.body, r.Kind, r.Words, c.kind, c.words)
+		}
+		srv.Close()
+	}
+}

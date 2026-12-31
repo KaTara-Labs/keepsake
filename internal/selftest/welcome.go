@@ -16,7 +16,7 @@ import (
 // welcomeSteps checks the first-run Welcome guide (v0.21.1) on made-up
 // folders: it shows on an empty state folder only (an existing install
 // never sees it; -welcome forces it), nothing is read or written outside
-// Keepsake's own folders before Start, the page has its six steps with
+// Keepsake's own folders before Start, the page has its seven steps with
 // Back and Skip, the honest words come before the avatar ticks, unticked
 // avatars are saved OFF with no Change History entry, and one avatar found
 // gets the single confirm.
@@ -81,14 +81,14 @@ func (r *run) welcomeSteps() bool {
 		return false
 	}
 
-	// 2. The page: six steps, a progress line, Back, Skip and Start, stable
+	// 2. The page: seven steps, a progress line, Back, Skip and Start, stable
 	// ids with labels, and the words of step 1.
 	page, _ := server.WebFile("index.html")
 	wjs, _ := server.WebFile("welcome.js")
 	sjs, _ := server.WebFile("settings.js")
 	ajs, _ := server.WebFile("app.js")
 	steps := 0
-	for i := 1; i <= 6; i++ {
+	for i := 1; i <= 7; i++ {
 		if strings.Contains(page, `id="welcome-step-`+string(rune('0'+i))+`" class="welcome-step" data-step="`+string(rune('0'+i))+`"`) {
 			steps++
 		}
@@ -119,8 +119,8 @@ func (r *run) welcomeSteps() bool {
 			parts++
 		}
 	}
-	r.check("the welcome guide's steps and parts", steps == 6 && parts == 12 && labelled == len(buttons) && len(buttons) >= 10,
-		"%d of 6 steps, %d of 12 parts, %d of %d buttons with an id and a label", steps, parts, labelled, len(buttons))
+	r.check("the welcome guide's steps and parts", steps == 7 && parts == 12 && labelled == len(buttons) && len(buttons) >= 10,
+		"%d of 7 steps, %d of 12 parts, %d of %d buttons with an id and a label", steps, parts, labelled, len(buttons))
 
 	// 3. The honest words come before the avatar ticks: since v0.22.2
 	// the ticks are the picker's (step 2), so its warning comes before its
@@ -132,7 +132,7 @@ func (r *run) welcomeSteps() bool {
 	r.check("the honest words before the avatar ticks", iw >= 0 && iw < ia && ip >= 0 && ip < ic &&
 		strings.Contains(page, "<b>Chats from other computers are not read unless you add them.</b>") &&
 		strings.Contains(page, `<div id="welcome-step-4" class="welcome-step" data-step="4" hidden></div>`) &&
-		strings.Contains(wjs, "const stepUsed = (n) => n !== 4;") && !strings.Contains(page, `id="welcome-avatars"`),
+		strings.Contains(wjs, "const stepUsed = (n) => n !== 4 && (n !== 6 || !!(wz.view && wz.view.askParcels));") && !strings.Contains(page, `id="welcome-avatars"`),
 		"the cannot-be-undone words, then the picker's ticks, then the other computers note; the old avatar step not asked")
 
 	// 4. Start: unticked avatars saved OFF, no Change History entry; the

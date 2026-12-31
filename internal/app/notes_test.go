@@ -187,7 +187,7 @@ func TestPictureThroughTheApp(t *testing.T) {
 	if added, err := a.SetPicture("tamsin reed", src, now); err != nil || len(added) != 0 {
 		t.Errorf("same picture again: %v %v", added, err)
 	}
-	if files, _ := os.ReadDir(a.PicturesDir()); len(files) != 1 {
+	if files, _ := os.ReadDir(a.profilesStore().PicturesDir()); len(files) != 1 {
 		t.Errorf("%d files in the pictures folder", len(files))
 	}
 	l, _ := a.Lists("")
@@ -401,7 +401,7 @@ func TestNotesBackupHealthResets(t *testing.T) {
 	}
 
 	// A missing picture is a plain note; nothing else is a problem.
-	pic := filepath.Join(a.PicturesDir(), before.Picture)
+	pic := filepath.Join(a.profilesStore().PicturesDir(), before.Picture)
 	saved, _ := os.ReadFile(pic)
 	os.Remove(pic)
 	if err := a.StartCheck(); err != nil {
@@ -485,7 +485,7 @@ func TestNotesFromABackupFolder(t *testing.T) {
 	if got.Notes.Met != "kite festival" || got.Picture != before.Picture {
 		t.Errorf("restored: %+v, was %+v", got, before)
 	}
-	if err := profiles.CheckFile(filepath.Join(b.PicturesDir(), got.Picture)); err != nil {
+	if err := profiles.CheckFile(filepath.Join(b.profilesStore().PicturesDir(), got.Picture)); err != nil {
 		t.Errorf("restored picture: %v", err)
 	}
 }

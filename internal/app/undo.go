@@ -42,7 +42,7 @@ func (a *App) UndoSorting(id int) (UndoPreview, error) {
 		return UndoPreview{}, &query.Error{Msg: err.Error()}
 	}
 	e, _ := st.Entry(id)
-	after := append(slices.Clone(entries), sorting.Entry{ID: entries[len(entries)-1].ID + 1, Kind: sorting.KindUndo, Ref: id})
+	after := append(slices.Clone(entries), sorting.Entry{ID: sorting.NextID(entries), Kind: sorting.KindUndo, Ref: id})
 	was, err := a.Index().Rows("", a.rulesOf(entries))
 	if err != nil {
 		return UndoPreview{}, err

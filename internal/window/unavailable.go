@@ -1,11 +1,11 @@
-//go:build !(windows && amd64)
+//go:build !(windows && amd64) && !(darwin && cgo)
 
 package window
 
-// Keepsake's own window exists for 64-bit Intel and AMD Windows so far
-// (the WebView2 loader it carries is the x64 one). Everywhere else,
-// including the Mac until its window is built, Keepsake opens in the
-// browser.
+// Keepsake's own window exists for 64-bit Intel and AMD Windows (the
+// WebView2 loader it carries is the x64 one) and for the Mac. Everywhere
+// else, and in a Mac build made without Apple's compiler (CGO_ENABLED=0),
+// Keepsake opens in the browser.
 
 // Available reports why the window cannot open here.
 func Available(home string) error { return ErrUnavailable }

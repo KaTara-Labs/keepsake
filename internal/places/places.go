@@ -21,9 +21,10 @@ import (
 // which one. It looks at the path only (the folder need not exist), so it
 // works before a move as well as after.
 //
-// Detection is by the folder names these services use. It cannot see every
-// setup: for example macOS can sync the whole Documents folder to iCloud
-// without changing its path. The Settings wording says so.
+// Detection is by the folder names these services use, and on a Mac by
+// asking macOS about Documents and Desktop, which iCloud can sync without
+// changing their path (macCloud). It cannot see every setup. The Settings
+// wording says so.
 func Cloud(path string) (string, bool) {
 	if name, ok := cloudName(path); ok {
 		return name, true
@@ -34,7 +35,7 @@ func Cloud(path string) (string, bool) {
 	if runtime.GOOS != "darwin" {
 		return cloudLink(path)
 	}
-	return "", false
+	return macCloud(path)
 }
 
 // cloudLink looks where the links on the way to path lead.
@@ -124,6 +125,28 @@ func norm(p string) string {
 	return p
 }
 
+// Short is a folder as it is shown: on a Mac, one inside the home folder
+// starts with ~, as macOS itself writes it (v1.2.2). It is for showing only.
+func Short(path string) string {
+	home, err := os.UserHomeDir()
+	if runtime.GOOS != "darwin" || err != nil {
+		return path
+	}
+	return underHome(path, home)
+}
+
+func underHome(path, home string) string {
+	p, h := filepath.Clean(path), filepath.Clean(home)
+	sep := string(filepath.Separator)
+	if home == "" || h == sep || len(p) < len(h) || !strings.EqualFold(p[:len(h)], h) {
+		return path
+	}
+	if rest := p[len(h):]; rest == "" || strings.HasPrefix(rest, sep) {
+		return "~" + rest
+	}
+	return path
+}
+
 // Size adds up the sizes of all files under dir. A folder that does not
 // exist has size 0. Files that vanish while counting are skipped.
 func Size(dir string) (int64, error) {
@@ -190,6 +213,9 @@ func List(dir string) (Listing, error) {
 	sort.Slice(l.Folders, func(i, j int) bool { return strings.ToLower(l.Folders[i]) < strings.ToLower(l.Folders[j]) })
 	return l, nil
 }
+
+// Exists reports whether path is a folder that can be seen now.
+func Exists(path string) bool { return isDir(path) }
 
 func isDir(p string) bool {
 	info, err := os.Stat(p)

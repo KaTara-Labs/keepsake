@@ -146,6 +146,7 @@ var (
 		webview    unsafe.Pointer
 		brush      uintptr
 		theme      string
+		sure       bool  // Close was called: Options.Closing is not asked
 		closing    bool  // the window is closing: failures from now on are part of that
 		failed     error // why the window could not open or stopped working
 		closed     Bounds
@@ -318,7 +319,7 @@ func Run(o Options) (Bounds, error) {
 		return Bounds{}, fmt.Errorf("%w: could not start COM (code 0x%08X)", ErrUnavailable, uint32(hr))
 	}
 
-	run.opts, run.theme, run.closing, run.failed = o, o.Theme, false, nil
+	run.opts, run.theme, run.closing, run.sure, run.failed = o, o.Theme, false, false, nil
 	run.minW, run.minH = o.MinW, o.MinH
 	run.origin = originOf(o.URL)
 	themeMu.Lock()
@@ -644,7 +645,7 @@ func systemDark() bool {
 // second launch of Keepsake calls it through the running copy.
 func Focus() { post(wmAppFocus) }
 
-// Close closes the window as the close button does.
+// Close closes the window without asking Options.Closing.
 func Close() { post(wmAppClose) }
 
 // SetTheme changes the title bar and background to match a new theme.
@@ -715,12 +716,18 @@ func wndProc(w, msg, wp, lp uintptr) uintptr {
 		setForegroundWindow.call(w)
 		return 0
 	case wmAppClose:
+		run.sure = true
 		postMessageW.call(w, wmClose, 0, 0)
 		return 0
 	case wmAppTheme:
 		applyTheme(w)
 		return 0
 	case wmClose:
+		// The close button, Alt+F4 or the taskbar. Logging off and shutting
+		// down never come here: DefWindowProc agrees to those at once.
+		if !run.sure && run.failed == nil && run.opts.mayStay() {
+			return 0
+		}
 		run.closing = true
 		if b, ok := placement(w); ok {
 			run.closed = b

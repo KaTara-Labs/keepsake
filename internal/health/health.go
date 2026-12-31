@@ -323,7 +323,7 @@ func notebook(dataDir, computer string, indexed []string, r *Report) ([]file, er
 			r.add(Problem{Path: rel(name), Kind: Stray, What: "A folder Keepsake does not use. It is not part of your archive, and the check left it alone."})
 		case archive.IsChunk(name):
 			chunks[name] = &file{rel: rel(name), computer: computer, name: name, size: info.Size(), present: true}
-		case name == archive.ManifestName || name == archive.ChecksumsName || name == archive.MergedName || archive.IsSortingFile(name) || archive.IsProfilesFile(name) || archive.IsTravelFile(name):
+		case archive.IsList(name):
 			meta = append(meta, file{rel: rel(name), computer: computer, name: name, size: info.Size(), present: true})
 		case strings.HasPrefix(name, archive.TempPrefix):
 			r.add(Problem{Path: rel(name), Kind: Leftover, What: "A temporary file from a save that was cut short, for example when the computer turned off. Your chats are not in it twice and nothing is lost; it is not part of your archive."})
@@ -485,6 +485,12 @@ func checkFile(dataDir string, f file) (problem string, basic bool) {
 			return "travel", false
 		}
 		return "", false
+	case archive.NamesName:
+		var v struct{ Version int }
+		if json.Unmarshal(b, &v) != nil || v.Version < 1 {
+			return "names", false
+		}
+		return "", false
 	}
 	if f.sum != nil {
 		if int64(len(b)) != f.sum.Size {
@@ -547,6 +553,10 @@ func damagedWhat(f file, this string, problem string) string {
 		return "Keepsake's note of which small files Tidy archive merged is damaged. No chats are lost: every file is read as it is and lines found twice are counted once. Keep the merged-originals folder for now: Clean up (Settings, Storage and backup, Tidy archive) stays unavailable until this is put right. If you have a Keepsake backup, copy this file back from it (Help: “How to restore by hand” under Storage and backup)."
 	case "profiles":
 		return "Your friends' pictures and notes in this file are damaged. No chats are lost, and nothing new is saved to it until it is put right; Keepsake shows the last good copy, profiles.json.bak, if there is one. If you have a Keepsake backup, copy profiles.json back from it (Help: “How to restore by hand” under Storage and backup)."
+	case "travel":
+		return "Your trips, with your notes for them, are damaged in this file. No chats are lost, and Keepsake uses the last good copy, travel.json.bak, if there is one. If you have a Keepsake backup, copy travel.json back from it (Help: “How to restore by hand” under Storage and backup)."
+	case "names":
+		return "The names you gave your avatars, as kept for your other computers, are damaged in this file. No chats and no names are lost: this computer keeps its own copy with its settings, and writes this one again the next time it opens."
 	case "sorting":
 		return "Your sorting decisions (Change History) in this file are damaged. No chats are lost, and Keepsake uses the last good copy, sorting.json.bak, if there is one. If you have a Keepsake backup, copy sorting.json back from it (Help: “How to restore by hand” under Storage and backup)."
 	case "cannot be opened":

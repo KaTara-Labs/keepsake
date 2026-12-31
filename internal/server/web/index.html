@@ -180,7 +180,7 @@
     <div class="welcome-top">
       <img class="welcome-mark" src="/brand/art.png" width="28" height="28" alt="">
       <p id="welcome-progress" class="eyebrow welcome-progress" aria-live="polite">Step 1 of 6</p>
-      <ol id="welcome-dots" class="welcome-dots" aria-hidden="true"><li class="now"></li><li></li><li></li><li></li><li></li><li></li></ol>
+      <ol id="welcome-dots" class="welcome-dots" aria-hidden="true"><li class="now"></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
     </div>
     <div class="welcome-hero">
       <img class="welcome-art" src="/brand/art.png" width="240" height="240" alt="{{artAlt}}">
@@ -239,9 +239,10 @@
       <div id="welcome-picker"></div>
       <details id="welcome-computers" class="help-box">
         <summary>Chats from another computer?</summary>
-        <p><b>Chats from other computers are not read unless you add them.</b> Keepsake reads the chat logs on the computer it runs on. Two ways to bring in another computer's chats:</p>
+        <p><b>Chats from other computers are not read unless you add them.</b> Keepsake reads the chat logs on the computer it runs on. Three ways to bring in another computer's chats:</p>
         <ul>
           <li>Install Keepsake there too and point it at the same archive folder, on a drive both computers can open. Do not use a cloud folder such as Dropbox or OneDrive for this: it can interrupt Keepsake. Each computer adds its own chats, and search finds them all.</li>
+          <li>Or give each computer an archive of its own and let them swap copies with the <b>parcel drop</b>; for that a cloud folder is fine. This guide asks about it, and it is in Settings, Storage and backup.</li>
           <li>Or copy that computer's chat folder over, tick <b>Other</b> in the list of viewers and add it there.</li>
         </ul>
       </details>
@@ -308,8 +309,34 @@
       <p class="muted small">This page changes as you pick, so you can see each look. You can change it any time in Settings, Look.</p>
     </div>
 
+    <!-- Step 6 asks about the parcel drop (v1.2.1), once. Set it up opens
+         the folder setup under the question (v1.2.2), as in Settings: the
+         cloud folder warning is copied from there (renderParcelStep), and
+         Next goes on, with or without a folder. Not now goes on at once. -->
     <div id="welcome-step-6" class="welcome-step" data-step="6" hidden>
+      <p>With the <b>parcel drop</b> each computer keeps its own archive, and they swap copies through a folder both can see: Dropbox or another sync service, a shared drive or a USB stick. Your chats, notes, trips and sorting are then on both.</p>
+      <p class="muted small">Only one computer? Choose Not now. You can set it up any time in Settings › Storage and backup › Parcel drop between your computers.</p>
+      <div class="welcome-acts">
+        <button type="button" id="welcome-parcels-yes" class="primary pill" aria-label="Set it up: choose the drop-off folder here" aria-expanded="false" aria-controls="welcome-parcels-setup">Set it up</button>
+        <button type="button" id="welcome-parcels-no" class="ghost pill" aria-label="Not now: go on without the parcel drop">Not now</button>
+      </div>
+      <div id="welcome-parcels-setup" hidden>
+        <h2 class="welcome-sub">Drop-off folder <span id="welcome-parcels-badges"></span></h2>
+        <p id="welcome-parcels-folder" aria-live="polite"></p>
+        <p id="welcome-parcels-cloud" class="keep-warn cloud-warn"></p>
+        <div class="pick-row">
+          <label for="welcome-parcel-path" class="visually-hidden">Drop-off folder</label>
+          <input id="welcome-parcel-path" type="text" spellcheck="false" placeholder="Drop-off folder, for example E:\Keepsake drop-off">
+          <button type="button" id="welcome-parcels-browse" class="ghost pill small-btn" data-browse="welcome-parcel-path" aria-label="Browse for the drop-off folder" data-tip="Open your computer's folder window. Pick the same folder on each computer.">Browse…</button>
+          <button type="button" id="welcome-parcels-set" class="ghost pill small-btn" aria-label="Use the typed path as the drop-off folder" disabled data-tip="Only for a path you typed or pasted (or press Enter). A folder picked with Browse… is used at once.">Use typed path</button>
+        </div>
+        <p class="muted small">You can leave this empty and press Next. To choose the folder later, go to Settings › Storage and backup › Parcel drop between your computers.</p>
+      </div>
+    </div>
+
+    <div id="welcome-step-7" class="welcome-step" data-step="7" hidden>
       <p id="welcome-summary" class="welcome-summary"></p>
+      <p id="welcome-parcels-says" class="small" hidden></p>
       <p class="muted small">Start saves your choices, makes the list of your avatars and builds your archive, with a progress bar. You can search while it works. Change anything later in Settings; Troubleshooting has Run setup again.</p>
       <p id="welcome-error" class="note" role="alert" hidden></p>
     </div>
@@ -742,7 +769,7 @@
       <details class="sec" id="sec-logs">
       <summary class="sec-head"><h2 id="h-logs">Chat log folders</h2><button type="button" class="badge sec-badge" id="badge-logs" hidden></button><span class="sec-sum" id="sum-logs"></span></summary>
       <div id="warn-logs" class="note sec-warn" tabindex="-1" hidden></div>
-      <p id="nearby-warn" class="note sec-warn" tabindex="-1" hidden></p>
+      <div id="nearby-warn" class="note sec-warn" tabindex="-1" hidden></div>
       <p id="logs-locked" class="note" hidden></p>
       <p class="muted">Keepsake reads the ticked avatars' chats. It only ever reads these folders and never changes or deletes anything in them. Untick one to stop reading it; everything already copied into your archive stays.</p>
       <!-- A folder just added (v0.99.3). -->
@@ -950,6 +977,43 @@
       </details>
     </section>
 
+    <!-- The parcel drop (v1.2.0): two computers, each with an archive of
+         its own, and a folder both can see. settings.js fills it. -->
+    <section class="card-box set-sec" aria-labelledby="h-parcels">
+      <details class="sec" id="sec-parcels">
+      <summary class="sec-head"><h2 id="h-parcels">Parcel drop between your computers</h2><button type="button" class="badge sec-badge" id="badge-parcels" hidden></button><span class="sec-sum" id="sum-parcels"></span></summary>
+      <div id="warn-parcels" class="note sec-warn" tabindex="-1" hidden></div>
+      <p>For Keepsake on two or more computers. Each keeps its own archive. When you close Keepsake it drops off a parcel, a copy of this computer's part of the archive (chats, trips, notes, pictures, and how you sorted and merged your lists), in a folder both computers can see. When you open Keepsake on the other one, it picks the parcel up.</p>
+      <p class="keep-warn cloud-warn" id="parcels-cloud"><strong>In a cloud folder, your chats are in that cloud.</strong> <span id="parcels-cloud-says">The drop-off folder may be in Dropbox, OneDrive or the like, because only finished copies go there and never your live archive. But parcels are not encrypted, and that service then stores your chats too. A USB stick or a shared drive at home keeps them out of any cloud.</span></p>
+      <div class="place-row" id="parcels-place">
+        <div class="place-head">
+          <h3>Drop-off folder</h3><span id="parcels-badges"></span><span class="grow"></span>
+        </div>
+        <div class="place-body">
+          <span id="parcels-folder" class="path grow"></span>
+          <button type="button" id="parcels-show" class="ghost pill small-btn" hidden>Show in folder</button>
+          <button type="button" id="parcels-off" class="ghost pill small-btn" hidden data-tip="Stop dropping off and picking up. Nothing is deleted: the parcels stay in the folder, and what was picked up stays in your archive.">Turn off</button>
+        </div>
+      </div>
+      <div class="pick-row" id="parcels-pick">
+        <label for="parcel-path" class="visually-hidden">Drop-off folder</label>
+        <input id="parcel-path" type="text" spellcheck="false" placeholder="Drop-off folder, for example E:\Keepsake drop-off">
+        <button type="button" class="ghost pill small-btn" data-browse="parcel-path" data-tip="Open your computer's folder window. The folder you pick there becomes the drop-off folder at once, after the usual checks. Pick the same folder on each computer.">Browse…</button>
+        <button type="button" id="parcels-set" class="ghost pill small-btn" disabled data-tip="Only for a path you typed or pasted (or press Enter). A folder picked with Browse… is used at once.">Use typed path</button>
+      </div>
+      <div class="pick-row" hidden>
+        <button type="button" id="parcels-sync" class="primary pill small-btn" data-tip="Pick up what your other computers dropped off, then drop off what is new here.">Sync now</button>
+      </div>
+      <p id="parcels-last" class="size-now"></p>
+      <div id="parcels-arrived" class="size-now" hidden></div>
+      <div id="parcels-others" hidden>
+        <h3>Your other computers</h3>
+        <ul id="parcels-list" class="parcel-list"></ul>
+      </div>
+      <p class="muted small"><a href="#parcels-help" id="parcels-help-link">How the parcel drop works</a></p>
+      </details>
+    </section>
+
     <section class="card-box set-sec" aria-labelledby="h-tidy">
       <details class="sec" id="sec-tidy">
       <summary class="sec-head"><h2 id="h-tidy">Tidy archive</h2><button type="button" class="badge sec-badge" id="badge-tidy" hidden></button><span class="sec-sum" id="sum-tidy"></span></summary>
@@ -1018,7 +1082,7 @@
       <summary class="sec-head"><h2 id="h-danger">Danger zone: delete data</h2><button type="button" class="badge sec-badge" id="badge-danger" hidden></button><span class="sec-sum" id="sum-danger"></span></summary>
       <p><b>Your original chat logs are never touched.</b> Each button first shows exactly what it would delete, offers a backup, and does nothing until you type <code>Delete</code>. Deleting cannot be undone: files are deleted for good, not moved to the Recycle Bin or the Trash.</p>
       <div class="danger-row">
-        <div class="grow"><h3>Reset settings</h3><p class="muted small">Puts every choice on this screen back to its default: chat log folders, backup folder, checking for new chats by itself, look and size levels, and the search filters (folded again). Your archive (imported chats included), search index, sorting decisions (Change History) and friends' pictures and notes stay, and so does where they are kept.</p></div>
+        <div class="grow"><h3>Reset settings</h3><p class="muted small">Puts every choice on this screen back to its default: chat log folders, backup folder, drop-off folder (the parcel drop is off again), checking for new chats by itself, look and size levels, and the search filters (folded again). Your archive (imported chats included), search index, sorting decisions (Change History) and friends' pictures and notes stay, and so does where they are kept.</p></div>
         <button type="button" class="ghost pill small-btn danger-open" data-level="settings" data-tip="Shows first what would be reset. Nothing changes until you type Delete.">Reset settings…</button>
       </div>
       <div class="danger-row">
@@ -1026,7 +1090,7 @@
         <button type="button" class="ghost pill small-btn danger-open" data-level="index" data-tip="Shows first what would be deleted. Nothing changes until you type Delete.">Delete search index…</button>
       </div>
       <div class="danger-row">
-        <div class="grow"><h3>Delete everything</h3><p class="muted small">Deletes this computer's archive (every chat line it copied, and the chats imported on this computer), your sorting decisions (Change History), your friends' pictures and notes, the search index, the settings and the computer ID, so Keepsake starts again as on its first launch. Other computers' archives in a shared folder, your backups and your chat logs are left alone.</p></div>
+        <div class="grow"><h3>Delete everything</h3><p class="muted small">Deletes this computer's archive (every chat line it copied, and the chats imported on this computer), your sorting decisions (Change History), your friends' pictures and notes, the search index, the settings and the computer ID, so Keepsake starts again as on its first launch. Copies picked up from your other computers' parcels are deleted too. Other computers' archives in a shared folder, the parcels in the drop-off folder, your backups and your chat logs are left alone.</p></div>
         <button type="button" class="ghost pill small-btn danger-open" data-level="everything" data-tip="Shows first exactly what would be deleted, and offers a backup. Nothing changes until you type Delete.">Delete everything…</button>
       </div>
       </details>
@@ -1165,9 +1229,10 @@
         <li><b>Links leave Keepsake.</b> In Keepsake's own window, any link to a website opens in your usual browser, not here.</li>
         <li><b>The archive is not encrypted.</b> Do not keep it in a cloud folder (OneDrive, Dropbox, iCloud, Google Drive): that can interrupt Keepsake, and your chat copies are stored in that service's cloud too. Storage and backup shows where each folder is and warns about one.</li>
         <li><b>Backups go only where you choose.</b> A backup is a plain, unencrypted copy of your archive in the folder you pick. Do not back up straight into a cloud folder: that can stop a backup partway, and the copy is in that service's cloud too. Keepsake warns you first.</li>
+        <li><b>Parcels go only where you choose.</b> The parcel drop is off until you pick a drop-off folder. Keepsake then copies this computer's part of your archive there, unencrypted. It sends nothing itself, but if that folder is in Dropbox, OneDrive or the like, your chats are then in that service's cloud. Another computer's parcel is only picked up after you say yes to it.</li>
         <li><b>Exports go only where you save them.</b> Export makes a file of part of a chat only when you press Save… and pick a place. Keepsake keeps no copy and sends it nowhere; once saved, the file is yours to look after.</li>
         <li><b>Imports read only the folder you choose.</b> Import chats reads the chat logs in a folder you pick, once, and copies the new lines into your archive. It never changes, moves or deletes anything in that folder, and does nothing until you press Add the new lines.</li>
-        <li><b>Logs about Keepsake hold no chats.</b> <code>keepsake.log</code> in the settings folder records start-up steps and errors, and for checks, backups, tidies and imports only counts, never chat text, names or folder paths.</li>
+        <li><b>Logs about Keepsake hold no chats.</b> <code>keepsake.log</code> in the settings folder records start-up steps and errors, and for checks, backups, tidies, imports and parcels only counts, never chat text, names or folder paths.</li>
       </ul>
       <p class="muted small">The same, in more detail, is in PRIVACY.md with the source code.</p>
     </details>
@@ -1241,6 +1306,7 @@
         <li>You can't turn every avatar off: Keepsake needs at least one to read.</li>
         <li id="avatars-help-rename"><b>A name of your own for any avatar:</b> right-click an avatar in the Your avatar row above Search and choose Rename…, or press its <b>Rename</b> button in Settings, Chats, Your avatars, and type the name Keepsake should show, such as the one you took in world (“Show this avatar as”; for an Aurora account, “Name this account”). It only changes what Keepsake shows: your chats and files are never changed, a chat still shows the name as written in it, and Export keeps the original name. The original stays in the small print (“known as …”), <b>Back to the original name</b> puts it back, and each change is in Change History, where you can undo it. A name must be up to 60 characters of plain text, not one another avatar shows or is called, and not like “Aurora account 3”.</li>
         <li>Each switch is kept in Change History, where Undo and Redo work as for your other changes. The choices are kept on this computer only, beside the settings; Reset settings keeps them, and Delete everything removes them with everything else.</li>
+        <li id="avatars-help-nearby"><b>The nearby chat warning:</b> when an avatar has recent IMs but no recent nearby chat, the bell says so and names the folder. Keepsake looks at all of that avatar's folders together, so nearby chat saved in any of them is enough. <b>Show folder</b> opens the folder with the newest IMs, and <b>How to fix it</b> has Firestorm's steps. <b>Don't show again</b> turns the warning off for that avatar on this computer; <b>Warn me again</b> beside the avatar in Your avatars turns it back on, and so does Reset settings.</li>
         <li>Import chats still copies an avatar you turned off, and its lines stay hidden like the rest of its chats. Backup, Check archive health and Export of your archive see all of it.</li>
       </ul>
       <p id="avatars-help-leftover" data-words="leftover"></p>
@@ -1257,6 +1323,24 @@
         <li><b>Safe to stop:</b> the new lines go into your archive in one step at the end, so Stop, a crash or the computer turning off adds nothing at all; importing again starts afresh and adds only what is still missing.</li>
         <li><b>Reset settings</b> keeps imported chats. <b>Delete everything</b> deletes the imports made on this computer with the rest of its archive, and lists each one first.</li>
       </ul>
+    </details>
+    <details id="parcels-help" class="help-box card-box">
+      <summary>Parcel drop: Keepsake on two computers</summary>
+      <p>Each computer keeps its own archive in a folder of its own. They swap copies through a <b>drop-off folder</b> that both can see: a folder in Dropbox or another sync service, a shared drive, or a USB stick you carry across. Keepsake makes a folder called <code>Keepsake parcels</code> in it. Your live archive never goes there.</p>
+      <ul>
+        <li><b>Set it up:</b> on each computer open Settings, Storage and backup, <b>Parcel drop between your computers</b>, and pick the same drop-off folder. (Keepsake asks once whether you want it: in the setup guide, where you can choose the folder right away, or in a box if you had Keepsake already.) The first time Keepsake finds a parcel from another computer it shows that computer's name and asks. Say yes only to your own.</li>
+        <li><b>When:</b> Keepsake picks parcels up when it opens and drops yours off when it closes, if there is something new. <b>Sync now</b> does both. While you use Keepsake it does neither by itself.</li>
+        <li><b>What is in a parcel:</b> the chats this computer copied and those imported on it, your trips, friends' pictures and notes, avatar names, and how you sorted, hid, merged and named your lists. What one computer picked up is not passed on to a third: each brings its own.</li>
+        <li><b>How they combine:</b> every chat line shows once. When both computers changed the same thing, the newest change counts, and Change History says which computer it came from. If you wrote notes about one friend on both computers, both notes show, and neither is overwritten.</li>
+        <li><b>What stays on each computer:</b> its settings, which avatars are turned on, and the day or month first answers.</li>
+        <li><b>Closing:</b> Keepsake first looks for the last new chat, then the bar shows the parcel landing in the folder. A message written in the last ten seconds may still be growing, so it goes next time. A cloud app may still be uploading after that, so give it a moment before you turn the computer off. <b>Skip for now</b> closes at once; the parcel then goes next time. Shutting down the computer is never held up.</li>
+        <li><b>Files that wait:</b> Keepsake checks every file against the parcel's list. One that has not arrived yet, or is still being written, waits for the next time. So does one your sync service only shows but keeps online: set the folder <code>Keepsake parcels</code> to stay on this computer (“Always keep on this device”, “Make available offline” or “Keep downloaded”). Copies a sync service names “conflicted copy” are ignored.</li>
+        <li><b>Keepsake never deletes a parcel.</b> Tidy archive makes the parcel bigger, because the folder keeps the small files as well as the merged ones. To start again with less, pick a new, empty drop-off folder on every computer: each drops off a fresh parcel there. What was picked up before stays in your archives.</li>
+        <li><b>Delete everything and the parcels:</b> it turns the parcel drop off and deletes the copies picked up here, but the parcels stay in the drop-off folder, and your other computers keep what they picked up. If you pick that folder again, Keepsake asks about every computer first, so nothing comes back by itself.</li>
+        <li><b>Different versions:</b> a parcel from a newer Keepsake that this one cannot read waits until you update.</li>
+      </ul>
+      <h3>Two computers with one ID</h3>
+      <p>Keepsake stops if it finds a parcel with this computer's own ID that it did not make. That happens when a whole computer, or Keepsake's settings folder, was copied to another one: both then claim to be the same computer. Do this on the <b>copy</b>, not on the computer that has the archive you care about most: under Where Keepsake keeps things see where the <b>Computer ID</b> is, quit Keepsake, rename the file <code>computer.json</code> there to <code>computer-old.json</code>, and start Keepsake again. It makes itself a new ID and copies its chats afresh. It can also happen on one computer, after its settings folder was put back from an old copy: then rename its folder inside <code>Keepsake parcels</code>, and press Sync now.</p>
     </details>
     <details id="travel-help" class="help-box card-box">
       <summary>Travel: where you teleported</summary>
@@ -1543,6 +1627,20 @@
     <div class="pick-row end">
       <button type="button" id="confirm-no" class="ghost pill small-btn">Cancel</button>
       <button type="button" id="confirm-yes" class="primary pill small-btn"></button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Closing (v1.2.0): shown while this computer's parcel is dropped off.
+     It cannot be put away, only skipped; app.js fills it. -->
+<dialog id="closing" role="alertdialog" aria-labelledby="closing-title" aria-describedby="closing-small">
+  <div class="confirm-body closing-body">
+    <img src="/brand/art.png" width="88" height="88" alt="">
+    <h2 id="closing-title" role="status"></h2>
+    <div id="closing-bar" class="job-bar" role="progressbar" aria-label="Parcel drop" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+    <p id="closing-small" class="muted small"></p>
+    <div class="pick-row end">
+      <button type="button" id="closing-skip" class="ghost pill small-btn"></button>
     </div>
   </div>
 </dialog>
@@ -1949,6 +2047,20 @@
       <button type="button" id="rule-builtin-off" class="primary pill small-btn" data-tip="Keepsake stops sorting by this rule. You can turn it back on here.">Turn this rule off</button>
     </div>
   </div>
+</dialog>
+
+<!-- The parcel drop, asked once (v1.2.1) of someone who had Keepsake
+     already. It opens by itself at a quiet moment (offerParcels). -->
+<dialog id="parcel-ask" aria-labelledby="parcel-ask-title">
+  <form method="dialog" class="confirm-body">
+    <h2 id="parcel-ask-title">Do you use Keepsake on another computer too?</h2>
+    <p>With the new <b>parcel drop</b> each computer keeps its own archive, and they swap copies through a folder both can see: Dropbox or another sync service, a shared drive or a USB stick. Your chats, notes, trips and sorting are then on both.</p>
+    <p class="muted small">It is off until you choose the folder.</p>
+    <div class="pick-row end">
+      <button id="parcel-ask-no" class="ghost pill small-btn" value="no">Not now</button>
+      <button id="parcel-ask-yes" class="primary pill small-btn" value="yes" autofocus>Set it up</button>
+    </div>
+  </form>
 </dialog>
 
 <!-- "Same chat?" (v0.99.7): by person, a tick box for each possible

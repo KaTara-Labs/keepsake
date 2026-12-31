@@ -2,6 +2,38 @@
 
 What changed in Keepsake, newest first. Each entry describes Keepsake as it was in that version, so a later entry may change what an earlier one says. For what Keepsake does today, see the [README](../README.md).
 
+## 1.2.2
+
+- **Set up the parcel drop right in the setup guide.** **Set it up** now opens the folder choice under the question, with the same cloud folder warning as in Settings. You see the folder you chose, and **Next** goes on. You can also leave it empty; a line says where to find it later. Start then opens your chats, and if you chose a folder, the first parcel is dropped off there.
+- **Fixed: the parcel drop question could come back.** If your archive was in its usual place, Reset settings made Keepsake forget that you had answered, and it asked again the next time it opened. Reset settings also forgot the old copies of your archive that Clean up lists. Both are now kept.
+- **The nearby chat warning is tidier.** On a Mac, a folder inside your home folder shows as `~/Library/…`, so a screenshot does not show your user name. **Show folder** still opens the real folder. The notification panel is wider, so the warning's three buttons fit on one row, and the panel stays inside the window with a larger text size.
+
+## 1.2.1
+
+- **Keepsake asks once about the parcel drop.** New users find it as a step in the setup guide. If you had Keepsake already, a box asks the first time you open this version, once nothing else is going on. **Set it up** opens its settings; **Not now** says where to find it later, and Keepsake does not ask again. You are not asked if you have used the parcel drop.
+- **A clearer warning about nearby chat.** It says which avatar, and which folder has recent IMs but no recent nearby chat, with a **Show folder** button. **Don't show again** now lasts, for that avatar on this computer; **Warn me again** beside the avatar in Settings › Chats › Your avatars turns it back on.
+- **No more false warning when an avatar has two chat folders**, such as Firestorm's usual folder and one you moved your chats to. Keepsake now looks at all of an avatar's folders together, and warns only if nearby chat is missing from all of them.
+
+## 1.2.0
+
+- **Parcel drop, for Keepsake on two computers.** Each computer keeps its own archive, and they swap copies through a drop-off folder both can see: a folder in Dropbox or another sync service, a shared drive, or a USB stick. When you close Keepsake it drops off what is new, and when you open it on the other computer it picks that up: chats, trips, notes, pictures, avatar names, and how you sorted and merged your lists. **Sync now** does both at once. Set it up in Settings › Storage and backup, **Parcel drop between your computers**. It is off until you choose a folder.
+- **Closing shows how far the parcel is**, with **Skip for now** if you are in a hurry. If the folder is missing, full or locked, Keepsake says so, keeps the parcel for next time and closes. Shutting down the computer is never held up.
+- **You are asked first.** The first time Keepsake finds a parcel from a computer it does not know, it shows that computer's name and waits for your yes.
+- **A cloud folder is fine here, with a warning.** Only finished copies go in the drop-off folder, never your live archive. They are not encrypted, so in a cloud folder your chats are in that cloud.
+- **Sorting, notes and trips from your computers now combine.** The newest change counts, and Change History says which computer it came from. If you wrote notes about one friend on both computers, both show. **If you already use one archive from several computers, you will see the other computer's sorting, names, notes and trips here after this update.** Nothing in the files is changed by that, and every change can be undone.
+- Update Keepsake on every computer. An older version still opens the archive, but shows only its own computer's sorting and notes, and will not change them once you have undone another computer's change in this version.
+- **Delete everything** also deletes the copies picked up from your other computers. The parcels in the drop-off folder stay, and nothing comes back from them unless you say yes again.
+
+## 1.1.0
+
+- **Keepsake for the Mac.** For Macs with Apple's own chip (M1 or later) and macOS 13 or later. It has the same screens and does the same things as on Windows, in a window of its own, with the Mac's menus, its usual keys (Cmd+Q, Cmd+W, Cmd+comma for Settings) and an icon in the Dock. Closing the window quits Keepsake, as on Windows, so nothing runs where you can't see it. The download is not there yet: Mac coming soon.
+- **One archive for both.** An archive made on Windows opens on the Mac as it is, and the other way round.
+- On a Mac, a new archive goes in a `Keepsake` folder in your home folder, not in Documents, so macOS has no need to ask for your Documents and iCloud does not pick it up. If you choose a folder in Documents or Desktop that iCloud keeps, the cloud folder warning says so.
+- On a Mac, a box says so if you run Keepsake from Downloads, or before it is in Applications, and tells you what to do.
+- **Check for app update** on a Mac speaks of a new version only when it has a file for the Mac.
+- [Opening Keepsake for the first time](../UNSIGNED-APP-HELP.md#on-a-mac) has the steps for a Mac.
+- Nothing changes on Windows, and your archive carries on as it is.
+
 ## 1.0.0
 
 1.0.0, the first public release.

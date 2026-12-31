@@ -69,3 +69,24 @@ func TestHere(t *testing.T) {
 		t.Errorf("a folder to keep gave %q", got)
 	}
 }
+
+func TestWhereMac(t *testing.T) {
+	const home = "/Users/sam"
+	for exe, want := range map[string]string{
+		"/Applications/Keepsake.app/Contents/MacOS/Keepsake":                                             OK,
+		"/Users/sam/Applications/Keepsake.app/Contents/MacOS/Keepsake":                                   OK,
+		"/Users/sam/Downloads/Keepsake.app/Contents/MacOS/Keepsake":                                      Downloads,
+		"/users/SAM/downloads/new/Keepsake.app/Contents/MacOS/Keepsake":                                  Downloads,
+		"/Users/sam/Downloads2/Keepsake.app/Contents/MacOS/Keepsake":                                     OK,
+		"/Users/someone/Downloads/Keepsake.app/Contents/MacOS/Keepsake":                                  OK,
+		"/private/var/folders/ab/cd/T/AppTranslocation/0A1B-2C3D/d/Keepsake.app/Contents/MacOS/Keepsake": Temp,
+		"/private/var/folders/ab/cd/T/go-build123/b001/exe/keepsake":                                     OK,
+	} {
+		if got := WhereMac(exe, home); got != want {
+			t.Errorf("%s: %q, want %q", exe, got, want)
+		}
+	}
+	if got := WhereMac("/downloads/Keepsake", ""); got != OK {
+		t.Errorf("no home folder: %q", got)
+	}
+}

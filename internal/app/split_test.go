@@ -157,7 +157,7 @@ func TestSplitRefusals(t *testing.T) {
 		t.Error("the damaged file was changed")
 	}
 
-	newer := `{"version": 8, "entries": []}`
+	newer := `{"version": 9, "entries": []}`
 	os.WriteFile(path, []byte(newer), 0o644)
 	if _, err := b.Decide(Decision{Action: "split", Key: ada.Key, To: n.Key}, now); err == nil {
 		t.Error("a split was written over a newer file")

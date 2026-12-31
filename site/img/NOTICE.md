@@ -6,4 +6,6 @@ The pictures in this folder (the Keepsake seal and the screenshots) are **not co
 
 You may not use them for anything else without permission. **If you make a website for your own version of Keepsake, use your own pictures.** See `BRANDING.md` in the top folder.
 
-The screenshots show made-up chats only. No real person's words or names are in them.
+The `kp-mac-` pictures show messages from Apple's macOS, which belong to Apple; they are here only to show how to install Keepsake.
+
+The screenshots of Keepsake show made-up chats only. No real person's words or names are in them.

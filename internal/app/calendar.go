@@ -109,11 +109,11 @@ func (a *App) calendarFriends(avatar string, guesses bool) ([]calendar.Friend, m
 // first one in a row joined into it (the same order the profile page lists
 // them).
 func typedRezday(row index.Person, st profiles.State) string {
-	if r := st.Notes[row.Key].Rezday; r != "" {
+	if r := st.Rezday(row.Key); r != "" {
 		return r
 	}
 	for _, j := range rowKeys(row) {
-		if r := st.Notes[j.Key].Rezday; r != "" {
+		if r := st.Rezday(j.Key); r != "" {
 			return r
 		}
 	}

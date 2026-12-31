@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -407,6 +408,9 @@ type AvatarRow struct {
 	// Where (v0.99.3) are its folders on this computer, in full, as the
 	// page shows them: more than one when the same name is in two places.
 	Where []string `json:"where,omitempty"`
+	// NearbyQuiet: its nearby chat warning is turned off (v1.2.1, see
+	// nearbywarn.go).
+	NearbyQuiet bool `json:"nearbyQuiet,omitempty"`
 }
 
 // AvatarsView is Settings, Avatars.
@@ -460,6 +464,7 @@ func (a *App) Avatars() AvatarsView {
 	v := AvatarsView{Avatars: []AvatarRow{}, Warn: c.warn}
 	for _, k := range order {
 		r := rows[k]
+		r.NearbyQuiet = slices.Contains(cfg.Settings.NearbyQuiet, k)
 		switch {
 		case !c.use:
 			r.On = true // no list yet: every avatar is read

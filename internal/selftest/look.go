@@ -301,7 +301,7 @@ func (r *run) privacyStep(f webFiles) {
 	for _, good := range []bool{
 		strings.HasPrefix(sec, `<details id="privacy" class="help-box card-box">`+"\n      "+`<summary id="h-privacy">Your privacy</summary>`),
 		!strings.Contains(between(served, `<details id="privacy"`, ">"), "open") && !strings.Contains(served, `<section class="card-box" id="privacy"`),
-		strings.Count(sec, "<li>") == 10 && strings.Contains(sec, "<li><b>Everything stays on your computer.</b>") && strings.Contains(sec, "The same, in more detail, is in PRIVACY.md with the source code."),
+		strings.Count(sec, "<li>") == 11 && strings.Contains(sec, "<li><b>Everything stays on your computer.</b>") && strings.Contains(sec, "The same, in more detail, is in PRIVACY.md with the source code."),
 		strings.Index(served, `<details id="find-help"`) < strings.Index(served, `<details id="privacy"`) && strings.Index(served, `<details id="privacy"`) < strings.Index(served, `<details id="format-help"`),
 		strings.Contains(served, `<a href="#settings/about" id="privacy-link">Your privacy</a>`),
 		// v0.23.3: through the one helper every jump into Settings uses,
@@ -315,7 +315,7 @@ func (r *run) privacyStep(f webFiles) {
 		}
 	}
 	r.check("Your privacy is collapsed and its link opens it", ok == 7,
-		"%d of 7 (a closed section titled Your privacy between the other two, its 10 points and closing line unchanged, the link opens it, scrolls to it clear of the header and focuses its title)", ok)
+		"%d of 7 (a closed section titled Your privacy between the other two, its 11 points and closing line unchanged, the link opens it, scrolls to it clear of the header and focuses its title)", ok)
 }
 
 // bellLabelStep: the bell's nearby-chat notice names an Aurora account
@@ -331,7 +331,7 @@ func (r *run) bellLabelStep(f webFiles) {
 	for _, good := range []bool{
 		iLabels > 0 && iBell > iLabels && strings.Count(rs, "state.avatarLabels =") == 1,
 		strings.Contains(av, `ACCOUNT_KEY.test(name) ? "Aurora account" : name`) && !strings.Contains(f.ajs, `"Account (key ending "`) && !strings.Contains(f.ajs, `"Aurora account (key ending "`),
-		strings.Contains(body(f.ajs, "function nearbyWords(who, where) {"), "list.map(avLabel)"),
+		strings.Contains(body(f.ajs, "function nearbyWords(gap) {"), "avLabel(gap.avatar)"),
 	} {
 		if good {
 			ok++

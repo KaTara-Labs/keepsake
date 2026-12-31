@@ -270,7 +270,7 @@ type UserRule struct {
 	Edited   bool   `json:"edited,omitempty"`
 	Via      string `json:"via,omitempty"` // "suggestion" for a Yes to a "Same chat?" card
 	Entry    int    `json:"entry"`         // the entry that made it what it is now
-	created  int    // the first entry that made it, for the order
+	created  int    // the place in the history of the first entry that made it, for the order
 	computer string // a copy-tail rule's computer, as written
 }
 
@@ -325,8 +325,8 @@ func (st *State) deriveRules() {
 	created := map[string]int{}
 	for _, e := range st.byID {
 		if e.Kind == KindRule && e.Key != "" {
-			if c, ok := created[e.Key]; !ok || e.ID < c {
-				created[e.Key] = e.ID
+			if c, ok := created[e.Key]; !ok || st.pos[e.ID] < c {
+				created[e.Key] = st.pos[e.ID]
 			}
 		}
 	}
@@ -352,7 +352,7 @@ func (st *State) deriveRules() {
 		if comps[i].to != comps[j].to {
 			return comps[i].to < comps[j].to
 		}
-		return comps[i].id < comps[j].id
+		return st.pos[comps[i].id] < st.pos[comps[j].id]
 	})
 	for _, c := range comps {
 		l := Loose(strings.TrimSuffix(strings.TrimSpace(c.to), ".local"))
@@ -360,7 +360,7 @@ func (st *State) deriveRules() {
 		if len(l) < 3 || byID[id] != nil {
 			continue
 		}
-		u := &UserRule{ID: id, Spec: CopySpec(c.to), On: true, Copy: true, Computer: c.id, Via: c.via, Entry: c.id, created: c.id, computer: c.to}
+		u := &UserRule{ID: id, Spec: CopySpec(c.to), On: true, Copy: true, Computer: c.id, Via: c.via, Entry: c.id, created: st.pos[c.id], computer: c.to}
 		if ed, ok := st.Current(KindRule, id); ok && ed.Rule != nil {
 			u.Spec, u.Edited, u.Entry = *ed.Rule, true, ed.ID
 		}

@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -66,6 +67,23 @@ type Checker struct {
 	address string
 	current string
 	client  *http.Client
+	// file is the download this system needs from a release, for a
+	// version; nil when it is not looked for.
+	file func(version string) string
+}
+
+// macFile is the Mac download's name in a release (scripts/package-mac.sh
+// makes it).
+func macFile(version string) string { return "keepsake-" + version + "-macos-arm64.zip" }
+
+// fileFor is Checker.file for a system. A release may be for Windows only,
+// so on a Mac one without the Mac's file is not news (v1.1.0). Windows has
+// a file in every release, and its check is as it always was.
+func fileFor(goos string) func(string) string {
+	if goos == "darwin" {
+		return macFile
+	}
+	return nil
 }
 
 // Repo is the repository looked at, for the page to name.
@@ -77,7 +95,9 @@ func Page() string { return "https://github.com/" + repo + "/releases/latest" }
 
 // New returns the checker for the public repository.
 func New() *Checker {
-	return newChecker("https://api.github.com/repos/"+repo+"/releases/latest", version.Version)
+	c := newChecker("https://api.github.com/repos/"+repo+"/releases/latest", version.Version)
+	c.file = fileFor(runtime.GOOS)
+	return c
 }
 
 // ForTest returns a checker that asks a made-up server on this computer
@@ -89,6 +109,15 @@ func ForTest(server, current string) (*Checker, error) {
 		return nil, errors.New("a test's update server must be on 127.0.0.1")
 	}
 	return newChecker("http://"+u.Host+"/repos/"+repo+"/releases/latest", current), nil
+}
+
+// ForTestOn is ForTest as it is on a system ("darwin", "windows").
+func ForTestOn(goos, server, current string) (*Checker, error) {
+	c, err := ForTest(server, current)
+	if err == nil {
+		c.file = fileFor(goos)
+	}
+	return c, err
 }
 
 func newChecker(address, current string) *Checker {
@@ -112,6 +141,9 @@ func (c *Checker) Check(ctx context.Context) Result {
 	r := c.ask(ctx)
 	r.At = time.Now()
 	r.Words = words(r, c.current)
+	if r.Kind == Newer && c.file != nil {
+		r.Words += " The file for this Mac is " + c.file(r.Version) + "."
+	}
 	return r
 }
 
@@ -140,8 +172,11 @@ func (c *Checker) ask(ctx context.Context) Result {
 		return Result{Kind: Offline} // the connection broke or was too slow
 	}
 	var rel struct {
-		Tag  string `json:"tag_name"`
-		Body string `json:"body"`
+		Tag    string `json:"tag_name"`
+		Body   string `json:"body"`
+		Assets []struct {
+			Name string `json:"name"`
+		} `json:"assets"`
 	}
 	if len(b) > replyLimit || json.Unmarshal(b, &rel) != nil {
 		return Result{Kind: BadReply}
@@ -154,7 +189,17 @@ func (c *Checker) ask(ctx context.Context) Result {
 	if !newer(theirs, ours) {
 		return Result{Kind: UpToDate}
 	}
-	return Result{Kind: Newer, Version: strings.TrimPrefix(rel.Tag, "v"), Notes: plain(rel.Body)}
+	v := strings.TrimPrefix(rel.Tag, "v")
+	if c.file != nil {
+		there := false
+		for _, a := range rel.Assets {
+			there = there || a.Name == c.file(v)
+		}
+		if !there {
+			return Result{Kind: UpToDate} // nothing newer for this system
+		}
+	}
+	return Result{Kind: Newer, Version: v, Notes: plain(rel.Body)}
 }
 
 // words are the answer as the page shows it.

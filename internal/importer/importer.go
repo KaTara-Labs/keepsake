@@ -38,6 +38,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -128,7 +129,11 @@ func CheckPath(path, dataDir string) (string, error) {
 		return "", errors.New("type or browse to a folder first")
 	}
 	if !filepath.IsAbs(path) {
-		return "", errors.New("give the folder's full path, for example C:\\Users\\you\\Documents\\Old logs")
+		example := `C:\Users\you\Documents\Old logs`
+		if runtime.GOOS == "darwin" {
+			example = "/Volumes/USB stick/Old logs"
+		}
+		return "", errors.New("give the folder's full path, for example " + example)
 	}
 	path = filepath.Clean(path)
 	info, err := os.Stat(path)

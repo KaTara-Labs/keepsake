@@ -3,6 +3,10 @@
 // or a temporary folder, which is where Windows puts a program opened from
 // inside its zip.
 //
+// On a Mac (v1.1.0) it is the Downloads folder, or the hidden, read-only
+// copy macOS runs a downloaded app from until it is moved in Finder
+// ("App Translocation").
+//
 // It only compares folder names. Nothing is opened, moved, copied or
 // deleted, and nothing is ever blocked because of the answer: the page
 // shows a box with advice, no more.
@@ -14,18 +18,18 @@ import (
 	"strings"
 )
 
-// The answers. OK is every other folder, and every system but Windows.
+// The answers. OK is every other folder, and every system but Windows and
+// the Mac.
 const (
 	OK        = ""
 	Downloads = "downloads" // in the Downloads folder, or a folder inside it
-	Temp      = "temp"      // in a temporary folder: probably opened inside the zip
+	Temp      = "temp"      // in a temporary folder: probably opened inside the zip, or on a Mac not moved since the download
 )
 
 // Valid says whether s is one of the answers.
 func Valid(s string) bool { return s == OK || s == Downloads || s == Temp }
 
-// Here says where this running program is. Only Windows gives anything but
-// OK: the zip and Downloads habits this is about are Windows ones.
+// Here says where this running program is.
 func Here() string {
 	exe, err := os.Executable()
 	if err != nil {
@@ -49,6 +53,20 @@ func Where(exe string, downloads, temps []string) string {
 		return Temp
 	}
 	if insideAny(exe, downloads) {
+		return Downloads
+	}
+	return OK
+}
+
+// WhereMac is Where for a Mac: exe is the program inside Keepsake.app, home
+// the user's folder. Letter case makes no difference, as on a Mac's usual
+// disk. Downloads is always in the home folder there.
+func WhereMac(exe, home string) string {
+	p := strings.ToLower(exe)
+	if strings.Contains(p, "/apptranslocation/") {
+		return Temp
+	}
+	if home = strings.TrimRight(strings.ToLower(home), "/"); home != "" && strings.HasPrefix(p, home+"/downloads/") {
 		return Downloads
 	}
 	return OK

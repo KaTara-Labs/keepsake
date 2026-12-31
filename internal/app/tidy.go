@@ -206,7 +206,7 @@ func (a *App) runTidy(ctx context.Context, t *progress.Tracker, cfg Config, ix *
 	// are not read (nothing can be waiting, since no automatic update
 	// runs); the index still catches up with the archive.
 	readLogs := !cfg.NoAutoUpdate
-	sum := a.update(ctx, cfg, ix, nb, readLogs, false)
+	sum := a.update(ctx, cfg, ix, nb, readLogs, false, parcelWork{})
 	a.mu.Lock()
 	a.last = &sum
 	if sum.Error == "" && !sum.Stopped {

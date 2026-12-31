@@ -52,6 +52,12 @@ const (
 	// profiles.json: backed up with the archive, and only Delete
 	// everything removes it.
 	TravelName = "travel.json"
+
+	// NamesName holds the names the user gave their avatars on this
+	// computer (v1.2.0), as they are now: a copy of what
+	// avatar-labels.json in the settings folder adds up to, so other
+	// computers can show them too.
+	NamesName = "avatar-names.json"
 )
 
 // IsSortingFile reports whether name is sorting.json or one of its two
@@ -70,6 +76,14 @@ func IsProfilesFile(name string) bool {
 // companion copies.
 func IsTravelFile(name string) bool {
 	return name == TravelName || name == TravelName+SortingBakSuffix || name == TravelName+SortingDamagedSuffix
+}
+
+// IsList reports whether name is one of the small files a notebook folder
+// holds beside its chunks: its lists and the user's own work, with their
+// companion copies.
+func IsList(name string) bool {
+	return name == ManifestName || name == ChecksumsName || name == MergedName || name == NamesName ||
+		IsSortingFile(name) || IsProfilesFile(name) || IsTravelFile(name)
 }
 
 // pictureName is a picture's file name: the SHA-256 of its contents in

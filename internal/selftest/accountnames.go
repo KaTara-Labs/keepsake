@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"keepsake/internal/app"
+	"keepsake/internal/archive"
 	"keepsake/internal/index"
 	"keepsake/internal/region"
 	"keepsake/internal/server"
@@ -232,7 +233,7 @@ func (r *run) accountNameSteps() bool {
 		"%d changes, each named “Aurora account N”, no key (%d); undo back to the number %v, redo %v; a filter of their own %v", n, keyShown, undone, redone, histPage)
 
 	// 7. No folder or chat file, and nothing in the archive, changed.
-	r.check("no folder or chat file changed by naming", sameButNew(before, tree(base), "Ivy Tamsin.txt") && same(archBefore, tree(data)),
+	r.check("no folder or chat file changed by naming", sameButNew(before, tree(base), "Ivy Tamsin.txt") && same(chatsOf(archBefore), chatsOf(tree(data))),
 		"the account folders hold only what was put there; %s of the archive compared byte for byte", plural(len(archBefore), "file"))
 
 	// 8. Counts only in the log.
@@ -247,6 +248,18 @@ func (r *run) accountNameSteps() bool {
 	}
 	return r.check("account names log counts only", leaks == 0 && strings.Contains(logged, "accounts numbered") && strings.Contains(logged, "avatars named"),
 		"keys, their ends, names and paths checked, %d in the log", leaks)
+}
+
+// chatsOf is an archive's files without the avatar names it keeps for the
+// user's other computers (v1.2.0), which naming does change.
+func chatsOf(files map[string]string) map[string]string {
+	out := map[string]string{}
+	for k, v := range files {
+		if filepath.Base(k) != archive.NamesName {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // sameButNew says whether after is before plus files named name, and

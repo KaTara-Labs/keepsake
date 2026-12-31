@@ -187,6 +187,9 @@ func (ms *Manifests) Save(dataDir string) error {
 	return writeFileAtomic(filepath.Join(dataDir, notebooksDir, ms.Own.Computer, manifestName), b)
 }
 
+// WriteFile replaces one small file of a notebook in one step.
+func WriteFile(path string, data []byte) error { return writeFileAtomic(path, data) }
+
 // writeFileAtomic replaces a file by writing a temporary copy and renaming it
 // over the old one, so readers see either the old or the new file, never half.
 func writeFileAtomic(path string, data []byte) error {
@@ -303,6 +306,22 @@ func Computers(dataDir string) []ComputerInfo {
 		out = append(out, c)
 	}
 	return out
+}
+
+// NameOf is the friendly name of the computer with this notebook, or its
+// ID when its manifest does not say.
+func NameOf(dataDir, computer string) string {
+	b, err := os.ReadFile(filepath.Join(dataDir, notebooksDir, computer, manifestName))
+	if err != nil {
+		return computer
+	}
+	var m struct {
+		Name string `json:"name"`
+	}
+	if json.Unmarshal(b, &m) != nil || m.Name == "" {
+		return computer
+	}
+	return m.Name
 }
 
 // StampApp records in this computer's manifest which version of Keepsake

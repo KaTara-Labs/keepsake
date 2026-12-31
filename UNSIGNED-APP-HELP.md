@@ -2,7 +2,7 @@
 
 Keepsake is **not code-signed**. A signature is a paid certificate that tells Windows who made a program. Without one, Windows does not know Keepsake and may warn you the first time you open it. The warning means "I don't know this program", not "I found something bad in it".
 
-This page is for Windows 10 and 11. **Mac coming soon.**
+The steps below are for Windows 10 and 11. **Mac coming soon:** its steps are ready in [On a Mac](#on-a-mac), for when the download is there.
 
 ## 1. Get it from the right place
 
@@ -64,6 +64,57 @@ To see whether it is on, open **Windows Security › App & browser control › S
 If it is on, Keepsake may not open on that PC for now. The only way round it is to switch Smart App Control off, and that takes its protection away for **every** program, not just Keepsake. We don't suggest doing that only for Keepsake.
 
 If you are thinking about it anyway, know this first: with recent Windows updates you can switch it back on later, but on a PC without them Windows has to be reset or installed again to get it back. Microsoft explains it here: [Smart App Control: frequently asked questions](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003).
+
+## On a Mac
+
+**Coming soon.** These steps are for the Mac download, `keepsake-…-macos-arm64.zip`. It is for Macs with Apple's own chip (M1 or later) and macOS 13 or later; it does not run on Macs with an Intel chip. To see which one you have, open the Apple menu › **About This Mac**.
+
+Keepsake is not signed by a registered Apple developer, and Apple has not checked it. So macOS stops it the first time, and you have to say yourself that you want to open it.
+
+### 1. Check the fingerprint
+
+Download the zip and `SHA256SUMS-macos.txt` from the same release. Your browser may open the zip by itself and put the zip in the Trash; if so, drag it from the Trash back to Downloads first.
+
+1. Open **Terminal** (press Cmd+Space, type `terminal`, press Return).
+2. Copy this line, paste it there and press Return. If macOS asks whether Terminal may use your Downloads folder, it is for this step only.
+
+   ```bash
+   shasum -a 256 ~/Downloads/keepsake-*-macos-arm64.zip
+   ```
+
+3. Compare the long code with the one in `SHA256SUMS-macos.txt`. They must be the same. **If they are different, don't open the file.** Delete it and download it again.
+
+### 2. Move it to Applications
+
+Double-click the zip if it is not open yet, then **drag Keepsake to your Applications folder** in Finder, and open it from there. If you open it in Downloads instead, macOS may run it from a hidden temporary copy; Keepsake then shows a box that says so. Your chats and settings are not affected either way.
+
+### 3. Open Anyway
+
+1. Double-click Keepsake. macOS says it can't check it and does not open it. Click **Done**, not Move to Trash.
+2. Open the Apple menu › **System Settings › Privacy & Security** and scroll down to **Security**.
+3. Next to the line about Keepsake, click **Open Anyway**, then confirm. macOS asks for your login password.
+
+The button is there for about an hour after you tried to open Keepsake; if it is gone, double-click Keepsake again. macOS remembers your choice, and asks again only for a new version. Apple explains it here: [Safely open apps on your Mac](https://support.apple.com/en-us/102445).
+
+Only do this if the fingerprint matched. If macOS says Keepsake is **damaged**, the file changed on the way to you: delete it and download it again. Never type a command that switches this protection off, whoever suggests it.
+
+If there is no **Open Anyway** button, your Mac may be managed by a workplace or school that doesn't allow it. Ask the person who looks after it.
+
+### 4. If macOS asks about a folder
+
+macOS guards some folders, such as Documents, Desktop, Downloads, USB sticks and network drives. If you choose one of them in Keepsake, macOS asks once whether Keepsake may use it. Choose **Allow** if it is the folder you picked. macOS may also ask before Keepsake reads another app's files: that is your viewer's chat log folder, which Keepsake only reads.
+
+If you said no by mistake, change it in **System Settings › Privacy & Security › Files and Folders**, then open Keepsake again. Keepsake never needs **Full Disk Access**.
+
+### 5. Removing Keepsake from a Mac
+
+1. In Keepsake, open **Settings › Storage and backup** and note the folders shown. If you want the data gone too, use **Danger zone: delete data › Delete everything…**.
+2. Quit Keepsake (Cmd+Q) and drag it from Applications to the Trash.
+3. In Finder, choose **Go › Go to Folder…**, type `~/Library/Application Support/` and put the `Keepsake` folder there in the Trash.
+4. Put your archive folder in the Trash if you don't want it: `Keepsake` in your home folder, unless you chose another. It may be the only copy of old chats.
+5. macOS may keep small files of its own about Keepsake, such as the last folder a Save window showed. They hold no chats. If you want them gone too, look in `~/Library/Preferences`, `~/Library/Caches`, `~/Library/WebKit`, `~/Library/HTTPStorages` and `~/Library/Saved Application State` for names that start with `io.github.katara-labs.keepsake`.
+
+Leave your viewer's folder alone: those are your original chats.
 
 ## Good to know
 

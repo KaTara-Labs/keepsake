@@ -115,7 +115,7 @@ func TestStoppedJobSaysStopped(t *testing.T) {
 	a.mu.Unlock()
 	a.tracker.Step(1, "indexing", "Building the search index", "lines", 0)
 	a.tracker.Label("Saving the search index")
-	sum := a.update(ctx, a.Config(), a.Index(), a.nb, false, false)
+	sum := a.update(ctx, a.Config(), a.Index(), a.nb, false, false, parcelWork{})
 	a.finish(sum, false, nil)
 
 	st, err := a.Status()

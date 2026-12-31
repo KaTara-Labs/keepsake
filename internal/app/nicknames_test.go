@@ -143,7 +143,7 @@ func TestNicknameRefusedOnBadFile(t *testing.T) {
 	if got, _ := os.ReadFile(path); string(got) != "{ damaged" {
 		t.Error("the damaged file was changed")
 	}
-	newer := `{"version": 8, "entries": []}`
+	newer := `{"version": 9, "entries": []}`
 	os.WriteFile(path, []byte(newer), 0o644)
 	if _, err := a.Decide(Decision{Action: "nickname", Key: cobalt.Key, To: "Coby"}, now); !errors.As(err, &locked) || !strings.Contains(locked.Why, "newer Keepsake") {
 		t.Errorf("newer file: %v", err)

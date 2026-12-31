@@ -3,5 +3,6 @@
   "shortName": "Keepsake",
   "company": "KaTara Labs",
   "copyright": "Copyright (c) 2026 KaTara Labs",
-  "artAlt": "A plain placeholder picture: a rose-gold ring on a soft plum disc."
+  "artAlt": "A plain placeholder picture: a rose-gold ring on a soft plum disc.",
+  "macId": "org.example.keepsake"
 }

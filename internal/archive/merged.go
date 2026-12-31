@@ -195,6 +195,24 @@ func active(dataDir, computer string) ([]Chunk, []string, error) {
 	return out, keys, nil
 }
 
+// ActiveChunks lists one notebook's chunks as the archive reads them (see
+// active): each chunk's name and the file that holds it now, by name.
+func ActiveChunks(dataDir, computer string) (map[string]string, error) {
+	chunks, _, err := active(dataDir, computer)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, c := range chunks {
+		path := filepath.Join(dataDir, filepath.FromSlash(c.Path))
+		if _, err := os.Stat(path); err != nil {
+			path = setAsidePath(dataDir, c.Path)
+		}
+		out[filepath.Base(path)] = path
+	}
+	return out, nil
+}
+
 // sortChunks orders chunks by their sort keys, then by path.
 func sortChunks(chunks []Chunk, keys []string) {
 	idx := make([]int, len(chunks))

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"keepsake/internal/archive"
+	"keepsake/internal/joined"
 	"keepsake/internal/query"
 	"keepsake/internal/textnorm"
 	"keepsake/internal/update"
@@ -43,8 +46,9 @@ import (
 //
 // A name is a label only. It is kept on this computer, beside the avatar
 // list (avatar-labels.json in the settings folder), keyed by the folder's
-// name. It never renames or touches a folder or a chat file, and nothing
-// in the archive changes. An empty name goes back to the default label.
+// name. It never renames or touches a folder or a chat file, and no chat
+// in the archive changes. Since v1.2.0 a copy of the names in effect is in
+// this computer's notebook, for the other computers (shareLabels). An empty name goes back to the default label.
 // Since v0.23.1 every name given, changed or cleared is an entry kept for
 // ever (append-only, like the other hand decisions), so Change History
 // can undo and redo it. Reset settings keeps the file (a hand decision,
@@ -77,6 +81,16 @@ type labelEntry struct {
 	// for an account: its folder name is the key.
 	Name string `json:"name,omitempty"`
 	By   string `json:"by"`
+	// Order is the time this entry counts from when At would not do:
+	// another computer whose clock runs ahead gave a later name (v1.2.0).
+	Order *time.Time `json:"order,omitempty"`
+}
+
+func (e labelEntry) when() time.Time {
+	if e.Order != nil {
+		return *e.Order
+	}
+	return e.At
 }
 
 // labelsFile is avatar-labels.json. Version 1 (v0.21.2 to v0.23.0) had
@@ -99,10 +113,12 @@ type labelState struct {
 	undone map[int]bool
 	latest map[string]int // key -> the entry in effect for it (0: none, Start)
 	byID   map[int]labelEntry
+	over   map[string]time.Time // key -> when another computer gave the name in effect
+	at     map[string]time.Time // key -> when it last changed, by an undo or redo too
 }
 
 func deriveLabels(f labelsFile) labelState {
-	st := labelState{cur: map[string]string{}, undone: map[int]bool{}, latest: map[string]int{}, byID: map[int]labelEntry{}}
+	st := labelState{cur: map[string]string{}, undone: map[int]bool{}, latest: map[string]int{}, byID: map[int]labelEntry{}, at: map[string]time.Time{}}
 	for k, v := range f.Start {
 		if v != "" {
 			st.cur[k] = v
@@ -115,6 +131,15 @@ func deriveLabels(f labelsFile) labelState {
 			st.undone[e.Ref] = true
 		case "redo":
 			delete(st.undone, e.Ref)
+		}
+	}
+	for _, e := range f.Entries {
+		k := e.Key
+		if e.Kind != KindLabel {
+			k = st.byID[e.Ref].Key
+		}
+		if t := e.when(); t.After(st.at[k]) {
+			st.at[k] = t
 		}
 	}
 	for _, e := range f.Entries {
@@ -160,7 +185,98 @@ func (a *App) readLabels() (f labelsFile, bad bool) {
 // nothing else depends on it.
 func (a *App) loadLabels() map[string]string {
 	f, _ := a.readLabels()
-	return deriveLabels(f).cur
+	return a.withOthers(deriveLabels(f)).cur
+}
+
+// The names every computer in the archive gave count (v1.2.0), the newest
+// first. avatar-labels.json is in the settings folder, which no other
+// computer sees, so each computer keeps what its file adds up to in its
+// notebook too (archive.NamesName): never read back by the computer that
+// wrote it, only by the others.
+
+// namesFile is avatar-names.json.
+type namesFile struct {
+	Version int                  `json:"version"`
+	Names   map[string]namedThen `json:"names"` // textnorm.Key of the folder name -> its name
+}
+
+// namedThen is one avatar's name and when it was given ("" and a time: put
+// back to its own).
+type namedThen struct {
+	Label string    `json:"label"`
+	At    time.Time `json:"at"`
+}
+
+// shareLabels writes this computer's names into its notebook, if they are
+// not there as they are now. A failure costs nothing here: it is tried
+// again at the next start or change.
+func (a *App) shareLabels(f labelsFile) {
+	a.mu.Lock()
+	dir, id := a.cfg.DataDir, a.Computer.ID
+	a.mu.Unlock()
+	st := deriveLabels(f)
+	out := namesFile{Version: 1, Names: map[string]namedThen{}}
+	for k, v := range st.cur {
+		out.Names[k] = namedThen{Label: v, At: st.at[k]}
+	}
+	for k, t := range st.at {
+		if _, ok := out.Names[k]; !ok && k != "" {
+			out.Names[k] = namedThen{At: t}
+		}
+	}
+	path := filepath.Join(dir, archive.NotebooksDir, id, archive.NamesName)
+	was, err := os.ReadFile(path)
+	if err != nil && len(out.Names) == 0 {
+		return
+	}
+	b, err := json.MarshalIndent(out, "", " ")
+	if err != nil || bytes.Equal(was, append(b, '\n')) {
+		return
+	}
+	if err := archive.WriteFile(path, append(b, '\n')); err != nil {
+		log.Print("avatars: the names could not be written beside the archive; tried again next time")
+	}
+}
+
+// withOthers adds the names given on other computers to st: for each
+// avatar the newest counts. over holds the avatars whose name is another
+// computer's.
+func (a *App) withOthers(st labelState) labelState {
+	st.over = map[string]time.Time{}
+	a.mu.Lock()
+	dir, id := a.cfg.DataDir, a.Computer.ID
+	a.mu.Unlock()
+	root := filepath.Join(dir, archive.NotebooksDir)
+	books, _ := os.ReadDir(root)
+	for _, b := range books {
+		if !b.IsDir() || b.Name() == id {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(root, b.Name(), archive.NamesName))
+		if err != nil {
+			continue
+		}
+		var f namesFile
+		if json.Unmarshal(data, &f) != nil {
+			continue
+		}
+		for k, n := range f.Names {
+			mine, named := st.at[k]
+			if _, start := st.cur[k]; start && !named && n.At.IsZero() {
+				continue // both from before times were kept: this computer's
+			}
+			if named && !n.At.After(mine) {
+				continue
+			}
+			st.at[k], st.over[k] = n.At, n.At
+			if n.Label == "" {
+				delete(st.cur, k)
+			} else {
+				st.cur[k] = n.Label
+			}
+		}
+	}
+	return st
 }
 
 // writeLabels writes the file in one step, with Labels brought up to date
@@ -202,6 +318,7 @@ func (a *App) writeLabels(f labelsFile) error {
 		os.Remove(tmp.Name())
 		return err
 	}
+	a.shareLabels(f)
 	return nil
 }
 
@@ -301,7 +418,7 @@ type labeler struct {
 
 func (a *App) labeler() labeler {
 	f, _ := a.readLabels()
-	return labeler{a: a, user: deriveLabels(f).cur, nums: f.Numbers, aurora: a.auroraFolders()}
+	return labeler{a: a, user: a.withOthers(deriveLabels(f)).cur, nums: f.Numbers, aurora: a.auroraFolders()}
 }
 
 // label is what the page shows for an avatar: the user's label, the
@@ -495,7 +612,7 @@ func (a *App) setLabel(name, label, via string, now time.Time) (LabelChange, err
 	k := textnorm.Key(name)
 	a.lblMu.Lock()
 	f, _ := a.readLabels()
-	st := deriveLabels(f)
+	st := a.withOthers(deriveLabels(f))
 	out := LabelChange{Own: label, Default: def}
 	if st.cur[k] == label {
 		a.lblMu.Unlock()
@@ -503,6 +620,7 @@ func (a *App) setLabel(name, label, via string, now time.Time) (LabelChange, err
 		return out, nil
 	}
 	e := labelEntry{ID: nextLabelID(f), At: now, Kind: KindLabel, Key: k, Label: label, Via: via, By: "you"}
+	e.Order = joined.Order(now, st.over[k])
 	if !viewers.IsAccount(name) {
 		e.Name = name
 	}
@@ -555,14 +673,15 @@ func (a *App) UndoLabel(id int, redo bool, now time.Time) (LabelChange, error) {
 	if redo {
 		kind = "redo"
 	}
-	f.Entries = append(append([]labelEntry{}, f.Entries...), labelEntry{ID: nextLabelID(f), At: now, Kind: kind, Ref: id, By: "you"})
+	f.Entries = append(append([]labelEntry{}, f.Entries...), labelEntry{ID: nextLabelID(f), At: now, Kind: kind, Ref: id, By: "you",
+		Order: joined.Order(now, a.withOthers(st).over[e.Key])})
 	err := a.writeLabels(f)
 	a.lblMu.Unlock()
 	if err != nil {
 		return LabelChange{}, err
 	}
 	log.Printf("avatars: an avatar's name %s", map[bool]string{true: "redone", false: "undone"}[redo])
-	cur := deriveLabels(f).cur[e.Key]
+	cur := a.withOthers(deriveLabels(f)).cur[e.Key]
 	return LabelChange{Changed: true, Own: cur}, nil
 }
 
@@ -581,6 +700,7 @@ func nextLabelID(f labelsFile) int {
 func (a *App) labelHistory() []HistoryEntry {
 	f, _ := a.readLabels()
 	st := deriveLabels(f)
+	over := a.withOthers(deriveLabels(f)).over
 	aurora := a.auroraFolders()
 	var listed map[string]string // avatars.json's names, by key, read once if needed
 	before := map[string]string{}
@@ -592,7 +712,7 @@ func (a *App) labelHistory() []HistoryEntry {
 		if e.Kind != KindLabel {
 			continue
 		}
-		he := HistoryEntry{Store: "names", Undone: st.undone[e.ID], Current: st.latest[e.Key] == e.ID}
+		he := HistoryEntry{Store: "names", Undone: st.undone[e.ID], Current: st.latest[e.Key] == e.ID && over[e.Key].IsZero()}
 		he.ID, he.At, he.Kind, he.Via, he.By = e.ID, e.At, KindLabel, e.Via, e.By
 		switch {
 		case viewers.IsAccount(e.Key):

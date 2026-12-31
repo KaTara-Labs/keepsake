@@ -1,7 +1,9 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"keepsake/internal/settings"
@@ -16,7 +18,11 @@ func TestArchiveFolder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := filepath.Join(home, "Documents", "Keepsake"); cfg.DataDir != want || cfg.DefaultDataDir != want {
+		want := filepath.Join(home, "Documents", "Keepsake")
+		if runtime.GOOS == "darwin" {
+			want = filepath.Join(home, "Keepsake")
+		}
+		if cfg.DataDir != want || cfg.DefaultDataDir != want {
 			t.Errorf("got %q (default %q), want %q", cfg.DataDir, cfg.DefaultDataDir, want)
 		}
 		if want := filepath.Join(home, "Keepsake"); cfg.LocalDataDir != want {
@@ -63,5 +69,53 @@ func TestArchiveFolder(t *testing.T) {
 func TestStateDir(t *testing.T) {
 	if got := stateDir(t.TempDir(), folderName); filepath.Base(got) != "Keepsake" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// TestStandardArchive: a Mac's new archive goes in the user's own folder,
+// and one an older build made in Documents stays in use (v1.1.0).
+func TestStandardArchive(t *testing.T) {
+	home := t.TempDir()
+	documents, own := filepath.Join(home, "Documents", "Keepsake"), filepath.Join(home, "Keepsake")
+	check := func(what, goos string, fresh bool, want string) {
+		t.Helper()
+		if got := standardArchive(goos, home, fresh); got != want {
+			t.Errorf("%s: %q, want %q", what, got, want)
+		}
+	}
+	check("Windows, new", "windows", true, documents)
+	check("Windows, used", "windows", false, documents)
+	check("Mac, new", "darwin", true, own)
+	check("Mac, used before v1.1.0", "darwin", false, documents)
+	// Some other folder called Keepsake is not an archive.
+	if err := os.Mkdir(own, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	check("Mac, used, another folder of that name", "darwin", false, documents)
+	if err := os.Mkdir(filepath.Join(own, "notebooks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	check("Mac, used, archive in the user's folder", "darwin", false, own)
+	check("Windows never looks there", "windows", false, documents)
+}
+
+// TestMacFirestorm: Firestorm on a Mac keeps its chats in a folder called
+// Firestorm; Firestorm_x64 is looked for too.
+func TestMacFirestorm(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("the Mac's folders")
+	}
+	home := t.TempDir()
+	if got := defaultLogs(home); got != "" {
+		t.Errorf("nothing there, got %q", got)
+	}
+	for _, name := range []string{"Firestorm", "Firestorm_x64"} {
+		want := filepath.Join(home, "Library", "Application Support", name)
+		if err := os.MkdirAll(want, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if got := defaultLogs(home); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
 	}
 }

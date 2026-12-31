@@ -406,7 +406,7 @@ func (s *Server) mineAct(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"added": added})
 }
 
-// picture serves one kept picture from this computer's pictures folder.
+// picture serves one kept picture from the archive.
 // Its name is the SHA-256 of its contents, so it never changes and the
 // browser may keep it.
 func (s *Server) picture(w http.ResponseWriter, r *http.Request) {
@@ -415,7 +415,7 @@ func (s *Server) picture(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	b, err := os.ReadFile(filepath.Join(s.app.PicturesDir(), name))
+	b, err := os.ReadFile(s.app.PictureFile(name))
 	if err != nil {
 		http.NotFound(w, r)
 		return

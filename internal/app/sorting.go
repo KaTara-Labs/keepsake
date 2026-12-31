@@ -15,7 +15,8 @@ import (
 // This file connects the Friends, Conferences and Groups tabs to the
 // user's own sorting decisions (internal/sorting), kept in sorting.json in
 // this computer's notebook folder. Every decision goes through Decide, so
-// every one of them is an entry in the Inbox Archive.
+// every one of them is an entry in the Inbox Archive. The decisions of the
+// other computers in the archive count too (v1.2.0): the newest wins.
 
 // sortingStore is this computer's sorting.json. The archive folder can be
 // moved, so it is looked up each time.
@@ -25,7 +26,7 @@ func (a *App) sortingStore() *sorting.Store {
 	defer a.mu.Unlock()
 	path := sorting.Path(cfg.DataDir, a.Computer.ID)
 	if a.sortStore == nil || path != a.sortPath {
-		a.sortStore, a.sortPath = sorting.Open(cfg.DataDir, a.Computer.ID), path
+		a.sortStore, a.sortPath = sorting.OpenAll(cfg.DataDir, a.Computer.ID), path
 	}
 	return a.sortStore
 }
