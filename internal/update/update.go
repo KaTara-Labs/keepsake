@@ -109,6 +109,12 @@ type Result struct {
 	UnknownLines int
 	UnknownFiles int
 
+	// Where the time went (v1.2.4, for the debug report): listing the
+	// folders, reading and parsing the changed files, and finding and
+	// writing what is new. LinesRead are the messages in those files.
+	LinesRead                        int
+	ListTook, ParseTook, ArchiveTook time.Duration
+
 	Activity []Activity // per avatar folder, from the folder listing
 	// Unlisted are the avatars with a folder that could not be listed this
 	// time, so what Activity says about them may not be all of it.
@@ -360,6 +366,7 @@ func RunWith(ctx context.Context, roots []string, nb *archive.Notebook, ms *arch
 	var res Result
 
 	// Phase 1: list files. Only directory metadata is read here.
+	began := time.Now()
 	var changed []sourceFile
 	for _, root := range roots {
 		avatars, locked, err := findAvatars(root, opts.Deep != nil && opts.Deep(root))
@@ -416,6 +423,7 @@ func RunWith(ctx context.Context, roots []string, nb *archive.Notebook, ms *arch
 	}
 	res.ProblemFolders = len(res.Problems)
 	res.Changed = len(changed)
+	res.ListTook = time.Since(began)
 	var bytesTotal, bytesDone int64
 	for _, f := range changed {
 		bytesTotal += f.state.Size
@@ -448,7 +456,11 @@ func RunWith(ctx context.Context, roots []string, nb *archive.Notebook, ms *arch
 		}
 		bytesDone += f.state.Size
 		handled++
+		one := time.Now()
 		r, err := importFile(f, out, known, batch, ms)
+		res.ParseTook += r.parse
+		res.ArchiveTook += time.Since(one) - r.parse
+		res.LinesRead += r.lines
 		res.LinesAdded += r.added
 		if r.added > 0 {
 			info := parser.ClassifyFile(f.name, f.siblings)
@@ -486,6 +498,7 @@ func RunWith(ctx context.Context, roots []string, nb *archive.Notebook, ms *arch
 		res.Pending, res.LinesAdded, res.SourcesAdded, res.Chats = res.LinesAdded, 0, 0, 0
 		return res, nil
 	}
+	began = time.Now()
 	if hw != nil {
 		if err := hw.spill(); err != nil {
 			return res, err
@@ -510,7 +523,19 @@ func RunWith(ctx context.Context, roots []string, nb *archive.Notebook, ms *arch
 			return res, err
 		}
 	}
+	res.ArchiveTook += time.Since(began)
 	return res, nil
+}
+
+// Look lists the log folders and says how many log files there are and how
+// many of them changed: what RunWith does first, and all it does when there
+// is nothing new. It reads no log and writes nothing (v1.2.4, for the debug
+// report).
+func Look(roots []string, ms *archive.Manifests, opts Options) (Result, error) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()                                   // stops RunWith before the first changed file
+	opts.Hold = func(int) bool { return true } // and with nothing read, nothing is written
+	return RunWith(ctx, roots, nil, ms, nil, nil, opts)
 }
 
 // Tally counts an avatar folder's chat log files and says when the newest
@@ -712,14 +737,17 @@ type fileResult struct {
 	guarded        int  // new lines left out because the file's archived part keeps changing
 	read           bool // the file is a chat log and mark says how far it was read
 	mark           archive.ReadMark
-	unknown        int  // lines in a timestamp style no shape reads (v0.23.0)
-	manyUnknown    bool // enough of them to tell the user
+	unknown        int           // lines in a timestamp style no shape reads (v0.23.0)
+	manyUnknown    bool          // enough of them to tell the user
+	lines          int           // messages in it
+	parse          time.Duration // reading and parsing it
 }
 
 // importFile reads one log file and writes its new lines and new source
 // references.
 func importFile(f sourceFile, w sink, known Known, b *batch, ms *archive.Manifests) (fileResult, error) {
 	var r fileResult
+	start := time.Now()
 	data, err := os.ReadFile(f.path)
 	if err != nil {
 		return r, err
@@ -730,6 +758,7 @@ func importFile(f sourceFile, w sink, known Known, b *batch, ms *archive.Manifes
 	info := parser.ClassifyFile(f.name, f.siblings)
 	entries, end := readable(data, info, SelfNames(f.avatar.Name), recent(f.mod))
 	r.held = end < len(data)
+	r.lines, r.parse = len(entries), time.Since(start)
 	var stamped int
 	r.unknown, stamped = parser.UnknownStamps(entries)
 	r.manyUnknown = parser.ManyUnknown(r.unknown, stamped)

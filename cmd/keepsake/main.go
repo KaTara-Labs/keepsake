@@ -33,6 +33,8 @@ import (
 
 	"keepsake/internal/app"
 	"keepsake/internal/appcheck"
+	"keepsake/internal/debugreport"
+	"keepsake/internal/index"
 	"keepsake/internal/instance"
 	"keepsake/internal/pickfolder"
 	"keepsake/internal/runfrom"
@@ -90,6 +92,9 @@ func (o options) quiet() bool { return o.noBrowser || o.offscreen }
 // hidden are options for tests only, left out of the -help list.
 var hidden = map[string]bool{"viewers": true, "welcome": true, "runfrom": true, "offscreen": true}
 
+// speedHelp is -speedcheck's line in the -help list.
+const speedHelp = "make a debug report: time the slow parts on this archive, print numbers and masked shapes only (no chats, names, file names or paths), save the same text as " + debugreport.FileName + " in the settings folder, and exit. It only reads, and Keepsake must be closed"
+
 func main() {
 	var o options
 	flag.Func("logs", "Firestorm chat log folder (repeat for more than one)", func(s string) error {
@@ -120,9 +125,10 @@ func main() {
 	flag.BoolVar(&o.offscreen, "offscreen", false, "for tests on a Mac: make Keepsake's window but show nothing on the screen")
 	flag.Usage = usage
 	selfTest := flag.String("selftest", "", "run the headless self-test in this empty folder, on made-up chat logs only, write selftest-report.txt there and exit (0 pass, 1 fail)")
+	speed := flag.Bool("speedcheck", false, speedHelp)
 	flag.Parse()
 
-	if o.devs {
+	if o.devs || *speed {
 		window.AttachConsole()
 	}
 	if *showVersion {
@@ -152,10 +158,64 @@ func main() {
 	if o.state == "" {
 		o.state = stateDir(home, folderName)
 	}
+	if *speed {
+		// No log, no window: nothing is written but the report.
+		if err := speedCheck(o, home); err != nil {
+			fmt.Fprintln(os.Stderr, "The speed check could not run: "+err.Error()+".")
+			os.Exit(1)
+		}
+		return
+	}
 	logPath := openLog(o.state)
 	if err := run(o, home); err != nil {
 		fail(err, logPath, o.quiet())
 	}
+}
+
+// speedCheck is -speedcheck (v1.2.4): the debug report that Settings, About
+// makes, without opening Keepsake. It changes nothing.
+func speedCheck(o options, home string) error {
+	log.SetOutput(io.Discard)
+	state, err := filepath.Abs(o.state)
+	if err != nil {
+		return err
+	}
+	o.state = state
+	if firstRun(o.state) {
+		return index.ErrNoIndex // and Acquire would make the folder
+	}
+	lock, err := instance.Acquire(o.state)
+	if errors.Is(err, instance.ErrRunning) {
+		return errors.New("Keepsake is open. Close it and try again, or press Make a debug report in Settings, About")
+	}
+	if err != nil {
+		return err
+	}
+	defer lock.Unlock() // Release would also take running.json away
+	cfg, err := config(o.logs, o.data, o.state, home)
+	if err != nil {
+		return err
+	}
+	cfg.ViewerBases = viewerBases(o, home)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	fmt.Fprintln(os.Stderr, "Making a debug report. This can take a few minutes with a very large archive. Press Ctrl+C to stop.")
+	text, err := app.SpeedCheck(ctx, cfg, func(done, total int, label string) {
+		fmt.Fprintf(os.Stderr, "%3d%%  %s\n", done*100/total, label)
+	})
+	if errors.Is(err, context.Canceled) {
+		return errors.New("it was stopped, and nothing was saved")
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Print(text)
+	path, err := app.WriteDebugReport(cfg, o.state, text, true)
+	if err != nil {
+		return fmt.Errorf("the report above could not be saved: %w", err)
+	}
+	fmt.Fprintln(os.Stderr, "\nSaved as "+path)
+	return nil
 }
 
 // openLog sends log output to keepsake.log in the settings folder (and to

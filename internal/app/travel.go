@@ -421,9 +421,12 @@ type TravelData struct {
 // travelData reads what is new from Firestorm, then builds the trips of
 // avatar ("" for every avatar).
 func (a *App) travelData(avatar string) (TravelData, map[string]travel.RegionSum, error) {
-	avs, err := a.SyncTravel()
-	if err != nil {
-		return TravelData{}, nil, err
+	var avs []AvatarTravel
+	if !a.lookOnly { // reading the viewer's files adds to travel.json
+		var err error
+		if avs, err = a.SyncTravel(); err != nil {
+			return TravelData{}, nil, err
+		}
 	}
 	store := a.travelStore()
 	f, warn, err := store.Read()

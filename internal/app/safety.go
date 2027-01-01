@@ -56,6 +56,9 @@ func (a *App) startJob(job string, steps int, note string) (context.Context, *pr
 	if a.running {
 		return nil, nil, a.busy()
 	}
+	if a.debug.running {
+		return nil, nil, errDebugBusy
+	}
 	ctx, stop := context.WithCancel(context.Background())
 	a.running, a.stop, a.job, a.result, a.auto, a.quiet = true, stop, job, nil, false, false
 	a.tracker = progress.New(job, steps, note)

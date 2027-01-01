@@ -35,6 +35,9 @@ func ListLogs(av Avatar) ([]LogFile, error) {
 	return out, nil
 }
 
+// Info is what the file's name says about its chat.
+func (lf LogFile) Info() parser.FileInfo { return parser.ClassifyFile(lf.f.name, lf.f.siblings) }
+
 // ReadLog reads one log file with the reader's rules and returns what an
 // update would archive from it: the file's chat name and type, and its
 // entries (a file still being written leaves out its newest message, for

@@ -210,6 +210,8 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/welcome/start", s.welcomeStart)
 	m.HandleFunc("GET /api/appcheck", s.appCheck)
 	m.HandleFunc("POST /api/appcheck", s.appCheckAct)
+	m.HandleFunc("GET /api/debug", s.debug)
+	m.HandleFunc("POST /api/debug", s.debugAct)
 	m.HandleFunc("POST /api/open", s.openLink)
 	m.HandleFunc("GET /api/page", s.pageState)
 	m.HandleFunc("POST /api/page", s.setPage)

@@ -155,6 +155,9 @@ const maxName = 100
 // user decides exists outside the history.
 func (a *App) Decide(d Decision, now time.Time) ([]sorting.Entry, error) {
 	added, err := a.decide(d, now)
+	if len(added) > 0 {
+		a.forgetCounts()
+	}
 	for _, e := range added {
 		// An avatar's old name, or an undo or redo that may be of one.
 		if e.Kind == sorting.KindOwnName || !sorting.IsDecision(e.Kind) {
@@ -170,6 +173,16 @@ func (a *App) Decide(d Decision, now time.Time) ([]sorting.Entry, error) {
 		}
 	}
 	return added, err
+}
+
+// forgetCounts has the lines per chat counted again after a change of the
+// user's to what is listed where (v1.2.5). The rows are worked out from
+// those counts each time, so this is only to be safe: until v1.2.5 the next
+// check for new chats did it.
+func (a *App) forgetCounts() {
+	if ix := a.Index(); ix != nil {
+		ix.Forget()
+	}
 }
 
 func (a *App) decide(d Decision, now time.Time) ([]sorting.Entry, error) {

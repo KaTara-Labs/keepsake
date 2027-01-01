@@ -1202,6 +1202,22 @@
       <p class="muted small">Keepsake asks GitHub, where it is published, for its newest version number and what changed. The question holds only the app's name and version. GitHub also sees your internet (IP) address, as every website does.</p>
       </details>
     </section>
+    <section class="card-box set-sec" aria-labelledby="h-debug">
+      <details class="sec" id="sec-debug">
+      <summary class="sec-head"><h2 id="h-debug">Debug report</h2><button type="button" class="badge sec-badge" id="badge-debug" hidden></button><span class="sec-sum" id="sum-debug">For when something is slow or looks wrong</span></summary>
+      <!-- Make a debug report (v1.2.4, internal/app/debugreport.go): one
+           press makes one file, and nothing goes on afterwards. -->
+      <p id="debug-help">If Keepsake is slow or reads something wrongly, this makes one plain text file that helps us find out why. It holds only numbers, times, and the shape of your chat lines with every letter and digit hidden. It holds no chat text, names, file names or paths.</p>
+      <p>Keepsake never sends it. It stays on your computer unless you send it yourself, and you can read all of it first. Each press makes one report, and nothing keeps running afterwards. Your chats, archive and settings are only read. With a very large archive it can take a few minutes, and you can keep using Keepsake meanwhile.</p>
+      <div class="pick-row"><button type="button" id="debug-make" class="ghost accent pill small-btn">Make a debug report</button><button type="button" id="debug-cancel" class="ghost pill small-btn" hidden>Cancel</button></div>
+      <p id="debug-step" class="muted small" role="status"></p>
+      <div id="debug-result" tabindex="-1" role="group" aria-label="The debug report" hidden>
+        <p id="debug-said"></p>
+        <div class="pick-row"><button type="button" id="debug-show" class="ghost pill small-btn">Show in folder</button><button type="button" id="debug-save" class="ghost pill small-btn">Save as…</button></div>
+        <pre id="debug-text" class="format-example debug-text" tabindex="0" aria-label="What the debug report says"></pre>
+      </div>
+      </details>
+    </section>
     <details id="find-help" class="help-box card-box">
       <summary>What Keepsake can and can't find</summary>
       <p><b>Our grimlins are brilliant at finding what you saved. They can't find what was never there.</b></p>
@@ -1232,6 +1248,7 @@
         <li><b>Parcels go only where you choose.</b> The parcel drop is off until you pick a drop-off folder. Keepsake then copies this computer's part of your archive there, unencrypted. It sends nothing itself, but if that folder is in Dropbox, OneDrive or the like, your chats are then in that service's cloud. Another computer's parcel is only picked up after you say yes to it.</li>
         <li><b>Exports go only where you save them.</b> Export makes a file of part of a chat only when you press Save… and pick a place. Keepsake keeps no copy and sends it nowhere; once saved, the file is yours to look after.</li>
         <li><b>Imports read only the folder you choose.</b> Import chats reads the chat logs in a folder you pick, once, and copies the new lines into your archive. It never changes, moves or deletes anything in that folder, and does nothing until you press Add the new lines.</li>
+        <li><b>The debug report holds no chats and is never sent.</b> Make a debug report, in <b>Debug report</b> above, makes a file of numbers, times and masked shapes only, and Keepsake never sends it anywhere: it stays on your computer unless you send it yourself.</li>
         <li><b>Logs about Keepsake hold no chats.</b> <code>keepsake.log</code> in the settings folder records start-up steps and errors, and for checks, backups, tidies, imports and parcels only counts, never chat text, names or folder paths.</li>
       </ul>
       <p class="muted small">The same, in more detail, is in PRIVACY.md with the source code.</p>

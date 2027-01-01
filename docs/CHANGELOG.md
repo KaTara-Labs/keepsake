@@ -2,6 +2,16 @@
 
 What changed in Keepsake, newest first. Each entry describes Keepsake as it was in that version, so a later entry may change what an earlier one says. For what Keepsake does today, see the [README](../README.md).
 
+## 1.2.5
+
+- **Faster on very large archives:** Keepsake no longer recounts everything after a check that found nothing new.
+
+## 1.2.4
+
+- **New: a speed check for very large archives.** It times the slow parts of Keepsake on your own archive, so we can see what to make faster.
+- **New: Make a debug report.** If Keepsake is slow or reads something wrongly, press **Make a debug report** in Settings › About › Debug report. It makes one plain text file, `keepsake-debug.txt`, that says where it was saved and opens in Notepad. It holds only numbers, times and the shape of your chat lines with every letter and digit hidden: no chat text, names, file names or paths. Keepsake never sends it; you can read all of it first and decide yourself. Each press makes one report, and nothing keeps running afterwards.
+- For those who start Keepsake from a command line, `-speedcheck` makes the same report.
+
 ## 1.2.3
 
 - **Fixed: “You 0% of lines” on a friend's profile.** Aurora names an account's folder with a code instead of your name, so Keepsake could not tell which lines were yours. The name you give the account now says so, everywhere Keepsake looks for your lines: profiles, Show chat, Travel, nearby chat and Conferences. The setup guide, the bell and Rename say this where you type the name. The numbers are counted again by themselves; your archive and chat logs are not changed. Aurora is still Beta: this was tried on made-up chats, not on a real Aurora folder, so please tell us if it looks wrong.

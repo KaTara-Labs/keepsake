@@ -136,12 +136,15 @@ type Index struct {
 	statsAt time.Time
 	dirty   bool // lines changed since stats were counted
 
-	// gen counts changes to the lines (under statsMu), so the Friends and
-	// Groups totals (see chatTotals) know when to count again.
-	gen       int64
-	totals    []chatTotal
-	totalsAt  time.Time
-	totalsGen int64
+	// gen is the number of the last change (under statsMu, see gens), so
+	// the Friends and Groups totals (see chatTotals) know when to count
+	// again. settledGen is the change that settled or Forget last noted:
+	// totals from before it are never shown, however fresh.
+	gen        int64
+	settledGen int64
+	totals     []chatTotal
+	totalsAt   time.Time
+	totalsGen  int64
 	// speakers of each conference chat, worked out with the totals (see
 	// confSpeakers), for the Conferences tab's "who was there".
 	confSpk map[int64][]speakerCount
@@ -227,7 +230,7 @@ func open(path string) (*Index, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Index{db: db, path: path, dirty: true}, nil
+	return &Index{db: db, path: path, dirty: true, gen: gens.Add(1)}, nil
 }
 
 // removeIndex deletes the index file and SQLite's side files.
@@ -382,10 +385,20 @@ type SyncResult struct {
 // cannot be read is reported and left for the next Sync. Each chunk is saved
 // as it is read, so stopping (by cancelling ctx) loses nothing: the next
 // Sync carries on with the chunks that are left.
-func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncProgress)) (SyncResult, error) {
-	var res SyncResult
+//
+// A Sync that wrote nothing keeps every count (v1.2.5): most checks for new
+// chats find none, and counting a very large archive again takes a while.
+func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncProgress)) (res SyncResult, err error) {
 	ix.agents.write.Lock()
 	defer ix.agents.write.Unlock()
+	// wrote says that something the counts rest on may be different now.
+	// After an error nobody knows how far it got, so that counts too.
+	wrote := false
+	defer func() {
+		if wrote || err != nil {
+			ix.settled()
+		}
+	}()
 	if err := ix.loadAgents(); err != nil {
 		return res, err
 	}
@@ -410,7 +423,9 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	// merged chunk, once it is indexed: now for merged chunks read
 	// earlier, and below as each new one is read.
 	moves := archive.Retirements(dataDir)
-	if err := ix.repoint(moves, ""); err != nil {
+	moved, err := ix.repoint(moves, "")
+	wrote = wrote || moved
+	if err != nil {
 		return res, err
 	}
 	if len(todo) > 0 && ix.names == nil {
@@ -441,11 +456,12 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 			res.Problems = append(res.Problems, err.Error())
 			continue
 		}
+		wrote = true
 		res.Chunks++
 		res.Lines += added
 		p.Lines = res.Lines
 		ix.changed()
-		if err := ix.repoint(moves, c.Path); err != nil {
+		if _, err := ix.repoint(moves, c.Path); err != nil {
 			return res, err
 		}
 	}
@@ -453,23 +469,32 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	// Lines with a date like 03/04/2026 may settle, or need, the order of
 	// lines indexed before them (v0.23.0).
 	if ix.takeRedate() {
-		if _, err := ix.Redate(); err != nil {
+		n, err := ix.Redate()
+		wrote = wrote || n > 0
+		if err != nil {
 			ix.WantRedate() // try again next time
 			return res, err
 		}
 	}
 	// The lines just read may say whose link is whose (v0.99.14).
-	if _, err := ix.nameAgents(); err != nil {
+	named, err := ix.nameAgents()
+	wrote = wrote || named > 0
+	if err != nil {
 		return res, err
 	}
 	// The avatars, or the names the user gave them, may have changed which
 	// lines are the user's own (v1.2.3).
-	if _, err := ix.markOwn(); err != nil {
+	own, err := ix.markOwn()
+	wrote = wrote || own > 0
+	if err != nil {
 		return res, err
 	}
 	// The talk numbers of every IM chat that changed are worked out again,
-	// even after a stop: each chunk read is in for good.
-	if err := ix.refreshTalk(func() { p.Counting = true; progress(p) }); err != nil {
+	// even after a stop: each chunk read is in for good. Some may be left
+	// from a run that was cut short.
+	talked, err := ix.refreshTalk(func() { p.Counting = true; progress(p) })
+	wrote = wrote || talked > 0
+	if err != nil {
 		return res, err
 	}
 	p.Counting = false
@@ -478,7 +503,6 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 		progress(p)
 		ix.checkpoint()
 	}
-	ix.settled()
 	return res, nil
 }
 
@@ -494,7 +518,8 @@ const repointBatch = 1000
 // moves into into are done, or all of them when into is empty. It is a
 // no-op until both chunks are known to the index, so it is safe to call
 // at any time; the lines, their ids and so every search stay as they were.
-func (ix *Index) repoint(moves []archive.Retirement, into string) error {
+// It reports whether it moved any.
+func (ix *Index) repoint(moves []archive.Retirement, into string) (bool, error) {
 	type move struct{ from, into, first int64 }
 	var todo []move
 	for _, m := range moves {
@@ -511,11 +536,11 @@ func (ix *Index) repoint(moves []archive.Retirement, into string) error {
 		todo = append(todo, move{from, to, int64(m.First)})
 	}
 	if len(todo) == 0 {
-		return nil
+		return false, nil
 	}
 	tx, err := ix.db.Begin()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer tx.Rollback()
 	for start := 0; start < len(todo); start += repointBatch {
@@ -529,15 +554,18 @@ func (ix *Index) repoint(moves []archive.Retirement, into string) error {
 		// One pass over the lines for the whole batch.
 		if _, err := tx.Exec(`WITH m(from_id, into_id, first) AS (VALUES `+strings.Join(rows, ",")+`)
 			UPDATE lines SET chunk = m.into_id, rec = lines.rec + m.first FROM m WHERE lines.chunk = m.from_id`, args...); err != nil {
-			return err
+			return false, err
 		}
 		for _, m := range part {
 			if _, err := tx.Exec(`DELETE FROM chunks WHERE id=?`, m.from); err != nil {
-				return err
+				return false, err
 			}
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // Built reports whether MarkBuilt was called since the index was created.

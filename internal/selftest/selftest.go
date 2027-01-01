@@ -456,6 +456,8 @@ func (r *run) all() bool {
 	r.infoSteps()
 	// 43. The update check, finding a name, New chats found (v0.99.9).
 	r.updateAndNameSteps()
+	// Make a debug report (v1.2.4).
+	r.debugReportSteps()
 	// 44. Visit website and Feedback, and no buttons under the list (v0.99.10).
 	r.feedbackSteps()
 	// 45. The header on one row (v0.99.11).

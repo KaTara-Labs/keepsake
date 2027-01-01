@@ -76,27 +76,28 @@ const talkBatch = 200
 
 // refreshTalk works out the talk rows of every chat marked dirty, and
 // unmarks it in the same transaction, so a crash leaves it marked. started
-// is called once if there is anything to do, for the progress bar.
-func (ix *Index) refreshTalk(started func()) error {
+// is called once if there is anything to do, for the progress bar. It
+// reports how many chats there were to do.
+func (ix *Index) refreshTalk(started func()) (int, error) {
 	var dirty []int64
 	rows, err := ix.db.Query(`SELECT chat FROM talkdirty ORDER BY chat`)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for rows.Next() {
 		var c int64
 		if err := rows.Scan(&c); err != nil {
 			rows.Close()
-			return err
+			return 0, err
 		}
 		dirty = append(dirty, c)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return err
+		return 0, err
 	}
 	if len(dirty) == 0 {
-		return nil
+		return 0, nil
 	}
 	if started != nil {
 		started()
@@ -104,7 +105,7 @@ func (ix *Index) refreshTalk(started func()) error {
 	start := time.Now()
 	for i := 0; i < len(dirty); i += talkBatch {
 		if err := ix.refreshChats(dirty[i:min(i+talkBatch, len(dirty))]); err != nil {
-			return err
+			return len(dirty), err
 		}
 	}
 	ms := time.Since(start).Milliseconds()
@@ -113,7 +114,7 @@ func (ix *Index) refreshTalk(started func()) error {
 	ix.statsMu.Unlock()
 	// Counts and a time only, for test reports.
 	log.Printf("show profile: talk numbers worked out for %d chats in %d ms", len(dirty), ms)
-	return nil
+	return len(dirty), nil
 }
 
 func (ix *Index) refreshChats(chats []int64) error {
@@ -415,11 +416,9 @@ func (ix *Index) RefreshTalk() error {
 	if _, err := ix.db.Exec(`INSERT OR IGNORE INTO talkdirty(chat) SELECT id FROM chats WHERE type = 'im'`); err != nil {
 		return err
 	}
-	if err := ix.refreshTalk(nil); err != nil {
-		return err
-	}
+	_, err := ix.refreshTalk(nil)
 	ix.settled()
-	return nil
+	return err
 }
 
 // dayNumber turns "YYYY-MM-DD" into a day count, so days can be

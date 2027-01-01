@@ -89,7 +89,7 @@ On a Mac, Keepsake also has its own window, made with the web view that is part 
 
 The Windows release exe is a window program, so double-clicking it shows no console. Start-up problems appear in a plain message box and in `keepsake.log` in the settings folder.
 
-For everyday use, choose folders in **Settings** instead; they are saved in `settings.json` in this computer's own app folder. The options still work and win for that run (Settings then shows the folder as set by the option): `-logs`, `-data`, `-state` (this computer's own folder for settings, and the identity and index unless moved), `-no-browser` (open neither the window nor the browser, and show no messages on screen: for tests), `-no-window` (use the browser instead of Keepsake's own window), `-console` (for developers: print to the Command Prompt it was started from, and allow the window's developer tools), `-no-update` (skip reading new chat logs at launch and while open, for this run; the search index still loads the archive and Check for new chats still works), `-rebuild` (throw away the search index and rebuild it from the archive, the same as Settings › Troubleshooting › Rebuild search index), `-port`, `-version`, `-selftest <empty folder>` (the headless self-test, below). Two options are for tests only and not listed by `-help`: `-viewers <folder>` (look for viewers' chat folders there instead of the usual places; repeat for several) and `-welcome` (open the first-run guide even when settings exist). A run with `-logs` and no `-viewers` never looks for viewers.
+For everyday use, choose folders in **Settings** instead; they are saved in `settings.json` in this computer's own app folder. The options still work and win for that run (Settings then shows the folder as set by the option): `-logs`, `-data`, `-state` (this computer's own folder for settings, and the identity and index unless moved), `-no-browser` (open neither the window nor the browser, and show no messages on screen: for tests), `-no-window` (use the browser instead of Keepsake's own window), `-console` (for developers: print to the Command Prompt it was started from, and allow the window's developer tools), `-no-update` (skip reading new chat logs at launch and while open, for this run; the search index still loads the archive and Check for new chats still works), `-rebuild` (throw away the search index and rebuild it from the archive, the same as Settings › Troubleshooting › Rebuild search index), `-speedcheck` (make a debug report, below, and exit), `-port`, `-version`, `-selftest <empty folder>` (the headless self-test, below). Two options are for tests only and not listed by `-help`: `-viewers <folder>` (look for viewers' chat folders there instead of the usual places; repeat for several) and `-welcome` (open the first-run guide even when settings exist). A run with `-logs` and no `-viewers` never looks for viewers.
 
 Try it with the made-up sample logs (the setup guide opens first here too):
 
@@ -108,6 +108,12 @@ The [Keepsake page](https://katara-labs.github.io/keepsake/) is the `site` folde
 ### Removing Keepsake
 
 There is no installer, so nothing to uninstall. In Settings › Storage and backup, note the folders shown, then use **Danger zone: delete data › Delete everything…** and press **Quit**. Then delete the `Keepsake` folder in `%LOCALAPPDATA%`, your archive folder, any old copies or backups you don't want, and the folder you extracted Keepsake to. [The removal steps](https://katara-labs.github.io/keepsake/windows-warning/index.html#remove) go through it one by one. Leave your viewer's chat log folder alone: those are your original chats. For a Mac, see [Removing Keepsake from a Mac](UNSIGNED-APP-HELP.md#5-removing-keepsake-from-a-mac).
+
+### Debug report and speed check
+
+**Settings › About › Debug report › Make a debug report** writes one plain text file, `keepsake-debug.txt`, for finding out why Keepsake is slow or reads something wrongly. It times the slow parts on the archive in use, and adds counts, how it found which lines are yours, the last checks for new chats, the kinds of problems seen, and the shapes of the log lines with every letter and digit hidden. It holds no chat text, names, file names or paths, and is never sent anywhere. It only reads.
+
+`keepsake -speedcheck` makes the same report without a window: it prints it and saves it in the settings folder. Use the same `-data`, `-state` and `-logs` as usual. Keepsake must be closed, and closed properly the last time. The last line of the file is a SHA-256 of everything above it, so a report changed by accident can be noticed.
 
 ### Headless self-test
 
@@ -245,6 +251,7 @@ internal/joined/       reads every computer's sorting, notes and trips as one hi
 internal/parcel/       the parcel drop: drops off this computer's notebook and picks up the others'
 internal/tidy/         Tidy archive: merges small chunks into larger ones, never editing or deleting one
 internal/reset/        Danger zone: lists and deletes only the files Keepsake made, never logs or backups
+internal/debugreport/ the debug report: masks, line shapes, timings and its last line
 internal/selftest/     the headless self-test (-selftest): every risky feature end to end on made-up logs
 internal/progress/     progress for long jobs: step, counts, percentage, time left
 internal/brand/        the brand folder: name, logo and pictures (official, all rights reserved; and neutral placeholders)

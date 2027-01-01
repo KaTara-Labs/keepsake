@@ -337,6 +337,9 @@ func (a *App) numberAccount(k string) int {
 	for _, x := range f.Numbers {
 		n = max(n, x+1)
 	}
+	if a.lookOnly {
+		return n // nothing is kept
+	}
 	f.Numbers[k] = n
 	if err := a.writeLabels(f); err != nil {
 		log.Print("avatars: an account's number could not be saved; it is given again next time")

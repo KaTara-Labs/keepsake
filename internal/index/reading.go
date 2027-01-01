@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"keepsake/internal/archive"
@@ -235,12 +236,22 @@ func (ix *Index) Stats() (Stats, error) {
 	return s, nil
 }
 
+// gens numbers the changes of every index this program opens. No two share
+// a number, so an answer kept for one index is never taken for another's,
+// such as the new one after Delete search index.
+var gens atomic.Int64
+
+// The counts kept in memory (Stats, chatTotals, confSpeakers, talk and what
+// the app keeps by Gen) hold until one of these three is called. Whatever
+// writes to the lines or the talk rows must call one; a check for new chats
+// that wrote nothing calls none (v1.2.5).
+
 // changed notes that lines were added, so Stats counts again (at most once
-// a second while lines keep arriving).
+// a second while lines keep arriving). settled must follow.
 func (ix *Index) changed() {
 	ix.statsMu.Lock()
 	ix.dirty = true
-	ix.gen++
+	ix.gen = gens.Add(1)
 	ix.statsMu.Unlock()
 }
 
@@ -249,7 +260,18 @@ func (ix *Index) changed() {
 func (ix *Index) settled() {
 	ix.statsMu.Lock()
 	ix.dirty, ix.statsAt = true, time.Time{}
-	ix.gen++
-	ix.totalsAt = time.Time{}
+	ix.gen = gens.Add(1)
+	ix.settledGen = ix.gen
+	ix.statsMu.Unlock()
+}
+
+// Forget drops what was counted per chat, for a change the user made that
+// writes nothing here: a row moved, merged or renamed, an avatar turned on
+// or off or named. Stats stays: it counts the lines and chats there are,
+// whoever's they are and wherever they are listed.
+func (ix *Index) Forget() {
+	ix.statsMu.Lock()
+	ix.gen = gens.Add(1)
+	ix.settledGen = ix.gen
 	ix.statsMu.Unlock()
 }

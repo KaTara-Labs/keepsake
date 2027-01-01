@@ -221,6 +221,7 @@ function settingsParts(v) {
     () => renderAuto(v),
     () => { $("rezbanner-on").checked = !!v.rezdayBanner; },
     () => { renderAppCheck(); loadAppCheck(); },
+    () => loadDebug(),
     () => { renderDates(); loadDates(); },
     () => renderBackup(v),
     () => renderParcels(v),
@@ -1950,6 +1951,7 @@ const SECTION_WORDS = Object.freeze({
   computers: (n) => SECTION_WORDS.count(n, "computer", "computers"),
   imports: (n, lines) => n ? SECTION_WORDS.count(n, "import", "imports") + ", " + SECTION_WORDS.count(lines, "line", "lines") : "No imports yet",
   danger: "Be careful in here",
+  debug: "For when something is slow or looks wrong",
   display: (theme, text) => theme + ", " + text.toLowerCase() + " text",
   rezbanner: (on) => on ? "On" : "Off",
   trouble: "Rebuild the search index",
@@ -2097,6 +2099,7 @@ function renderSectionHeads() {
     computers: { sum: comps.length ? W.computers(comps.length) : "" },
     imports: { sum: W.imports(imps.length, imps.reduce((n, im) => n + (im.lines || 0), 0)) },
     danger: { sum: W.danger },
+    debug: { sum: W.debug },
     display: { sum: pressed("theme") && pressed("text-size") ? W.display(pressed("theme"), pressed("text-size")) : "" },
     rezbanner: { sum: W.rezbanner($("rezbanner-on").checked) },
     trouble: { sum: W.trouble },
@@ -2202,6 +2205,52 @@ async function openAppPage() {
 // openLink opens "website" or "feedback" (About, v0.99.10) the same way.
 async function openLink(which) {
   try { await postJSON("/api/open", { page: which }); } catch (e) { message(e.message, true); }
+}
+
+// ---------- debug report (v1.2.4) ----------
+
+// DEBUG_WORDS are the section's own words; what went wrong is said by the
+// app itself (internal/app/debugrun.go).
+const DEBUG_WORDS = Object.freeze({
+  make: "Make a debug report",
+  step: (v) => (v.stopping ? "Stopping" : v.step) + "… " + num(v.percent) + "%",
+  cancelled: "Cancelled. Nothing was saved.",
+  saved: (path) => "The report is saved as " + path,
+});
+
+// debugTimer asks again while a report is being made, and only then.
+let debugTimer = 0;
+
+async function loadDebug() {
+  try { renderDebug(await api("/api/debug")); } catch (e) { if (debugTimer) debugSoon(); }
+}
+
+function debugSoon() {
+  clearTimeout(debugTimer);
+  debugTimer = setTimeout(loadDebug, 500);
+}
+
+function renderDebug(v) {
+  const was = debugTimer;
+  clearTimeout(debugTimer);
+  debugTimer = 0;
+  $("debug-make").disabled = v.running;
+  $("debug-cancel").hidden = !v.running;
+  $("debug-cancel").disabled = !!v.stopping;
+  $("debug-step").textContent = v.running ? DEBUG_WORDS.step(v) : v.cancelled ? DEBUG_WORDS.cancelled : !v.text ? v.error || "" : "";
+  $("debug-result").hidden = !v.text;
+  $("debug-said").textContent = v.text ? v.error || DEBUG_WORDS.saved(v.path) : "";
+  $("debug-show").hidden = !v.path;
+  if ($("debug-text").textContent !== (v.text || "")) $("debug-text").textContent = v.text || "";
+  if (v.running) { debugSoon(); return; }
+  // Done: to what it made, if nothing else is being used.
+  if (was && (document.activeElement === document.body || document.activeElement === $("debug-cancel"))) {
+    (v.text ? $("debug-result") : $("debug-make")).focus();
+  }
+}
+
+async function debugAct(action) {
+  try { renderDebug(await postJSON("/api/debug", { action })); } catch (e) { message(e.message, true); }
 }
 
 // showAppUpdate is the bell's notice of a newer Keepsake an automatic
@@ -2509,6 +2558,10 @@ function wireSettings() {
   $("app-check").addEventListener("click", checkApp);
   $("app-auto").addEventListener("change", (e) => saveAppAuto(e.target.checked));
   $("app-open").addEventListener("click", openAppPage);
+  $("debug-make").addEventListener("click", () => debugAct("start"));
+  $("debug-cancel").addEventListener("click", () => debugAct("cancel"));
+  $("debug-show").addEventListener("click", () => debugAct("show"));
+  $("debug-save").addEventListener("click", () => debugAct("save"));
   $("about-website").addEventListener("click", () => openLink("website"));
   $("about-feedback").addEventListener("click", () => openLink("feedback"));
   $("notice-ok").addEventListener("click", () => $("notice").close());

@@ -1,0 +1,27 @@
+package debugreport
+
+import (
+	"os"
+	"syscall"
+)
+
+func osVersion() string {
+	b, _ := os.ReadFile("/proc/sys/kernel/osrelease")
+	return string(b)
+}
+
+func totalMemory() int64 {
+	var si syscall.Sysinfo_t
+	if syscall.Sysinfo(&si) != nil {
+		return 0
+	}
+	return int64(si.Totalram) * int64(si.Unit)
+}
+
+func peakMemory() int64 {
+	var ru syscall.Rusage
+	if syscall.Getrusage(syscall.RUSAGE_SELF, &ru) != nil {
+		return 0
+	}
+	return int64(ru.Maxrss) << 10 // kilobytes on Linux
+}

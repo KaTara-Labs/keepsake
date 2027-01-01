@@ -189,6 +189,14 @@ func (a *App) group(ans Answer, now time.Time) ([]sorting.Entry, error) {
 // AddStrict, so a damaged, recovered or unwritable sorting.json refuses
 // the answer in plain words and no earlier choice is lost.
 func (a *App) Answer(ans Answer, now time.Time) ([]sorting.Entry, error) {
+	added, err := a.answer(ans, now)
+	if len(added) > 0 {
+		a.forgetCounts()
+	}
+	return added, err
+}
+
+func (a *App) answer(ans Answer, now time.Time) ([]sorting.Entry, error) {
 	switch ans.Action {
 	case "alsoyes", "alsono":
 		return a.answerAlso(ans, now)

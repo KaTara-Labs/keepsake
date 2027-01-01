@@ -201,6 +201,8 @@ type Profile struct {
 	// talking day.
 	Friends int `json:"friends"`
 	Talked  int `json:"talked"`
+
+	Took ProfileTook `json:"-"` // for the debug report (v1.2.4)
 }
 
 // ErrNotFriend means a profile was asked for a row that is not in Friends.
@@ -211,14 +213,19 @@ var ErrNotFriend = errors.New("Show profile is only for rows in Friends")
 // today is "YYYY-MM-DD", for the current streak.
 func (ix *Index) Profile(rows []Person, rowKey, avatar, today string) (Profile, error) {
 	var out Profile
+	start := time.Now()
 	t, err := ix.talk()
 	if err != nil {
 		return out, err
 	}
+	out.Took.Talk = time.Since(start)
+	start = time.Now()
 	totals, err := ix.chatTotals()
 	if err != nil {
 		return out, err
 	}
+	out.Took.Totals = time.Since(start)
+	start = time.Now()
 	// The IM chats of every key, for the avatar on screen.
 	ak := key(avatar)
 	chatsOf := map[string][]chatRef{}
@@ -242,7 +249,11 @@ func (ix *Index) Profile(rows []Person, rowKey, avatar, today string) (Profile, 
 				refs = append(refs, chatsOf[w.Key]...)
 			}
 		}
+		one := time.Now()
 		ts, cv := rowTalk(t, refs, now)
+		if p.Key == rowKey {
+			out.Took.Own = time.Since(one)
+		}
 		out.Friends++
 		if ts.TalkingDays > 0 {
 			out.Talked++
@@ -259,6 +270,7 @@ func (ix *Index) Profile(rows []Person, rowKey, avatar, today string) (Profile, 
 	if !found {
 		return Profile{}, ErrNotFriend
 	}
+	out.Took.Others = time.Since(start) - out.Took.Own
 	if mine > 0 && len(others) > 0 {
 		r := &Rank{Others: len(others)}
 		for _, n := range others {

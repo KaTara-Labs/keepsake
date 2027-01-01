@@ -478,6 +478,22 @@ func readFile(path string) ([]Entry, bool, error) {
 	return f.Entries, f.Version > Version, nil
 }
 
+// FileVersion is the format number of the sorting.json at path, 0 when
+// there is none or it cannot be read.
+func FileVersion(path string) int {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	var f struct {
+		Version int `json:"version"`
+	}
+	if json.Unmarshal(b, &f) != nil {
+		return 0
+	}
+	return f.Version
+}
+
 // Add appends entries (their ID, time and By are filled in) and saves.
 // check, if not nil, sees the history first and may refuse.
 func (s *Store) Add(now time.Time, check func(State) error, add ...Entry) ([]Entry, error) {

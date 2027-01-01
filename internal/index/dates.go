@@ -275,11 +275,9 @@ func (ix *Index) Redate() (int, error) {
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
-	if err := ix.refreshTalk(func() {}); err != nil {
-		return n, err
-	}
-	ix.settled()
-	return n, nil
+	_, err = ix.refreshTalk(func() {})
+	ix.settled() // also after an error: the lines are changed
+	return n, err
 }
 
 // UnsettledFolder is an avatar folder with dates neither its own files nor

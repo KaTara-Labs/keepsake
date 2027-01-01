@@ -65,7 +65,8 @@ func (a *App) imRows(avatar string) (*nearbyRows, error) {
 		return nil, err
 	}
 	r := a.rulesOf(entries)
-	stamp := fmt.Sprintf("%d\x00%s\x00%d\x00%s", a.Index().Gen(), avatar, len(entries), strings.Join(r.Hidden, "\x00"))
+	// Another computer's name may come with no new line (see rulesOf).
+	stamp := fmt.Sprintf("%d\x00%s\x00%d\x00%q\x00%q", a.Index().Gen(), avatar, len(entries), r.Hidden, a.computerNames())
 	a.travMu.Lock()
 	c := a.trav.imRows[avatar]
 	a.travMu.Unlock()

@@ -306,6 +306,9 @@ func (a *App) Calendar(avatar string, year, month int, now time.Time) (CalendarV
 		keys = append(keys, u.Key)
 	}
 	v.People = a.people(byKey, keys)
+	if a.lookOnly {
+		return v, nil
+	}
 	// Counts and times only, for test reports.
 	log.Printf("calendar: opened in %d ms (%d friends, %d typed rezdays, %d not readable; this month %d yours, %d anniversaries, %d guesses; guesses %d ms%s: %d candidate lines, %d friends with one, %d with a guess)",
 		time.Since(start).Milliseconds(), n.friends, n.typed, len(v.Unread), kinds[calendar.Yours], kinds[calendar.Anniversary], kinds[calendar.Guess],

@@ -845,7 +845,7 @@ func dayOf(sortkey string) string {
 // like Stats.
 func (ix *Index) chatTotals() ([]chatTotal, error) {
 	ix.statsMu.Lock()
-	if ix.totals != nil && (ix.totalsGen == ix.gen || time.Since(ix.totalsAt) < statsEvery) {
+	if ix.totals != nil && (ix.totalsGen == ix.gen || ix.totalsGen >= ix.settledGen && time.Since(ix.totalsAt) < statsEvery) {
 		t := ix.totals
 		ix.statsMu.Unlock()
 		return t, nil

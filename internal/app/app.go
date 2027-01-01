@@ -228,6 +228,14 @@ type App struct {
 	// (newchats.go).
 	appChecks appChecks
 	newChats  newChats
+
+	// The debug report (v1.2.4, see debugreport.go): the last checks for
+	// new chats in counts and times, and the report being made, both under
+	// mu. lookOnly marks the stand-in the report works on: what usually
+	// saves something while showing a list then does not.
+	checks   []checkRun
+	debug    debugRun
+	lookOnly bool
 }
 
 // Summary is the outcome of the last update, for the status line.
@@ -364,6 +372,9 @@ func (a *App) Rebuild() error {
 	}
 	if a.running {
 		return a.busy()
+	}
+	if a.debug.running {
+		return errDebugBusy // it is reading the index
 	}
 	path := a.ix.Path()
 	a.ix.Close()
@@ -927,6 +938,9 @@ func (a *App) Shutdown(ctx context.Context) error {
 	a.endClosing()
 	a.mu.Lock()
 	a.closing = true
+	if a.debug.running {
+		a.debug.stop()
+	}
 	if a.running && a.stop != nil {
 		a.stop()
 		a.tracker.Stopping()
@@ -934,7 +948,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	a.mu.Unlock()
 	for {
 		a.mu.Lock()
-		running := a.running
+		running := a.running || a.debug.running
 		a.mu.Unlock()
 		if !running {
 			return a.writePending(ctx, false)
@@ -996,6 +1010,9 @@ func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archi
 	// The status line's words for what could not be read (v0.23.6),
 	// whichever way the update ends.
 	defer func() { sum.UnreadLine = unreadLine(sum.Unread, runtime.GOOS) }()
+	// Counts and times for the debug report (v1.2.4), kept in memory only.
+	run := checkRun{at: time.Now(), auto: auto, logs: readLogs}
+	defer func() { a.noteCheck(run, sum) }()
 	t := a.trackerNow()
 	step := 0
 	syncProgress := func(p index.SyncProgress) {
@@ -1023,7 +1040,9 @@ func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archi
 		a.tellDates(ix)
 		a.tellAgents(ix)
 		a.tellNames(ix)
+		began := time.Now()
 		r, err := ix.Sync(ctx, cfg.DataDir, syncProgress)
+		run.index += time.Since(began)
 		sum.Indexed += r.Lines
 		sum.Problems = append(sum.Problems, r.Problems...)
 		sum.Unread = append(sum.Unread, readProblems(r.Problems, 0, "")...)
@@ -1073,6 +1092,7 @@ func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archi
 		opts.Folder = a.notePlaces(cfg, opts.Read)
 		res, err := update.RunWith(ctx, cfg.LogRoots, nb, ms, ix, func(p update.Progress) { a.reading(t, &step, p) }, opts)
 		sum.Files, sum.Changed, sum.LinesAdded, sum.Held = res.Files, res.Changed, res.LinesAdded, res.Held
+		run.list, run.parse, run.archive, run.read = res.ListTook, res.ParseTook, res.ArchiveTook, res.LinesRead
 		a.mu.Lock()
 		if res.Pending > 0 {
 			sum.Pending = res.Pending

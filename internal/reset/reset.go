@@ -62,6 +62,9 @@ type Where struct {
 	// (v0.99.9, new-chats.json beside the settings), kept and removed with
 	// HistoryFile.
 	NewChatsFile string
+	// DebugFile is the last debug report made (v1.2.4, keepsake-debug.txt
+	// beside the settings), which Delete everything removes.
+	DebugFile string
 	// ParcelFile is this computer's record of its parcel drops (v1.2.0,
 	// parcel-drop.json beside the settings), and PickedUp the notebook
 	// folders it made for other computers' parcels: copies, which Delete
@@ -158,6 +161,7 @@ func Make(level string, w Where) (Plan, error) {
 		p.addFiles("Search index", w.IndexFiles...)
 		p.addFiles("Archive size history", w.HistoryFile)
 		p.addFiles("List of new chats found", w.NewChatsFile)
+		p.addFiles("Debug report", w.DebugFile)
 		p.addFiles("Avatars turned on and off", w.AvatarsFile, w.LabelsFile)
 		p.addFiles("Record of your parcel drops", w.ParcelFile)
 		p.addFiles("Computer ID", w.IdentityFile)

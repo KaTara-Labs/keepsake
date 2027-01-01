@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"keepsake/internal/archive"
+	"keepsake/internal/debugreport"
 	"keepsake/internal/index"
 	"keepsake/internal/parcel"
 	"keepsake/internal/places"
@@ -65,6 +66,7 @@ func (a *App) where(cfg Config, computer string) reset.Where {
 		AvatarsFile:  filepath.Join(cfg.StateDir, avatarsName),
 		LabelsFile:   filepath.Join(cfg.StateDir, labelsName),
 		NewChatsFile: filepath.Join(cfg.StateDir, newChatsName),
+		DebugFile:    filepath.Join(cfg.StateDir, debugreport.FileName),
 		ParcelFile:   cfg.parcelFile(),
 	}
 	for _, k := range a.parcels.rec.Get().Known {

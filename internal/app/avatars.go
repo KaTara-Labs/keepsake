@@ -236,6 +236,7 @@ func (a *App) saveAvatars(f avatarsFile) error {
 	a.avMu.Lock()
 	a.av = avatarsCache{} // read again next time
 	a.avMu.Unlock()
+	a.forgetCounts()
 	return nil
 }
 

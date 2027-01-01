@@ -254,11 +254,16 @@ type selfNames struct {
 	names Names
 }
 
-// SetOwnNames tells the index the names the user gave their avatars. The talk numbers follow with the next
-// ApplyOwnNames or Sync.
+// SetOwnNames tells the index the names the user gave their avatars. The
+// talk numbers follow with the next ApplyOwnNames or Sync. What the app
+// keeps by Gen may rest on the names too, so other names count as a change
+// even where no talk number follows.
 func (ix *Index) SetOwnNames(n Names) {
 	ix.own.mu.Lock()
 	defer ix.own.mu.Unlock()
+	if was := ix.own.names; !maps.Equal(was.Given, n.Given) || !maps.EqualFunc(was.Also, n.Also, slices.Equal) {
+		ix.Forget()
+	}
 	ix.own.told, ix.own.names = true, n.clone()
 }
 
@@ -316,11 +321,9 @@ func (ix *Index) ApplyOwnNames(wait time.Duration) (done bool, err error) {
 	if err != nil || n == 0 {
 		return err == nil, err
 	}
-	if err := ix.refreshTalk(nil); err != nil {
-		return false, err
-	}
-	ix.settled()
-	return true, nil
+	_, err = ix.refreshTalk(nil)
+	ix.settled() // also after an error: some may be done
+	return err == nil, err
 }
 
 // markOwn marks the private chats whose own lines may be told differently

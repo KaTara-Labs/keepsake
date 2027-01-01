@@ -8,8 +8,8 @@ import (
 // chat lines that say where a teleport started, and the line nearest to a
 // trip's time, for "Chats around then". Both only read.
 
-// Gen counts changes to the lines, so a caller can keep an answer until
-// the index changes.
+// Gen is the number of the last change, so a caller can keep an answer
+// until the index changes. No two indexes ever share one.
 func (ix *Index) Gen() int64 {
 	ix.statsMu.Lock()
 	defer ix.statsMu.Unlock()

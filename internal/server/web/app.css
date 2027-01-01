@@ -760,6 +760,8 @@ dialog :is(.picker-list, .inbox-list, .same-list, .rules-body, .rule-fields, .ru
 .format-example { margin: 6px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 /* The example wraps on a narrow window instead of scrolling (v0.21.2). */
 .format-example code { white-space: inherit; }
+/* The debug report (v1.2.4): long, so it scrolls in its own box. */
+.debug-text { max-height: 320px; overflow-y: auto; }
 .set-msg { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--green); color: var(--green); white-space: pre-line; }
 /* Settings, Chats: "Started using another viewer?" above Look for viewers
    again, so it is easy to find under the folder list (v0.21.1). */
