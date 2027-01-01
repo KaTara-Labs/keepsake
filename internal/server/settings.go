@@ -633,13 +633,13 @@ func (s *Server) labelAvatar(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Ref   string `json:"ref"`
 		Label string `json:"label"`
-		Via   string `json:"via"` // where it was named (v0.23.1): "bell", "chip" or "" (Settings)
+		Via   string `json:"via"` // where it was named (v0.23.1): "bell", "chip", "profile" (v1.2.3) or "" (Settings)
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
 	via := req.Via
-	if via != "bell" && via != "chip" {
+	if via != "bell" && via != "chip" && via != "profile" {
 		via = ""
 	}
 	res, err := s.app.SetAvatarLabel(req.Ref, req.Label, via, time.Now())

@@ -41,6 +41,9 @@ type State struct {
 	// Agents are the names the user gave people whose name was not saved
 	// (v0.99.14), by the id in the chats.
 	Agents map[string]string
+	// OwnNames are the "Also known as…" names of the user's own avatars
+	// (v1.2.3), by the avatar's key, in the order they were added.
+	OwnNames map[string][]string
 	// Rules are the user's own rules (v0.13.0), top to bottom, with the
 	// copy-tail rules among them; BuiltinOff holds the built-in rules the
 	// user turned off, each with the entry that did it.
@@ -63,11 +66,12 @@ func aspectOf(kind string) string {
 	return kind
 }
 
-// aspectKeyOf is what a decision is the newest of: each nickname of a row
-// stands on its own, every other kind has one per row.
+// aspectKeyOf is what a decision is the newest of: each nickname of a row,
+// and each old name of an avatar, stands on its own; every other kind has
+// one per row.
 func aspectKeyOf(e Entry) aspectKey {
-	if e.Kind == KindNickname {
-		return aspectKey{KindNickname, NicknameAspect(e.Key, or(e.To, e.From))}
+	if e.Kind == KindNickname || e.Kind == KindOwnName {
+		return aspectKey{e.Kind, NicknameAspect(e.Key, or(e.To, e.From))}
 	}
 	return aspectKey{aspectOf(e.Kind), e.Key}
 }
@@ -91,6 +95,7 @@ func Derive(entries []Entry) State {
 		MergeName: map[string]string{}, Undone: map[int]bool{}, byID: map[int]Entry{}, pos: map[int]int{}, latest: map[aspectKey]int{},
 		NotTails: map[string]bool{}, NotPairs: map[[2]string]bool{}, Split: map[string]int{},
 		Nicknames: map[string][]string{}, NoFirst: map[string]bool{}, Agents: map[string]string{},
+		OwnNames: map[string][]string{},
 	}
 	for i, e := range entries {
 		st.byID[e.ID], st.pos[e.ID] = e, i
@@ -160,16 +165,20 @@ func Derive(entries []Entry) State {
 		}
 	}
 	sort.Strings(st.Computers)
-	// Nicknames keep the order they were added in.
+	// Nicknames and old names keep the order they were added in.
 	var nickIDs []int
 	for ak, id := range st.latest {
-		if ak.aspect == KindNickname && st.byID[id].To != "" {
+		if (ak.aspect == KindNickname || ak.aspect == KindOwnName) && st.byID[id].To != "" {
 			nickIDs = append(nickIDs, id)
 		}
 	}
 	st.sortIDs(nickIDs)
 	for _, id := range nickIDs {
 		e := st.byID[id]
+		if e.Kind == KindOwnName {
+			st.OwnNames[e.Key] = append(st.OwnNames[e.Key], e.To)
+			continue
+		}
 		st.Nicknames[e.Key] = append(st.Nicknames[e.Key], e.To)
 	}
 	// Merges are followed to the end, so merging into a row that is itself

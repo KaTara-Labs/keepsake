@@ -1618,14 +1618,18 @@ async function quietNearby(name) {
 // NAME_WORDS are every word the page says about naming an avatar
 // (v0.23.1 for Aurora's accounts, v0.23.2 for every avatar), in one
 // place. An account is named with "Name this account"; any other avatar
-// with "Show this avatar as". Either way it is a label only.
+// with "Show this avatar as". Either way it is a label; an account's also
+// says which lines are the user's own (v1.2.3).
 const NAME_WORDS = Object.freeze({
   box: "Name this account",
   showAs: "Show this avatar as",
   boxFor: (account) => account ? "Name this account" : "Show this avatar as",
-  hint: "Give each account a name you will recognise. You can change it any time in Settings > Chats.",
+  hint: "Give each account your avatar’s name, the way it shows in front of your own lines in your chats. It also tells Keepsake which lines are yours. You can change it any time in Settings > Chats.",
   onlyShows: "Only changes what Keepsake shows. Your chats and files are never changed.",
-  tip: (def) => "Only changes what Keepsake shows. Your chats and files are never changed. Leave it empty to go back to “" + (def || "Aurora account") + "”.",
+  // yours is for an account named with a key (v1.2.3): it is always the
+  // user's own, so its name also says which lines are theirs.
+  yours: "This is one of your own accounts. Type your avatar’s name the way it shows in front of your own lines in your chats: it also tells Keepsake which lines are yours. Your chats and files are never changed.",
+  tip: (def, account) => (account ? "Also tells Keepsake which lines are yours." : "Only changes what Keepsake shows.") + " Your chats and files are never changed. Leave it empty to go back to “" + (def || "Aurora account") + "”.",
   saved: (r) => r.changed ? "Saved. Keepsake now shows “" + r.label + "”. Your chats and files are never changed." : "Nothing to change.",
   // knownAs is the original name, as small print or a hover tip, beside
   // a name the user gave.
@@ -1641,7 +1645,7 @@ const NAME_WORDS = Object.freeze({
   chipTip: (label, info) => [label, info.own ? NAME_WORDS.knownAs(info.default) : "", keyEnd(info.keyEnd)].filter(Boolean).join(", ") + "\n" + NAME_WORDS.rightClick,
   rightClick: "Right-click to rename",
   // renameTip is the tip of Settings' Rename button (v0.23.3).
-  renameTip: (account) => account ? "Name this account: only changes what Keepsake shows." : "Show this avatar as another name: only changes what Keepsake shows.",
+  renameTip: (account) => account ? "Name this account: it also tells Keepsake which lines are yours." : "Show this avatar as another name: only changes what Keepsake shows.",
   history: (e) => e.to && e.from ? "Renamed “" + e.name + "” from “" + e.from + "” to “" + e.to + "”"
     : e.to ? "Renamed “" + e.name + "” to “" + e.to + "”" : "Went back to the original name “" + e.name + "” (was “" + (e.from || "") + "”)",
 });
@@ -1655,6 +1659,7 @@ async function nameAccount(ref, label, via) {
   const r = await postJSON("/api/avatars/label", { ref, label: (label || "").trim(), via: via || "" });
   await refreshStatus();
   if ($("inbox").open) loadInbox();
+  if (r.changed) redrawOwn();
   return r;
 }
 
@@ -1674,7 +1679,7 @@ function accountNameField(idBase, ref, own, done, def, via, account) {
     if (done) done(r);
   };
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
-  const btn = el("button", { type: "button", id: idBase + "-save", class: "ghost pill small-btn", "aria-label": account ? "Save this account's name" : "Save the name Keepsake shows for this avatar", "data-tip": NAME_WORDS.tip(def) }, "Save");
+  const btn = el("button", { type: "button", id: idBase + "-save", class: "ghost pill small-btn", "aria-label": account ? "Save this account's name" : "Save the name Keepsake shows for this avatar", "data-tip": NAME_WORDS.tip(def, account) }, "Save");
   btn.addEventListener("click", save);
   return el("span", { class: "acct-name-row" },
     el("label", { for: idBase, class: "small" }, words + " "), input, " ", btn);
@@ -1697,7 +1702,7 @@ function renameAvatar(name, opts) {
   const def = info.default || avLabel(name);
   const d = $("rename"), input = $("rename-input");
   $("rename-title").textContent = NAME_WORDS.renameTitle(account);
-  $("rename-text").textContent = NAME_WORDS.onlyShows;
+  $("rename-text").textContent = account ? NAME_WORDS.yours : NAME_WORDS.onlyShows;
   $("rename-known").textContent = [NAME_WORDS.knownAs(def), keyEnd(info.keyEnd)].filter(Boolean).join(", ");
   $("rename-label").textContent = NAME_WORDS.boxFor(account);
   $("rename-hint").textContent = NAME_WORDS.rules(def);
@@ -1807,6 +1812,7 @@ async function labelUndo(action, e) {
   try { await postJSON("/api/avatars/label/undo", { id: e.id, redo: action === "redo" }); }
   catch (err) { showNotice("That was not changed", err.message); return; }
   await refreshStatus();
+  redrawOwn();
   loadInbox();
   if (window.loadSettings && !$("view-settings").hidden) loadSettings();
 }
@@ -2012,6 +2018,7 @@ function renderBell() {
     n.beta ? betaNote("notice-beta-" + n.id) : null,
     // An Aurora account: Name this account, before Use it.
     n.name ? el("p", { class: "small" }, accountNameField("bell-name-" + n.id, n.name.ref, n.name.own, () => { bell.sig = ""; }, n.name.def, "bell", n.name.account)) : null,
+    n.name && n.name.account ? el("p", { class: "muted small" }, NAME_WORDS.yours) : null,
     // A new avatar folder: the warning shows before Use it.
     n.warn ? avatarWarnBox("avatar-on-warn-bell", "short") : null,
     el("div", { class: "bell-acts" }, ...n.actions.map((a) => a.href
@@ -3561,13 +3568,73 @@ function wireAka() {
   $("aka").addEventListener("close", () => { state.akaRow = null; });
 }
 
+// ---------- "Also known as…": an avatar's old names (v1.2.3) ----------
+
+// OWN_NAMES are every word the page says about the names one of the
+// user's own avatars had before. Lines by them count as the user's. A
+// friend's nicknames are "Also called…", above.
+const OWN_NAMES = Object.freeze({
+  button: "Also known as…",
+  buttonLabel: (label) => "Also known as: names " + label + " had before",
+  tip: "Names you used before. Lines by these names count as yours.",
+  text: "Names you used before. Lines by these names count as yours.",
+  who: (label) => "For your avatar “" + label + "”.",
+  hint: "Did you change your user name or display name? Add the old one, the way it shows in front of your lines. At least three letters; capitals and accents make no difference. Your chats and files are never changed, and each change is in Change History, where you can undo it.",
+  none: "No other names yet.",
+  row: (names) => "Also known as " + names.map((n) => "“" + n + "”").join(", "),
+  history: (e) => e.to ? "Added “" + e.to + "” to the names “" + e.name + "” is also known as" : "Took “" + e.from + "” off the names “" + e.name + "” is also known as",
+});
+
+let ownNamesOf = ""; // the avatar the box is open for, as Settings names it
+
+// openOwnNames opens the box for avatar a (a row of Settings' Your avatars).
+function openOwnNames(a) {
+  ownNamesOf = a.name;
+  $("ownaka-text").textContent = OWN_NAMES.text;
+  $("ownaka-hint").textContent = OWN_NAMES.hint;
+  $("ownaka-new").value = "";
+  drawOwnNames();
+  $("ownaka").showModal();
+  $("ownaka-new").focus();
+}
+
+// drawOwnNames lists the names from Settings' own answer, so the box and
+// the row always say the same.
+function drawOwnNames() {
+  const a = settingsAvatar(ownNamesOf);
+  if (!a) { $("ownaka").close(); return; }
+  $("ownaka-who").textContent = OWN_NAMES.who(a.label || a.name);
+  const names = a.also || [];
+  $("ownaka-list").replaceChildren(...names.map((n) => el("li", { class: "inbox-entry" },
+    el("span", { class: "grow" }, n),
+    el("button", { type: "button", class: "ghost pill small-btn", "aria-label": "Remove " + n, onclick: async () => {
+      if (await decide({ action: "unownname", key: a.name, to: n }, true)) $("ownaka-new").focus();
+    } }, "Remove"))));
+  if (!names.length) $("ownaka-list").append(el("li", { class: "muted small" }, OWN_NAMES.none));
+}
+
+function wireOwnNames() {
+  $("ownaka-close").addEventListener("click", () => $("ownaka").close());
+  $("ownaka").addEventListener("close", () => {
+    // The list was drawn again: back to the avatar's own button.
+    const b = [...document.querySelectorAll("#avatars-list .av-also")].find((x) => x.dataset.avatar === ownNamesOf);
+    if (b) b.focus();
+  });
+  $("ownaka-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const v = $("ownaka-new").value.trim();
+    if (v && await decide({ action: "ownname", key: ownNamesOf, to: v }, true)) $("ownaka-new").value = "";
+  });
+}
+
 // ---------- sorting: Move to..., Hide, Merge into..., Change History ----------
 
 // Every change goes to the app as one decision and is kept in Change
 // History (sorting.json in the archive folder). The rows are then loaded
 // again, so they always show what the app worked out.
 
-async function decide(body) {
+// own says that it changes which lines are the user's (Also known as…).
+async function decide(body, own) {
   let done;
   try {
     done = await api("/api/sorting", null, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -3576,11 +3643,22 @@ async function decide(body) {
     return false;
   }
   await afterSorting();
+  if (own && window.loadSettings && !$("view-settings").hidden) {
+    await loadSettings(); // the avatars' Also known as… names
+    if ($("ownaka").open) drawOwnNames();
+  }
+  if (own) redrawOwn();
   if (["agentname", "undo", "redo"].includes(body.action)) {
     // While new chats are being read, the names follow when that ends.
     if (done.later) state.namesLater = true; else await refreshNames();
   }
   return true;
+}
+
+// redrawOwn reads the open chat again after a change to which lines are the
+// user's own, so its "You" is right.
+function redrawOwn() {
+  if (state.pick && !state.searched) openConv();
 }
 
 // afterSorting redraws everything a sorting decision or an answer changes.
@@ -3881,6 +3959,7 @@ function describe(e) {
     case "nickname": return e.to && e.from ? "Now shows the nickname “" + e.from + "” as “" + e.to + "” for " + n : e.to ? "Added the nickname “" + e.to + "” for " + n : "Removed the nickname “" + e.from + "” for " + n;
     case "nofirst": return e.to ? "Everywhere stopped looking for " + n + "'s first name" : "Everywhere looks for " + n + "'s first name again";
     case "agentname": return "Said who someone is whose name was not saved: “" + e.to + "”";
+    case "ownname": return OWN_NAMES.history(e);
     case "rule": return e.rule
       ? (e.ref ? "Changed a rule: " : "Added a rule: ") + ruleWords(e)
       : "Deleted the rule “" + (e.name || e.key) + "”";
@@ -3957,7 +4036,7 @@ async function loadInbox() {
   $("inbox-warn").textContent = h.warn || "";
   if (typeof h.changes === "number") renderChanges(h.changes);
   const kind = $("inbox-kind").value;
-  const fits = (e) => !kind || e.kind === kind || (kind === "rules" && ["rule", "ruleoff", "ruleorder"].includes(e.kind)) || e.store === kind;
+  const fits = (e) => !kind || e.kind === kind || (kind === "avatars" && e.kind === "ownname") || (kind === "rules" && ["rule", "ruleoff", "ruleorder"].includes(e.kind)) || e.store === kind;
   const groups = new Map(HISTORY_WHEN.map((w) => [w.id, []]));
   for (const e of h.entries.filter(fits)) groups.get(historyWhen(e.at)).push(e);
   const shown = HISTORY_WHEN.filter((w) => groups.get(w.id).length);
@@ -3997,7 +4076,7 @@ function historyWhen(at) {
 // dates are kept in files and with IDs of their own, so theirs go there.
 function historyAct(action, e) {
   return e.store === "profiles" ? mineAct({ action, id: e.id }) : e.store === "travel" ? travelUndo(action, e.id)
-    : e.store === "avatars" ? avatarUndo(action, e) : e.store === "dates" ? dateUndo(action, e) : e.store === "names" ? labelUndo(action, e) : decide({ action, id: e.id });
+    : e.store === "avatars" ? avatarUndo(action, e) : e.store === "dates" ? dateUndo(action, e) : e.store === "names" ? labelUndo(action, e) : decide({ action, id: e.id }, e.kind === "ownname");
 }
 
 const HISTORY_STORES = { profiles: "pictures and notes ", travel: "trips ", avatars: "avatars ", dates: "dates ", names: "avatar names " };
@@ -4011,7 +4090,7 @@ function historyRow(e) {
   const acts = [];
   if (e.undone) acts.push(el("button", { type: "button", class: "ghost pill small-btn", onclick: () => historyAct("redo", e) }, "Redo"));
   else acts.push(el("button", { type: "button", class: "ghost pill small-btn", onclick: () => askUndo(e) }, e.kind === "computer" && e.via !== "suggestion" ? "Remove" : "Undo"));
-  if (!e.undone && !e.store && !["computer", "notsame", "split", "nickname", "nofirst", "agentname", "rule", "ruleoff", "ruleorder"].includes(e.kind) && !(e.kind === "merge" && !e.to)) {
+  if (!e.undone && !e.store && !["computer", "notsame", "split", "nickname", "nofirst", "agentname", "ownname", "rule", "ruleoff", "ruleorder"].includes(e.kind) && !(e.kind === "merge" && !e.to)) {
     acts.push(el("button", { type: "button", class: "ghost pill small-btn", onclick: (ev) => editEntry(e, ev.currentTarget) }, "Edit"));
   }
   return el("li", { class: "inbox-entry" + (e.undone ? " undone" : "") },
@@ -4647,6 +4726,7 @@ function fitHeader() {
 function wireSorting() {
   wireSame();
   wireAka();
+  wireOwnNames();
   wireProfile();
   // The chat view's head sticks just below the page header (v0.12.0).
   const topH = () => { fitHeader(); document.documentElement.style.setProperty("--top-h", document.querySelector(".top").offsetHeight + "px"); };
@@ -4850,24 +4930,28 @@ function renderProfile(v) {
   const t = v.talk, c = v.cover;
   const who = firstOf(v);
   const since = $("profile-since");
+  const unsure = v.self.unsure > 0; // some chats' own lines can't be told (v1.2.3)
   since.replaceChildren(...(t.talkingDays > 0
     ? ["Talking since ", el("b", {}, fmtDay(t.firstTalk)), " · last chat ", el("b", {}, fmtDay(t.lastTalk))]
-    : ["No day yet on which you both said something in your IMs."]));
+    : [unsure ? "Keepsake can’t tell yet which lines are yours." : "No day yet on which you both said something in your IMs."]));
 
   const box = $("profile-stats");
   box.replaceChildren();
+  if (unsure) box.append(whoseCard(v));
   if (t.talkingDays > 0) {
     box.append(profileTiles(v));
     box.append(monthCard(t.months));
     box.append(el("div", { class: "pf-pair" }, hourCard(t.hours), weekCard(t.weekdays)));
     box.append(calendarCard(t.calendar, t.longest));
-    box.append(el("div", { class: "pf-pair" }, linesCard(t, who), helloCard(t.firstSpeaker, who)));
+    box.append(unsure ? helloCard(t.firstSpeaker, who) : el("div", { class: "pf-pair" }, linesCard(t, who, v.self), helloCard(t.firstSpeaker, who)));
+  } else if (unsure) {
+    if (t.youLines + t.themLines > 0) box.append(hourCard(t.hours));
   } else {
     box.append(pfCard(null, null, el("p", { class: "pf-none" }, "Keepsake found no day on which you both said something in your IMs. " +
       "The numbers below count every line the logs have.")));
-    if (t.youLines + t.themLines > 0) box.append(el("div", { class: "pf-pair" }, hourCard(t.hours), linesCard(t, who)));
+    if (t.youLines + t.themLines > 0) box.append(el("div", { class: "pf-pair" }, hourCard(t.hours), linesCard(t, who, v.self)));
   }
-  const facts = moreFacts(t, who);
+  const facts = moreFacts(t, who, unsure);
   if (facts.children.length) box.append(pfCard("More numbers", "The small print", facts));
   renderCoverage(v);
 }
@@ -5052,11 +5136,55 @@ function pfSplit(parts, unit) {
   return [bar, el("div", { class: "pf-split-words" }, ...parts.map((p, i) => el("span", {}, p.who + " · " + shares[i] + "%" + (i === 0 ? " " + unit : ""))))];
 }
 
+// WHOSE_WORDS are the profile's words about which lines are the user's own
+// (v1.2.3): the card when Keepsake can't tell, and the line under How much
+// of the logs counted. That line holds counts only, never a name or a key,
+// so it can go in a screenshot.
+const WHOSE_WORDS = Object.freeze({
+  title: "Tell Keepsake which avatar this is",
+  text: (who) => "Your viewer names this account’s folder with a code, not with your name, so Keepsake can’t tell which lines are yours and which are from " + who + ". It leaves out who said what until you name the account.",
+  noMatch: "You named the account, but no line of yours here is under that name. Look at how your own lines start in Show chat, and type the name the same way.",
+  some: "The numbers below leave out the talking days of those chats.",
+  button: (label) => "Name “" + label + "”",
+  other: (n, who) => " " + plural(n, "line is", "lines are") + " under a name Keepsake can’t place, and counted as from " + who + ", so the split may be off.",
+  how: (s) => {
+    const parts = [[s.given - s.typed, "the name you gave the account"], [s.typed, "the name you typed when adding the account"], [s.folder, "the log folder’s name"], [s.also, "a name you used before"], [s.word, "the word “You” in the log"]]
+      .filter(([n]) => n > 0).map(([n, by]) => by + " (" + plural(n, "line") + ")");
+    if (s.unsure) parts.push("not known in " + plural(s.unsure, "chat"));
+    return "How Keepsake knew which lines are yours: " + (parts.length ? parts.join(", ") : "no lines of yours here") + "." + (s.other ? " Under a name it can’t place: " + plural(s.other, "line") + "." : "");
+  },
+});
+
+// whoseCard asks for the account's name, with a button that opens Name this
+// account; the numbers are counted again when it closes with a name.
+function whoseCard(v) {
+  const names = v.self.accounts || [];
+  const named = names.some((n) => ((state.accounts || {})[n] || {}).own);
+  return pfCard(null, WHOSE_WORDS.title,
+    el("p", {}, WHOSE_WORDS.text(firstOf(v))),
+    named ? el("p", {}, WHOSE_WORDS.noMatch) : null,
+    v.talk.talkingDays > 0 ? el("p", { class: "muted" }, WHOSE_WORDS.some) : null,
+    el("div", { class: "pick-row" }, ...names.map((n) => el("button", { type: "button", class: "primary pill small-btn",
+      onclick: () => renameAvatar(n, { via: "profile", done: recountProfile }) }, WHOSE_WORDS.button(avLabel(n))))));
+}
+
+// recountProfile draws the numbers again and leaves the notes as they are,
+// as some may not be saved yet.
+async function recountProfile() {
+  const row = state.profileRow;
+  if (!row) return;
+  const seq = ++profileSeq;
+  let res;
+  try { res = await api("/api/profile", { key: row.key, avatar: state.avatar }); } catch (e) { showNotice("The numbers were not counted again", e.message); return; }
+  if (seq !== profileSeq) return;
+  renderProfile(res.profile);
+}
+
 // linesCard: who does the talking, share of lines.
-function linesCard(t, who) {
+function linesCard(t, who, self) {
   return pfCard("Balance", "Who does the talking",
     ...pfSplit([{ who: "You", n: t.youLines, cls: "s-you" }, { who, n: t.themLines, cls: "s-them" }], "of lines"),
-    pfCaption("A plain split of " + plural(t.youLines + t.themLines, "dated line") + ": you " + num(t.youLines) + ", " + who + " " + num(t.themLines) + ". One-sided days count too."));
+    pfCaption("A plain split of " + plural(t.youLines + t.themLines, "dated line") + ": you " + num(t.youLines) + ", " + who + " " + num(t.themLines) + ". One-sided days count too." + (self.other ? WHOSE_WORDS.other(self.other, who) : "")));
 }
 
 // helloCard: who says something first on a talking day.
@@ -5072,11 +5200,11 @@ function helloCard(fs, who) {
 }
 
 // moreFacts are the v0.14.0 numbers that have no chart of their own.
-function moreFacts(t, who) {
+function moreFacts(t, who, unsure) {
   const dl = el("dl", { class: "pf-facts" });
   const fact = (label, text) => dl.append(el("div", { class: "pf-fact" }, el("dt", {}, label), el("dd", {}, text)));
   if (t.firstMessage && t.firstMessage !== t.firstTalk) {
-    const whose = { you: "from you", them: "from " + who, both: "from both of you" }[t.firstWho] || "";
+    const whose = unsure ? "" : { you: "from you", them: "from " + who, both: "from both of you" }[t.firstWho] || "";
     fact("First message", fmtDay(t.firstMessage) + (whose ? ", " + whose : "") + (t.talkingDays > 0 ? "; the first talking day was " + fmtDay(t.firstTalk) + "." : "."));
   }
   if (t.talkingDays > 0) {
@@ -5086,13 +5214,13 @@ function moreFacts(t, who) {
   }
   const lines = t.youLines + t.themLines;
   if (lines > 0) {
-    fact("Emotes", pct(t.youEmotes + t.themEmotes, lines) + "% of the lines were emotes (/me): " + num(t.youEmotes) + " from you, " + num(t.themEmotes) + " from " + who + ".");
+    fact("Emotes", pct(t.youEmotes + t.themEmotes, lines) + "% of the lines were emotes (/me)" + (unsure ? "." : ": " + num(t.youEmotes) + " from you, " + num(t.themEmotes) + " from " + who + "."));
   }
   if (t.online > 0) {
     const oh = busiest(t.onlineHours);
     fact("Seen coming online", plural(t.online, "“is Online” notice") + (oh >= 0 ? ", most often between " + fmtHour(oh) + " and " + fmtHour((oh + 1) % 24) : "") + ". Only what the logs saw.");
   }
-  if (t.onlyThemDays + t.onlyYouDays > 0) {
+  if (!unsure && t.onlyThemDays + t.onlyYouDays > 0) {
     fact("One-sided days", plural(t.onlyThemDays, "day") + " with lines from " + who + " and none from you; " + plural(t.onlyYouDays, "day") +
       " with lines from you and none from " + who + ". They count in the lines, not as talking days.");
   }
@@ -5116,6 +5244,7 @@ function renderCoverage(v) {
   }
   const line = $("profile-cover-line");
   line.replaceChildren(el("p", {}, coverSentence(c, "with " + who)));
+  if (c.lines > 0) line.append(el("p", { class: "muted small", id: "profile-whose" }, WHOSE_WORDS.how(v.self)));
   const reasons = coverReasons(c);
   if (c.percent >= 0 && c.percent < PROFILE_LOW) {
     line.append(el("p", { class: "pf-low" }, "The numbers above may be lower than the truth: Keepsake could not place many of the lines on a day" +
@@ -5746,9 +5875,10 @@ function renderConv() {
       lastDay = l.day;
       group = null;
     }
-    // "You" for the avatar's own name, as before; mine (v0.24.1) is any of
-    // the user's avatars, from the server.
-    const me = l.kind === "message" && l.speaker === selfName(l.avatar);
+    // "You" for the avatar's own name, as before, and (own, v1.2.3) for a
+    // name its folder does not show, such as an Aurora account's; mine
+    // (v0.24.1) is any of the user's avatars. Both are from the server.
+    const me = l.kind === "message" && (l.speaker === selfName(l.avatar) || !!l.own);
     const mine = l.kind !== "system" && (me || !!l.mine);
     const sameRun = group && prev && prev.speaker === l.speaker && prev.avatar === l.avatar && prev.chat === l.chat && l.kind !== "system" &&
       prev.kind !== "system" && minutesApart(prev, l) <= 5;

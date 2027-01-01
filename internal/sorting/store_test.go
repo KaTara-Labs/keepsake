@@ -256,7 +256,7 @@ func TestVersionThreeOnlyWithASplit(t *testing.T) {
 	newer, ndir := newStore(t)
 	npath := Path(ndir, "test-pc-00000001")
 	os.MkdirAll(filepath.Dir(npath), 0o755)
-	body := `{"version": 9, "entries": []}`
+	body := `{"version": 99, "entries": []}`
 	os.WriteFile(npath, []byte(body), 0o644)
 	if _, err := newer.Add(t0, nil, Entry{Kind: KindSplit, Key: "x", From: "y"}); err == nil {
 		t.Error("a split was written over a newer file")
@@ -315,6 +315,34 @@ func TestVersionSevenOnlyWithName(t *testing.T) {
 	add(t, s, Entry{Kind: KindUndo, Ref: named[0].ID})
 	if !has(dir, "7") || state(t, s).Agents[id] != "" {
 		t.Error("after Undo: the version must stay and the name must go")
+	}
+}
+
+// TestVersionNineOnlyWithOwnName (v1.2.3): a history with a name the user's
+// avatar had before is written as format 9; without one it stays as before.
+// Each name stands on its own.
+func TestVersionNineOnlyWithOwnName(t *testing.T) {
+	has := func(dir, v string) bool {
+		b, _ := os.ReadFile(Path(dir, "test-pc-00000001"))
+		return strings.Contains(string(b), `"version": `+v+",")
+	}
+	s, dir := newStore(t)
+	add(t, s, Entry{Kind: KindNickname, Key: "corin_ashlark", To: "Addy"})
+	if !has(dir, "4") {
+		t.Error("before a name: not version 4")
+	}
+	first := add(t, s, Entry{Kind: KindOwnName, Key: "corin_ashlark", To: "Corin Vesper"})
+	add(t, s, Entry{Kind: KindOwnName, Key: "corin_ashlark", To: "Sunny"})
+	if got := state(t, s).OwnNames["corin_ashlark"]; !has(dir, "9") || strings.Join(got, "|") != "Corin Vesper|Sunny" {
+		t.Errorf("not version 9, or not in effect: %v", got)
+	}
+	if got := state(t, s).Nicknames["corin_ashlark"]; len(got) != 1 {
+		t.Errorf("nicknames %v", got)
+	}
+	add(t, s, Entry{Kind: KindUndo, Ref: first[0].ID})
+	add(t, s, Entry{Kind: KindOwnName, Key: "corin_ashlark", From: "Sunny"})
+	if got := state(t, s).OwnNames["corin_ashlark"]; len(got) != 0 {
+		t.Errorf("after an undo and a removal: %v", got)
 	}
 }
 

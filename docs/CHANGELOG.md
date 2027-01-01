@@ -2,6 +2,15 @@
 
 What changed in Keepsake, newest first. Each entry describes Keepsake as it was in that version, so a later entry may change what an earlier one says. For what Keepsake does today, see the [README](../README.md).
 
+## 1.2.3
+
+- **Fixed: “You 0% of lines” on a friend's profile.** Aurora names an account's folder with a code instead of your name, so Keepsake could not tell which lines were yours. The name you give the account now says so, everywhere Keepsake looks for your lines: profiles, Show chat, Travel, nearby chat and Conferences. The setup guide, the bell and Rename say this where you type the name. The numbers are counted again by themselves; your archive and chat logs are not changed. Aurora is still Beta: this was tried on made-up chats, not on a real Aurora folder, so please tell us if it looks wrong.
+- **No made-up numbers.** Until an account has a name that is in front of your lines, a profile says **Tell Keepsake which avatar this is**, with a button to name it, instead of a wrong percentage.
+- **Did you change your avatar's name?** Press the new **Also known as…** beside the avatar in Settings › Chats › Your avatars and add the names it had before. Lines by those names then count as yours, so the days before the change are no longer one-sided. The names are kept in your archive, and Change History can undo each change.
+- **Fixed:** a folder ending in `_resident`, whose lines say only the first name, now counts those lines as yours too.
+- A profile now says, under How much of the logs counted, how Keepsake knew which lines are yours: in counts only, with no names.
+- Once you add a name under **Also known as…**, Keepsake 1.2.2 and older can still show how you sorted your lists on this computer, but can't change it. Update Keepsake on every computer.
+
 ## 1.2.2
 
 - **Set up the parcel drop right in the setup guide.** **Set it up** now opens the folder choice under the question, with the same cloud folder warning as in Settings. You see the folder you chose, and **Next** goes on. You can also leave it empty; a line says where to find it later. Start then opens your chats, and if you chose a folder, the first parcel is dropped off there.

@@ -44,9 +44,11 @@ import (
 // avatar's id, so searching, filters and "Your avatar" go on working,
 // chat text is never rewritten, and exports keep the original name.
 //
-// A name is a label only. It is kept on this computer, beside the avatar
-// list (avatar-labels.json in the settings folder), keyed by the folder's
-// name. It never renames or touches a folder or a chat file, and no chat
+// A name is a label, with one more use since v1.2.3: a folder named with a
+// key is always the user's own account, so the name they give it also says
+// which lines in it are theirs (ownnames.go, index/self.go). It is kept on
+// this computer, beside the avatar list (avatar-labels.json in the settings
+// folder), keyed by the folder's name. It never renames or touches a folder or a chat file, and no chat
 // in the archive changes. Since v1.2.0 a copy of the names in effect is in
 // this computer's notebook, for the other computers (shareLabels). An empty name goes back to the default label.
 // Since v0.23.1 every name given, changed or cleared is an entry kept for
@@ -73,7 +75,7 @@ type labelEntry struct {
 	Key   string    `json:"key,omitempty"`   // textnorm.Key of the account's folder name
 	Label string    `json:"label,omitempty"` // the name given; "" puts the default label back
 	// Via is where it was done: "picker", "guide", "bell", "chip" (the
-	// Search page's Your avatar row) or "" (Settings).
+	// Search page's Your avatar row), "profile" (v1.2.3) or "" (Settings).
 	Via string `json:"via,omitempty"`
 	Ref int    `json:"ref,omitempty"` // for undo and redo: the entry
 	// Name is the avatar's own name (v0.23.2), for an avatar that is not
@@ -631,6 +633,7 @@ func (a *App) setLabel(name, label, via string, now time.Time) (LabelChange, err
 		return out, err
 	}
 	out.Changed, out.Label = true, a.labeler().label(name)
+	a.applyNames()
 	// Counts only: never the key, the name or the label.
 	log.Printf("avatars: %d avatars named", len(deriveLabels(f).cur))
 	return out, nil
@@ -680,6 +683,7 @@ func (a *App) UndoLabel(id int, redo bool, now time.Time) (LabelChange, error) {
 	if err != nil {
 		return LabelChange{}, err
 	}
+	a.applyNames()
 	log.Printf("avatars: an avatar's name %s", map[bool]string{true: "redone", false: "undone"}[redo])
 	cur := a.withOthers(deriveLabels(f)).cur[e.Key]
 	return LabelChange{Changed: true, Own: cur}, nil

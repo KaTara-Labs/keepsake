@@ -231,7 +231,7 @@ func (a *App) NearbyChatOf(key string) (NearbyChat, error) {
 			}
 		}
 	}
-	self := selfName(t.Avatar)
+	self := a.selfName(t.Avatar)
 	mine := a.Mine()
 	for _, l := range lines {
 		nl := NearbyLine{Day: l.Day, Time: l.Time, Speaker: l.Speaker, Kind: l.Kind, Text: l.Text, NoName: l.NoName}

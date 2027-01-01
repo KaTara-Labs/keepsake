@@ -114,6 +114,11 @@ func undoneRule(e sorting.Entry) []string {
 		return []string{"The rule " + name + " is turned off again."}
 	case sorting.KindAgentName:
 		return []string{"Lines that show " + quoteName(e.To) + " because you said who it was go back to what they showed before."}
+	case sorting.KindOwnName:
+		if e.To == "" {
+			return []string{"Lines by " + quoteName(e.From) + " count as yours again."}
+		}
+		return []string{"Lines by " + quoteName(e.To) + " no longer count as yours."}
 	case sorting.KindRuleOrder:
 		return []string{"Your rules go back to the order they had before."}
 	}

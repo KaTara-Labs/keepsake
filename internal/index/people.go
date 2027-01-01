@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -736,15 +737,14 @@ func (ix *Index) confPeople(p *Person, chats []int64) error {
 	if err != nil {
 		return err
 	}
-	self := map[string]bool{}
+	var self []Self
 	for _, a := range p.Avatars {
-		self[sorting.Loose(a)] = true
+		self = append(self, ix.Self(a))
 	}
 	count := map[string]int{}
 	for _, id := range chats {
 		for _, s := range spk[id] {
-			l := sorting.Loose(s.name)
-			if l == "" || self[l] || isSelf(l, self) {
+			if sorting.Loose(s.name) == "" || slices.ContainsFunc(self, func(a Self) bool { return a.Is(s.name) }) {
 				continue
 			}
 			first := strings.Fields(s.name)[0]

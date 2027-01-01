@@ -120,9 +120,10 @@ func (s *Server) mine(lines []index.Line) []index.Line {
 	if len(lines) == 0 {
 		return lines
 	}
-	is := s.app.Mine()
+	is, own := s.app.Mine(), s.app.OwnLine()
 	for i := range lines {
-		lines[i].Mine = is(lines[i].Avatar, lines[i].Speaker, lines[i].Kind)
+		lines[i].Own = own(lines[i])
+		lines[i].Mine = lines[i].Own || is(lines[i].Avatar, lines[i].Speaker, lines[i].Kind)
 	}
 	return lines
 }

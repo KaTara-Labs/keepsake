@@ -148,6 +148,7 @@ func (a *App) runImport(ctx context.Context, t *progress.Tracker, cfg Config, ix
 		t.Step(next(), stepIndexing, "Adding the imported lines to the search index", "", 0)
 		a.tellDates(ix)
 		a.tellAgents(ix)
+		a.tellNames(ix)
 		r, err := ix.Sync(context.Background(), cfg.DataDir, nil)
 		if err != nil {
 			out.Error = "the lines were imported, but the search index could not be updated: " + err.Error() + ". The next check for new chats tries again"

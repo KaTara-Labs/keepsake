@@ -116,7 +116,7 @@ func (a *App) Lists(avatar string) (Lists, error) {
 
 // Decision is one change the page asks for.
 type Decision struct {
-	Action string `json:"action"` // "move", "merge", "unmerge", "rename", "split", "nickname", "unnickname", "nofirst", "undo", "redo", "edit", "computer", "agentname" (v0.99.14, see agentnames.go), and (v0.13.0, see rules.go) "rule", "ruledelete", "ruleoff", "ruleorder"
+	Action string `json:"action"` // "move", "merge", "unmerge", "rename", "split", "nickname", "unnickname", "nofirst", "undo", "redo", "edit", "computer", "agentname" (v0.99.14, see agentnames.go), "ownname", "unownname" (v1.2.3, see ownnames.go), and (v0.13.0, see rules.go) "rule", "ruledelete", "ruleoff", "ruleorder"
 	Key    string `json:"key"`    // the row's key, as the list gave it
 	Name   string `json:"name"`   // the row's name as shown
 	To     string `json:"to"`     // a place, a new name, a computer name, (merge, edit of a merge) a row key, (split) a log name's key, (nickname, unnickname) the nickname, or (nofirst) "on" or ""
@@ -155,6 +155,13 @@ const maxName = 100
 // user decides exists outside the history.
 func (a *App) Decide(d Decision, now time.Time) ([]sorting.Entry, error) {
 	added, err := a.decide(d, now)
+	for _, e := range added {
+		// An avatar's old name, or an undo or redo that may be of one.
+		if e.Kind == sorting.KindOwnName || !sorting.IsDecision(e.Kind) {
+			a.applyNames()
+			break
+		}
+	}
 	for _, e := range added {
 		// An answer to "Who is this?", or an undo or redo that may be of one.
 		if e.Kind == sorting.KindAgentName || !sorting.IsDecision(e.Kind) {
@@ -200,6 +207,8 @@ func (a *App) decide(d Decision, now time.Time) ([]sorting.Entry, error) {
 		return a.saveRule(store, d, now)
 	case "agentname":
 		return a.nameAgent(store, d, now)
+	case "ownname", "unownname":
+		return a.ownName(store, d, now)
 	}
 
 	lists, err := a.Lists("")
@@ -435,6 +444,10 @@ func (a *App) SortingHistory() (History, error) {
 		}
 		he := HistoryEntry{Entry: e, Undone: st.Undone[e.ID], Edited: edited[e.ID]}
 		he.Current = st.IsCurrent(e)
+		if e.Kind == sorting.KindOwnName {
+			// The page never gets a whole key.
+			he.Key, he.Name = "", or(e.Name, a.labeler().defaultAs(e.Key, false))
+		}
 		if e.Kind == sorting.KindComputer && he.Current {
 			h.Computers = append(h.Computers, Computer{Name: e.To, ID: e.ID, Via: e.Via})
 		}

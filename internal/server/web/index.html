@@ -820,7 +820,7 @@
       <p id="avatars-leftover" class="muted small" data-words="leftover"></p>
       <p id="avatars-honest" class="note">Chats Keepsake has already saved stay in your archive. Turning an avatar off stops new lines and hides it from search, but its saved lines can't be separated out. Delete everything is the only way to remove them.</p>
       <ul id="avatars-list" class="place-list"></ul>
-      <p class="muted small">Each change is kept in <b>Change History</b>, where you can undo or redo it. These choices are kept on this computer only (each computer reads its own folders), and Reset settings leaves them alone. <a href="#settings/about" id="avatars-help-link">More about avatars</a></p>
+      <p class="muted small">Each change is kept in <b>Change History</b>, where you can undo or redo it. Which avatars are on is kept on this computer only (each computer reads its own folders); the names under <b>Also known as…</b> are kept in your archive. Reset settings leaves both alone. <a href="#settings/about" id="avatars-help-link">More about avatars</a></p>
       </details>
     </section>
 
@@ -1288,7 +1288,7 @@
       <p>The setup guide, <b>Add my chats</b> on the empty search page, and <b>Add chats</b> in Settings, Chats all open the same list: <b>Where does your viewer keep your chats?</b>, with four rows: the Second Life Viewer, Firestorm, Aurora (Beta) and Other (another location, or a viewer not listed).</p>
       <ul>
         <li>A viewer Keepsake finds in its usual place is ticked, with its counts (“found: 3 avatars, 412 chat files”). One it can't find still shows, says “not in the usual place”, and can be ticked: you then choose its folder. Other is never ticked for you.</li>
-        <li>Continue goes through one step for each row you ticked (“Step 2 of 3”), each a list to tick. Firestorm's and the Second Life Viewer's list your avatars; Aurora's lists each account once, as a heading (“Aurora account 1 ending in 3ff23”, and how many folders it has), with the folders where it found chat logs under it, each with its own tick, and one <b>Name this account</b> box for the account: give it a name you will recognise (it is saved with Add the ticked ones, only for an account with something ticked, and you can change it any time in Settings, Chats). Second Life's own grid folders start ticked, other grids' don't.</li>
+        <li>Continue goes through one step for each row you ticked (“Step 2 of 3”), each a list to tick. Firestorm's and the Second Life Viewer's list your avatars; Aurora's lists each account once, as a heading (“Aurora account 1 ending in 3ff23”, and how many folders it has), with the folders where it found chat logs under it, each with its own tick, and one <b>Name this account</b> box for the account: give it your avatar's name, the way it shows in front of your own lines in your chats, so Keepsake also knows which lines are yours (it is saved with Add the ticked ones, only for an account with something ticked, and you can change it any time in Settings, Chats). Second Life's own grid folders start ticked, other grids' don't.</li>
         <li>Nothing is read until you press <b>Add the ticked ones</b> (in the setup guide, until Start). An unticked row is not read. Keepsake only ever reads these folders: nothing in them is changed, moved or deleted.</li>
         <li><b>Other</b> is for chats in another location, or from a viewer not listed. Its step opens Find my chat logs myself, which shows what a folder holds and the same list to tick. <b>Add this folder</b> closes it, and <b>Added chats</b> shows the folder with its ticks and path. <b>Add another folder</b> opens it again, as often as you like. A folder already on your list says so, and Keepsake's own folders (the archive, the backup, the search index, the settings) are refused.</li>
         <li><b>Do this later</b> in the setup guide starts with an empty archive that works as usual; Add my chats stays on the search page until your first chats come in.</li>
@@ -1304,7 +1304,8 @@
         <li><b>On again:</b> Keepsake reads the avatar's folder at once, with a progress bar. Lines it already has are not added twice.</li>
         <li><b>Chats from another avatar of yours</b> (a new avatar in Firestorm, or a chat log folder you add) is never read by itself. The bell asks “Found chats from another avatar of yours: … Use it?”. <b>Not now</b> keeps it off; you can turn it on here later.</li>
         <li>You can't turn every avatar off: Keepsake needs at least one to read.</li>
-        <li id="avatars-help-rename"><b>A name of your own for any avatar:</b> right-click an avatar in the Your avatar row above Search and choose Rename…, or press its <b>Rename</b> button in Settings, Chats, Your avatars, and type the name Keepsake should show, such as the one you took in world (“Show this avatar as”; for an Aurora account, “Name this account”). It only changes what Keepsake shows: your chats and files are never changed, a chat still shows the name as written in it, and Export keeps the original name. The original stays in the small print (“known as …”), <b>Back to the original name</b> puts it back, and each change is in Change History, where you can undo it. A name must be up to 60 characters of plain text, not one another avatar shows or is called, and not like “Aurora account 3”.</li>
+        <li id="avatars-help-rename"><b>A name of your own for any avatar:</b> right-click an avatar in the Your avatar row above Search and choose Rename…, or press its <b>Rename</b> button in Settings, Chats, Your avatars, and type the name Keepsake should show, such as the one you took in world (“Show this avatar as”; for an Aurora account, “Name this account”). It only changes what Keepsake shows, and for an Aurora account it also tells Keepsake which lines are yours (type your avatar's name the way it shows in front of your own lines). Your chats and files are never changed, a chat still shows the name as written in it, and Export keeps the original name. The original stays in the small print (“known as …”), <b>Back to the original name</b> puts it back, and each change is in Change History, where you can undo it. A name must be up to 60 characters of plain text, not one another avatar shows or is called, and not like “Aurora account 3”.</li>
+        <li id="avatars-help-also"><b>If you changed your avatar's name:</b> press <b>Also known as…</b> beside the avatar in Settings, Chats, Your avatars, and add each name it had before: an old user name, or an old display name, the way it shows in front of your lines. Lines by those names then count as yours in profiles, Show chat, Travel, nearby chat and Conferences, and if an older chat folder of yours has the old name, Keepsake treats both folders' names as you. Your avatars, friends and chats stay as they are; only what counts as yours changes. Capitals and accents make no difference, and a name needs at least three letters. The names are kept in your archive, and each change is in Change History, where you can undo it. (<b>Also called…</b> on a friend is something else: nicknames for finding lines about them.)</li>
         <li>Each switch is kept in Change History, where Undo and Redo work as for your other changes. The choices are kept on this computer only, beside the settings; Reset settings keeps them, and Delete everything removes them with everything else.</li>
         <li id="avatars-help-nearby"><b>The nearby chat warning:</b> when an avatar has recent IMs but no recent nearby chat, the bell says so and names the folder. Keepsake looks at all of that avatar's folders together, so nearby chat saved in any of them is enough. <b>Show folder</b> opens the folder with the newest IMs, and <b>How to fix it</b> has Firestorm's steps. <b>Don't show again</b> turns the warning off for that avatar on this computer; <b>Warn me again</b> beside the avatar in Your avatars turns it back on, and so does Reset settings.</li>
         <li>Import chats still copies an avatar you turned off, and its lines stay hidden like the rest of its chats. Backup, Check archive health and Export of your archive see all of it.</li>
@@ -1777,6 +1778,24 @@
     </form>
     <label class="check"><input type="checkbox" id="aka-first"> <span id="aka-first-text">Don't match first name</span></label>
     <div class="pick-row end"><button type="button" id="aka-close" class="ghost pill small-btn">Close</button></div>
+  </div>
+</dialog>
+
+<!-- "Also known as…": the names one of the user's own avatars had before
+     (v1.2.3), opened from its row in Settings, Chats, Your avatars. -->
+<dialog id="ownaka" aria-labelledby="ownaka-title">
+  <div class="confirm-body">
+    <h2 id="ownaka-title">Also known as…</h2>
+    <p id="ownaka-text"></p>
+    <p id="ownaka-who" class="muted small"></p>
+    <ul id="ownaka-list" class="inbox-list"></ul>
+    <form id="ownaka-form" class="pick-row">
+      <label for="ownaka-new" class="visually-hidden">A name you used before</label>
+      <input id="ownaka-new" type="text" maxlength="100" spellcheck="false" autocomplete="off" placeholder="Add an old name">
+      <button type="submit" class="primary pill small-btn">Add</button>
+    </form>
+    <p id="ownaka-hint" class="muted small"></p>
+    <div class="pick-row end"><button type="button" id="ownaka-close" class="ghost pill small-btn">Close</button></div>
   </div>
 </dialog>
 

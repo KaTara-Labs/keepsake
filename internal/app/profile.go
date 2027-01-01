@@ -35,6 +35,7 @@ type ProfileView struct {
 // or every avatar (""). now gives today's date for the current streak.
 func (a *App) Profile(rowKey, avatar string, now time.Time) (ProfileView, error) {
 	start := time.Now()
+	a.applyNamesIn(0) // a no-op unless a name or an avatar is new
 	lists, err := a.Lists(avatar)
 	if err != nil {
 		return ProfileView{}, err
@@ -54,8 +55,16 @@ func (a *App) Profile(rowKey, avatar string, now time.Time) (ProfileView, error)
 	if err != nil {
 		return ProfileView{}, err
 	}
+	typed := a.typedNames()
+	for k, n := range p.Self.GivenIn {
+		if typed[k] {
+			p.Self.Typed += n
+		}
+	}
 	// Counts and a time only, for test reports.
 	log.Printf("show profile: opened in %d ms (%d friends, %d with a talking day)", time.Since(start).Milliseconds(), p.Friends, p.Talked)
+	log.Printf("show profile: own lines found by a given name %d (typed when added %d), by the folder's name %d, by an old name %d, by You %d; %d by somebody not placed; %d chats can't be told",
+		p.Self.Given, p.Self.Typed, p.Self.Folder, p.Self.Also, p.Self.Word, p.Self.Other, p.Self.Unsure)
 	return ProfileView{Key: row.Key, Name: row.Name, FirstName: row.FirstName, Profile: p, Mine: mine}, nil
 }
 
@@ -112,6 +121,7 @@ func (a *App) Ask(rowKey, avatar, button, question string, now time.Time) (AskAn
 	if !ok {
 		return AskAnswer{}, errNoProfile
 	}
+	a.applyNamesIn(0)
 	ix := a.Index()
 	out := AskAnswer{Button: button, Cards: []AskCard{}}
 	switch button {
@@ -126,6 +136,10 @@ func (a *App) Ask(rowKey, avatar, button, question string, now time.Time) (AskAn
 		day, title := p.Talk.FirstTalk, "First talking day"
 		if button == profile.AskLast {
 			day, title = p.Talk.LastTalk, "Last talking day"
+		}
+		if day == "" && p.Self.Unsure > 0 {
+			out.Empty = "Keepsake can't tell yet which lines are yours in your IMs with " + row.Name + ". Name your account first: the button is on this page."
+			return out, nil
 		}
 		if day == "" {
 			out.Empty = "Keepsake found no day on which you both said something in your IMs with " + row.Name + "."

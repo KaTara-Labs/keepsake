@@ -193,6 +193,7 @@ type Rank struct {
 type Profile struct {
 	Talk  TalkStats `json:"talk"`
 	Cover Coverage  `json:"cover"`
+	Self  SelfInfo  `json:"self"` // how the user's own lines were told (v1.2.3)
 	Rank  *Rank     `json:"rank"` // nil when nobody else has a talking day, or they have none
 	// All is the coverage of every friend together, counts only.
 	All Coverage `json:"all"`
@@ -250,6 +251,7 @@ func (ix *Index) Profile(rows []Person, rowKey, avatar, today string) (Profile, 
 		if p.Key == rowKey {
 			found = true
 			out.Talk, out.Cover, mine = ts, cv, ts.TalkingDays
+			out.Self = t.selfInfo(refs, t.knownSelf(totals))
 		} else if ts.TalkingDays > 0 {
 			others = append(others, ts.TalkingDays)
 		}

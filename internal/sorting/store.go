@@ -72,15 +72,22 @@ import (
 // (refIn, order, and keys of rules made there), the same way: only
 // written once the history holds one, and a version 8 file is shown but
 // never rewritten by an older Keepsake.
-const Version = 8
+//
+// Version 9 (v1.2.3) adds the "ownname" kind, the same way: only written
+// once the history holds one, and a version 9 file is shown but never
+// rewritten by an older Keepsake.
+const Version = 9
 
 // version is the format a history needs: the lowest that knows all its
 // kinds.
 func version(entries []Entry) int {
 	v := 2
 	for _, e := range entries {
+		if e.Kind == KindOwnName {
+			return 9
+		}
 		if e.RefIn != nil || e.Order != nil || isOtherRule(e) {
-			return 8
+			v = max(v, 8)
 		}
 		if e.Kind == KindAgentName {
 			v = max(v, 7)
@@ -149,8 +156,14 @@ const (
 	// id Second Life wrote in place of the person's name, To the name the
 	// user gave.
 	KindAgentName = "agentname"
-	KindUndo      = "undo" // undoes the entry Ref
-	KindRedo      = "redo" // redoes the entry Ref
+	// KindOwnName is an "Also known as…" name of one of the user's own
+	// avatars (v1.2.3): a name it had before, whose lines are the user's.
+	// Key is textnorm.Key of the avatar's log folder, To the name when it is
+	// added; removing it is an entry with To "" and From the name. Each name
+	// of an avatar is its own aspect, as nicknames are.
+	KindOwnName = "ownname"
+	KindUndo    = "undo" // undoes the entry Ref
+	KindRedo    = "redo" // redoes the entry Ref
 )
 
 // IsDecision reports whether kind is a decision, as opposed to an undo or
@@ -158,7 +171,7 @@ const (
 func IsDecision(kind string) bool {
 	switch kind {
 	case KindMove, KindHide, KindMerge, KindRename, KindComputer, KindNotSame, KindSplit, KindNickname, KindNoFirst,
-		KindRule, KindRuleOff, KindRuleOrder, KindAgentName:
+		KindRule, KindRuleOff, KindRuleOrder, KindAgentName, KindOwnName:
 		return true
 	}
 	return false

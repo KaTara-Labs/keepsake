@@ -303,7 +303,7 @@ func TestVersionFiveOnlyWithARule(t *testing.T) {
 	newer, ndir := newStore(t)
 	npath := Path(ndir, "test-pc-00000001")
 	os.MkdirAll(filepath.Dir(npath), 0o755)
-	body := `{"version": 9, "entries": []}`
+	body := `{"version": 99, "entries": []}`
 	os.WriteFile(npath, []byte(body), 0o644)
 	if _, err := newer.Add(t0, nil, Entry{Kind: KindRule, Key: "rule:1", Rule: &spec}); err == nil {
 		t.Error("a rule was written over a newer file")

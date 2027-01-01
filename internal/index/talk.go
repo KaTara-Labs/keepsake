@@ -16,9 +16,8 @@ import (
 //
 // Only what the log lines really show is counted:
 //
-//   - A line is "you" when its speaker is the avatar whose folder the log
-//     is in (the same test the Conferences tab uses to leave the avatar
-//     out), and "them" for any other speaker of a message or an emote in
+//   - A line is "you" when its speaker is the avatar whose log it is (see
+//     self.go), and "them" for any other speaker of a message or an emote in
 //     the IM. Viewer notices are neither.
 //   - Days are calendar days as the log writes them; no time zone is
 //     applied.
@@ -33,7 +32,8 @@ import (
 //	          messages with no time, notices, and "is Online" notices.
 //	talkhours lines per hour of the day: "talk" for dated messages and
 //	          emotes with a time, "online" for dated "is Online" notices.
-//	talkcover lines that could not be put on a day, per reason (Cover*).
+//	talkcover lines that could not be put on a day, per reason (Cover*),
+//	          and dated lines by how their side was told (see self.go).
 //	talkdirty IM chats whose lines changed since their rows were made.
 const talkSchema = `
 CREATE TABLE talkdays(
@@ -149,17 +149,25 @@ type talkDay struct {
 // talkChat works out the talk rows of one chat. Chats that are not IMs get
 // none.
 func talkChat(tx *sql.Tx, chat int64) error {
-	var avatar, typ string
+	var avatar, name, typ string
 	var conv int64
-	err := tx.QueryRow(`SELECT avatar, type, conv FROM chats WHERE id = ?`, chat).Scan(&avatar, &typ, &conv)
+	err := tx.QueryRow(`SELECT avatar, name, type, conv FROM chats WHERE id = ?`, chat).Scan(&avatar, &name, &typ, &conv)
 	if err == sql.ErrNoRows || (err == nil && typ != "im") {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	self := map[string]bool{sorting.Loose(avatar): true}
-	isYou := map[string]bool{} // speaker name -> you, worked out once per name
+	state, err := readSelf(tx)
+	if err != nil {
+		return err
+	}
+	self := state.self(avatar)
+	// The person the chat is with, without a computer's or a sync tail.
+	friend := sorting.NewEngine(nil, nil).Apply(typ, name).Clean
+	// speaker name -> how it is the user, selfOther for somebody else than
+	// the friend, or "" for the friend; worked out once per name
+	bySpeaker := map[string]string{}
 
 	rows, err := tx.Query(`SELECT l.day, l.time, l.kind, l.file, s.name, l.text FROM lines l JOIN speakers s ON s.id = l.speaker
 		WHERE l.conv = ? AND l.chat = ?`, conv, chat)
@@ -189,12 +197,15 @@ func talkChat(tx *sql.Tx, chat int64) error {
 			d = &talkDay{}
 			days[day] = d
 		}
-		you, ok := isYou[speaker]
+		by, ok := bySpeaker[speaker]
 		if !ok {
-			l := sorting.Loose(speaker)
-			you = l != "" && (self[l] || isSelf(l, self))
-			isYou[speaker] = you
+			by = self.InIM(speaker, friend)
+			if by == "" && !isPartner(speaker, friend) {
+				by = selfOther
+			}
+			bySpeaker[speaker] = by
 		}
+		you := by != "" && by != selfOther
 		switch {
 		case kind == "system":
 			if !full {
@@ -210,6 +221,9 @@ func talkChat(tx *sql.Tx, chat int64) error {
 			}
 		case full:
 			emote := kind == "emote"
+			if by != "" {
+				cover[by]++
+			}
 			if you {
 				d.you++
 				if emote {

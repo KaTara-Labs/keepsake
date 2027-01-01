@@ -35,7 +35,7 @@ Keeping them safe is partly up to you, too. Keepsake's saved copies are not encr
 - **Travel.** Where your avatars teleported, from Firestorm's own teleport list, with your notes, tags and pictures, simple statistics, and guesses from your logs at who was with you, always marked as guesses.
 - **Export.** Save part of a chat, search results or your trips as Markdown, a spreadsheet (CSV) or a printable page, with **Initials only** if you want names shortened.
 - **Import.** Copy in chats from another computer, an old backup or a USB stick. Keepsake shows what it found before it adds anything, and never adds the same line twice.
-- **Avatars.** Choose which of your avatars Keepsake reads, and give any of them a name of your own.
+- **Avatars.** Choose which of your avatars Keepsake reads, and give any of them a name of your own. For an Aurora account, that name also tells Keepsake which lines are yours. If you changed an avatar's name, list its old names under **Also known as…**, so its older lines count as yours too.
 - **Looks after the archive.** Check archive health, backups to a folder you choose, Tidy archive, and a Danger zone in Settings that deletes your data when you want it gone.
 - **Works on two computers.** With the **parcel drop** each computer keeps its own archive and they swap copies through a folder both can see: a folder in Dropbox or another sync service, a shared drive or a USB stick. Keepsake drops off what is new when it closes and picks up when it opens. Keepsake asks once whether you want it; in the setup guide you can choose the folder right there. It is off until you choose the folder, and asks before it takes anything from a computer it does not know. See [How it stores your chats](#how-it-stores-your-chats).
 - **Or on one shared archive.** Point Keepsake on each computer at the same archive folder, on a drive they can all open, and each adds its own logs. No two computers ever write the same file. Do not use a cloud folder (Dropbox, OneDrive, iCloud, Google Drive) for the archive or for backups: the sync service can hold a file while Keepsake writes it. If you want a copy in the cloud, back up to a local folder and copy that there yourself.
@@ -177,7 +177,8 @@ Operators are written in capitals, so everyday "and", "or" and "not" are searche
                                 wrote, for Check archive health
       merged.json               which small chunks Tidy archive merged into which
       sorting.json              your own sorting of the Friends, Conferences, Groups, System and Nearby tabs:
-                                every move, hide, merge and name, as a history;
+                                every move, hide, merge and name, and your avatars'
+                                old names (Also known as…), as a history;
                                 .bak beside it is the last good copy
       profiles.json             your own pictures and notes for friends: every
                                 save, picture change and removal, as a history, with

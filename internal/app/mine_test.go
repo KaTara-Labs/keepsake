@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"keepsake/internal/index"
 	"keepsake/internal/travel"
 )
 
@@ -13,7 +14,7 @@ import (
 // log's own avatar (Travel's rule) or any other avatar the archive knows,
 // turned off or not; never a system line or one with no speaker.
 func TestMineTest(t *testing.T) {
-	is := mineTest(map[string]bool{"wrenholloway": true, "orlapenhallow": true})
+	is := mineTest(map[string]bool{"wrenholloway": true, "orlapenhallow": true}, index.Names{})
 	for _, c := range []struct {
 		avatar, speaker, kind string
 		want                  bool

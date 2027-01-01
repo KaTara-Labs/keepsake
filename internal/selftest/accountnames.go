@@ -92,7 +92,7 @@ func (r *run) accountNameSteps() bool {
 	rowsOK = rowsOK && len(labels) == 2 && labels[refA] != labels[refB] && !strings.Contains(auRaw, namesKeyA) && !strings.Contains(auRaw, namesKeyB)
 	nb := body(pjs, "function nameBox(r, i) {")
 	pr := body(pjs, "function pickerRows(st, ticks, changed, prefix, names) {")
-	hint := "Give each account a name you will recognise. You can change it any time in Settings > Chats."
+	hint := "Give each account your avatar’s name, the way it shows in front of your own lines in your chats. It also tells Keepsake which lines are yours. You can change it any time in Settings > Chats."
 	pageOK := strings.Contains(ajs, `hint: "`+hint+`"`) && strings.Contains(pjs, `el("p", { class: "small vp-name-hint", id: "vp-name-hint" }, NAME_WORDS.hint)`) &&
 		strings.Contains(pjs, `pickerRows(st, vp.ticks[id], () => canAdd(id), "vp-r", vp.names[id])`) &&
 		strings.Contains(pr, `groupHead(r, g.items.length, prefix + "-head-" + i, names && r.account ? nameBox(r, i) : null)`) && strings.Contains(nb, `maxlength: "60"`) && strings.Contains(nb, `"aria-label": NAME_WORDS.box + ": "`) &&

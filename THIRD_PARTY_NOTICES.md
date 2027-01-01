@@ -1,6 +1,6 @@
 # Third-party notices
 
-Keepsake by KaTara Labs is free and open source under the GNU General Public License, version 3 or later (see `LICENSE`). All the third-party licences below are compatible with it. Its programs, `keepsake.exe` for Windows and `Keepsake.app` for the Mac, also include the third-party material below, under its own licences. The list was checked against the modules actually compiled into the v1.2.2 programs (`go version -m`), and the licence texts were copied unchanged from each module at the version pinned in `go.mod`. Update this file whenever a dependency is added or updated.
+Keepsake by KaTara Labs is free and open source under the GNU General Public License, version 3 or later (see `LICENSE`). All the third-party licences below are compatible with it. Its programs, `keepsake.exe` for Windows and `Keepsake.app` for the Mac, also include the third-party material below, under its own licences. The list was checked against the modules actually compiled into the v1.2.3 programs (`go version -m`), and the licence texts were copied unchanged from each module at the version pinned in `go.mod`. Update this file whenever a dependency is added or updated.
 
 ## 1. Microsoft WebView2 SDK: WebView2Loader.dll
 

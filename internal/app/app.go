@@ -309,6 +309,7 @@ func Open(cfg Config) (*App, error) {
 	a.parcels.rec = parcel.OpenRecord(cfg.StateDir)
 	a.askParcels = !fresh && a.parcelQuestion()
 	a.newChats.load(cfg.StateDir)
+	a.tellNames(ix) // for what is shown before the first Sync
 	if fresh || cfg.ForceWelcome {
 		a.welcome, a.welcomeFresh = true, fresh
 	}
@@ -1021,6 +1022,7 @@ func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archi
 		t.Step(step, stepIndexing, "Building the search index", "lines", 0)
 		a.tellDates(ix)
 		a.tellAgents(ix)
+		a.tellNames(ix)
 		r, err := ix.Sync(ctx, cfg.DataDir, syncProgress)
 		sum.Indexed += r.Lines
 		sum.Problems = append(sum.Problems, r.Problems...)

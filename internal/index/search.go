@@ -36,6 +36,9 @@ type Line struct {
 	Parts      []query.Part `json:"parts,omitempty"` // Text split into highlighted pieces
 	Where      string       `json:"where,omitempty"` // why an Everywhere result was found (see Where)
 	Mine       bool         `json:"mine,omitempty"`  // the user's own line (v0.24.1; set by the server, never stored)
+	// Own (v1.2.3) is set by the server too: the line is by the log's own
+	// avatar under a name its folder does not show, for "You" in Show chat.
+	Own bool `json:"own,omitempty"`
 	// NoName (v0.99.14) are the ids of the people the line links to whose
 	// name is not known, each once, for "Who is this?".
 	NoName []string `json:"noName,omitempty"`

@@ -1104,6 +1104,10 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); }
 #aka { width: min(520px, calc(100vw - 32px)); }
 #aka-form input { flex: 1; min-width: 0; }
 #aka-list { max-height: 30vh; margin: 8px 0; }
+#ownaka { width: min(520px, calc(100vw - 32px)); }
+#ownaka-form input { flex: 1; min-width: 0; }
+#ownaka-list { max-height: 30vh; margin: 8px 0; }
+.av-also-names { display: block; margin-top: 4px; }
 
 /* Rules page (v0.13.0) */
 .rules-body { max-height: 76vh; overflow-y: auto; }

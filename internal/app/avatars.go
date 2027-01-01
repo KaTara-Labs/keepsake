@@ -405,6 +405,8 @@ type AvatarRow struct {
 	// (viewers.KeyEnd), shown beside its label.
 	Default string `json:"default,omitempty"`
 	KeyEnd  string `json:"keyEnd,omitempty"`
+	// Also are the names it had before (v1.2.3, "Also known as…").
+	Also []string `json:"also,omitempty"`
 	// Where (v0.99.3) are its folders on this computer, in full, as the
 	// page shows them: more than one when the same name is in two places.
 	Where []string `json:"where,omitempty"`
@@ -488,8 +490,10 @@ func (a *App) Avatars() AvatarsView {
 		}
 	}
 	l := a.labeler()
+	also, _ := a.oldNames()
 	for i := range v.Avatars {
 		r := &v.Avatars[i]
+		r.Also = also[textnorm.Key(r.Name)]
 		r.Label, r.Own, r.Default = l.label(r.Name), l.own(r.Name), l.defaultAs(r.Name, false)
 		if viewers.IsAccount(r.Name) {
 			r.Account, r.Beta, r.KeyEnd = true, l.isAurora(r.Name), viewers.KeyEnd(r.Name)

@@ -165,6 +165,7 @@ type Index struct {
 	unsettled  *unsettledResult // UnsettledDates' last answer
 
 	agents agentNames // the names shown for links to people (v0.99.14, see agents.go)
+	own    selfNames  // the user's names for their avatars (v1.2.3, see self.go)
 }
 
 // Open opens the index at path, creating it, or rebuilding it from scratch
@@ -459,6 +460,11 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	}
 	// The lines just read may say whose link is whose (v0.99.14).
 	if _, err := ix.nameAgents(); err != nil {
+		return res, err
+	}
+	// The avatars, or the names the user gave them, may have changed which
+	// lines are the user's own (v1.2.3).
+	if _, err := ix.markOwn(); err != nil {
 		return res, err
 	}
 	// The talk numbers of every IM chat that changed are worked out again,

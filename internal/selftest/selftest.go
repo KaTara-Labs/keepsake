@@ -472,6 +472,8 @@ func (r *run) all() bool {
 	r.stayPutSteps()
 	// 50. The parcel drop between two computers (v1.2.0).
 	r.parcelSteps()
+	// 51. Which lines are the user's own (v1.2.3).
+	r.ownLineSteps()
 	return r.passed == r.steps
 }
 

@@ -126,7 +126,8 @@ func (r *run) sectionSteps() bool {
 		"Rename… on every chip's right-click menu; the tip is the name, “known as …” and an account's “ending in …”, then “Right-click to rename” on a line of its own; a rename from a chip saved")
 
 	// 3. Settings' avatar rows: the name, the small print, the switch and
-	// ONE Rename button, which opens the same window with the same rules.
+	// ONE Rename button, which opens the same window with the same rules,
+	// beside Also known as… (v1.2.3).
 	var cs app.LabelChange
 	codeS := w.post("/api/avatars/label", map[string]string{"ref": "wren_holloway", "label": "Wren in Bloom", "via": ""}, &cs)
 	var avs app.AvatarsView
@@ -136,7 +137,8 @@ func (r *run) sectionSteps() bool {
 		known = known || (a.Name == "wren_holloway" && a.Own == "Wren in Bloom" && a.Default == "wren_holloway")
 	}
 	rows := codeS == http.StatusOK && cs.Label == "Wren in Bloom" && known &&
-		strings.Count(ral, "NAME_WORDS.rename);") == 1 && strings.Count(ral, `el("button"`) == 1 &&
+		strings.Count(ral, "NAME_WORDS.rename);") == 1 && strings.Count(ral, `el("button"`) == 2 &&
+		strings.Contains(ral, "onclick: () => openOwnNames(a) }, OWN_NAMES.button)") && // Also known as… (v1.2.3)
 		strings.Contains(ral, `onclick: () => renameAvatar(a.name, { via: "", info: a, done: (r) => renamedHere(r, a.name) }) }, NAME_WORDS.rename);`) &&
 		strings.Contains(ral, `" Use this avatar"`) && strings.Contains(ral, `NAME_WORDS.knownAs(a.default)`) &&
 		!strings.Contains(ral, "accountNameField(") && !strings.Contains(ral, "acct-name") &&
@@ -144,7 +146,7 @@ func (r *run) sectionSteps() bool {
 		strings.Contains(ajs, `renameTitle: (account) => account ? "Name this account" : "Show this avatar as",`) &&
 		strings.Contains(ajs, `accountNameField("bell-name-" + n.id`) // the bell's box stays
 	r.check("Settings avatar rows: name, switch and one Rename button", rows,
-		"each row: its name, “known as …” when renamed, Use this avatar and one Rename button opening the Rename window (Name this account or Show this avatar as, the same rules); saved from Settings, the bell's box kept")
+		"each row: its name, “known as …” when renamed, Use this avatar, Also known as… and one Rename button opening the Rename window (Name this account or Show this avatar as, the same rules); saved from Settings, the bell's box kept")
 
 	// 4. Every section on the five tabs folds and starts folded: a
 	// <details> inside its card, the h2 in the summary row.

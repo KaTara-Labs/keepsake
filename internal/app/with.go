@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"keepsake/internal/index"
 	"keepsake/internal/query"
 	"keepsake/internal/sorting"
 	"keepsake/internal/travel"
@@ -133,7 +134,7 @@ func (a *App) withGuesses(seen map[string][]travel.Visit, avatars []string) map[
 // offer the user sent them (v0.19.1 amendments 2). Times only.
 func (a *App) replies(avatar string) travel.Replies {
 	ix := a.Index()
-	isSelf := selfName(avatar)
+	isSelf := a.selfName(avatar)
 	return func(friend, day, clock string, until time.Time) (string, string, bool) {
 		d, c, ok, err := ix.ReplyTime(avatar, friend, travel.OriginSpeaker, day+" "+clock,
 			until.In(time.Local).Format("2006-01-02 15:04:05"), isSelf)
@@ -142,13 +143,14 @@ func (a *App) replies(avatar string) travel.Replies {
 }
 
 // selfName says whether a speaker's name is the avatar itself (or the
-// viewer's "You").
-func selfName(avatar string) func(string) bool {
-	self := sorting.Loose(avatar)
-	return func(name string) bool {
-		l := sorting.Loose(name)
-		return l == "" || l == "you" || l == self || (len(self) >= 3 && strings.Contains(l, self))
-	}
+// viewer's "You"): the one rule of index/self.go, with the names the user
+// gave their avatars.
+func (a *App) selfName(avatar string) func(string) bool {
+	return selfTest(a.ownNames().Self(avatar))
+}
+
+func selfTest(self index.Self) func(string) bool {
+	return func(name string) bool { return sorting.Loose(name) == "" || self.Is(name) }
 }
 
 // MaxNotWith is how many people a trip may be marked "not with".
@@ -336,7 +338,7 @@ func (a *App) NearbyGuesses(key string) (out []travel.Guess, chat bool, err erro
 	if err != nil {
 		return nil, false, err
 	}
-	out, err = a.tierNearby(t, travel.NearbySpeakers(t, speakers, selfName(t.Avatar)))
+	out, err = a.tierNearby(t, travel.NearbySpeakers(t, speakers, a.selfName(t.Avatar)))
 	if err != nil {
 		return nil, false, err
 	}

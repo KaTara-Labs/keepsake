@@ -405,13 +405,22 @@ function renderAvatarList(v) {
         !a.on && !a.new ? el("span", { class: "badge gone", "data-tip": "Not read, and hidden from search." }, "Off") : null,
         el("br"), el("span", { class: "muted small" }, facts.join(" · ")),
         a.own ? el("span", { class: "muted small known-as", id: "av-known-" + n }, " · " + NAME_WORDS.knownAs(a.default)) : null,
+        // The names it had before (v1.2.3).
+        (a.also || []).length ? el("span", { class: "small known-as av-also-names" }, OWN_NAMES.row(a.also)) : null,
         ...(a.where || []).map((w, i) => whereLine(w, "av-where-" + n + "-" + i)),
         a.beta ? betaNote("av-beta-note-" + n) : null,
         // Don't show again (v1.2.1), turned back on here.
         a.nearbyQuiet ? nearbyQuietLine(a.name, label, n) : null),
       rename,
+      el("button", { type: "button", class: "ghost pill small-btn av-also", "data-avatar": a.name, "aria-label": OWN_NAMES.buttonLabel(label), "data-tip": OWN_NAMES.tip,
+        onclick: () => openOwnNames(a) }, OWN_NAMES.button),
       el("label", { class: "inline", for: id, "data-tip": a.locked ? "Keepsake needs at least one avatar to read." : "On: Keepsake reads this avatar. Off: it is not read and is hidden from search." }, box, " Use this avatar")));
   });
+}
+
+// settingsAvatar is an avatar's row as Settings last loaded it.
+function settingsAvatar(name) {
+  return (((set.view || {}).avatars || {}).avatars || []).find((a) => a.name === name) || null;
 }
 
 // nearbyQuietLine is the line on an avatar's row while its nearby chat
