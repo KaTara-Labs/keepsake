@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"os"
@@ -13,11 +14,13 @@ import (
 	"time"
 	"unicode"
 
+	"keepsake/internal/archive"
 	"keepsake/internal/debugreport"
 	"keepsake/internal/profiles"
 	"keepsake/internal/settings"
 	"keepsake/internal/sorting"
 	"keepsake/internal/textnorm"
+	"keepsake/internal/version"
 )
 
 // Made-up names and words that stand out, so any of them in a report is
@@ -25,12 +28,18 @@ import (
 const (
 	dbgKey    = "c0ffee99-1d2e-4bad-9a8b-7f6e5d4c3b2a"
 	dbgObject = "deadbea7-5c6d-4e7f-8a9b-0c1d2e3f4a5b"
+
+	// The archive's computer. Its name is made up too, so what the test
+	// finds does not hang on what the computer running it is called.
+	dbgComputer = "Zephyrlamp-Nook"
+	dbgNumber   = "5ca1ab1e"
 )
 
 // debugArchive is an archive full of them, in every place Keepsake keeps
 // something: folders, files, names, chat text, links, keys, notes, sorting,
-// labels and trips. It returns the texts that must never show.
-func debugArchive(t *testing.T) (a *App, cfg Config, secrets []string) {
+// labels and trips, made on a computer of that name. It returns the texts
+// that must never show.
+func debugArchive(t *testing.T, computer string) (a *App, cfg Config, secrets []string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "Plumwhistle Cellar")
 	logs := filepath.Join(dir, "Snorklewood Logs")
@@ -75,9 +84,23 @@ func debugArchive(t *testing.T) (a *App, cfg Config, secrets []string) {
 	gone := filepath.Join(dir, "Vanishedfolder Xanadu")
 	cfg = Config{LogRoots: []string{logs, gone}, DataDir: filepath.Join(dir, "Archivolt Data"), StateDir: filepath.Join(dir, "Statecraft Settings"), ViewerBases: []string{base},
 		Settings: settings.Settings{AutoUpdate: "off", LogRootsChosen: true, DeepLogRoots: []string{logs}}}
-	a, err := Open(cfg)
+	comp := archive.Computer{ID: strings.ToLower(computer) + "-" + dbgNumber, Name: computer}
+	b, err := json.Marshal(comp)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := os.MkdirAll(cfg.identityDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg.identityDir(), "computer.json"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a, err = Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Computer != comp {
+		t.Fatalf("the archive's computer is %+v", a.Computer)
 	}
 	a.StartUpdate(true)
 	wait(t, a)
@@ -106,10 +129,11 @@ func debugArchive(t *testing.T) (a *App, cfg Config, secrets []string) {
 	}
 	a.StartUpdate(true)
 	wait(t, a)
-	host, _ := os.Hostname()
+	host, _ := os.Hostname() // the real one must not show either
 	home, _ := os.UserHomeDir()
 	secrets = append(secrets, "Pumpernickel", "Persimmony", "Butterscotchy", "Bramblekins", "Featherquilly Oldname", "Nightjar Umberfold",
-		dbgKey, dbgObject, dir, gone, logs, base, cfg.DataDir, cfg.StateDir, a.Computer.ID, a.Computer.Name, host, filepath.Base(home), filepath.Base(t.TempDir()))
+		dbgKey, dbgObject, dir, gone, logs, base, cfg.DataDir, cfg.StateDir, comp.ID, comp.Name, host, filepath.Base(home), filepath.Base(t.TempDir()),
+		"keepsake") // a folder or a computer may be called that: see ownName
 	return a, cfg, secrets
 }
 
@@ -120,12 +144,35 @@ var plainWords = nameSet(strings.Fields(`the see you meet password line lines gr
 	about online yes from too chat txt logs settings data byte elsewhere nearby secondlife broken
 	folder folders private var user users and is at by me ok`))
 
+// ownName is every place where the report says the product's name, word for
+// word. Each may be there once. The name anywhere else counts as a leak:
+// it may be a folder, a file or a computer called keepsake.
+// A new line of the report that says Keepsake has to be added here.
+var ownName = []string{
+	"Keepsake debug report\n\nThis holds only numbers and masked shapes.",
+	"\nKeepsake never sends this file. It goes nowhere unless you send it yourself.\n",
+	"\nKeepsake version: " + version.Version + "\n",
+	`"First time" is right after Keepsake starts or has checked for new chats, when nothing is remembered yet;`,
+	"\nMost memory used by Keepsake so far: ",
+	"\nTimes are known only for checks made while Keepsake is open.\n",
+	"\nArchive health: known only while Keepsake is open\n",
+	"\nArchive health: not checked since Keepsake was opened\n",
+}
+
+func withoutOwnName(text string) string {
+	for _, s := range ownName {
+		text = strings.Replace(text, s, strings.Replace(s, "Keepsake", "", 1), 1)
+	}
+	return text
+}
+
 var wordRun = regexp.MustCompile(`[\p{L}\p{M}\p{N}]+`)
 
 // leaks finds pieces of secrets in text: any word of three characters or
 // more (two outside ASCII), with and without accents, and any eight hex
 // digits of a key.
 func leaks(text string, secrets []string) (out []string) {
+	text = withoutOwnName(text)
 	in := map[string]bool{}
 	for _, w := range wordRun.FindAllString(text, -1) {
 		in[strings.ToLower(w)], in[textnorm.Key(w)] = true, true
@@ -149,9 +196,17 @@ func leaks(text string, secrets []string) (out []string) {
 
 // TestDebugReportHoldsNothingPrivate fails the build if a name, a word, a
 // path or a key of a made-up archive full of them is in a report, made by
-// the button or by -speedcheck.
+// the button or by -speedcheck. It is made on two computers: one with a name
+// like nothing in the report, and one with the product's name in its own, as
+// the Mac that builds the releases has.
 func TestDebugReportHoldsNothingPrivate(t *testing.T) {
-	a, cfg, secrets := debugArchive(t)
+	for _, computer := range []string{dbgComputer, "keepsake-build"} {
+		t.Run(computer, func(t *testing.T) { debugReportIsPrivate(t, computer) })
+	}
+}
+
+func debugReportIsPrivate(t *testing.T, computer string) {
+	a, cfg, secrets := debugArchive(t, computer)
 	var logged bytes.Buffer
 	prev := log.Writer()
 	t.Cleanup(func() { log.SetOutput(prev) })
@@ -233,7 +288,8 @@ func TestDebugReportHoldsNothingPrivate(t *testing.T) {
 		}
 	}
 	// The check above does find what it looks for.
-	for _, s := range []string{"gloamhaven", "Мирослав", "c0ffee99", "Snorklewood", "underhill"} {
+	for _, s := range []string{"gloamhaven", "Мирослав", "c0ffee99", "Snorklewood", "underhill", computer, strings.ToLower(computer), dbgNumber,
+		"keepsake", "Keepsake", "/work/keepsake/keepsake", "Keepsake version: keepsake", "Keepsake version: " + version.Version} {
 		if len(leaks(v.Text+"\n"+s, secrets)) == 0 {
 			t.Errorf("%q in a report would not be noticed", s)
 		}
@@ -241,7 +297,7 @@ func TestDebugReportHoldsNothingPrivate(t *testing.T) {
 }
 
 func TestDebugReportCancelAndBusy(t *testing.T) {
-	a, cfg, _ := debugArchive(t)
+	a, cfg, _ := debugArchive(t, dbgComputer)
 	defer a.Close()
 	if _, err := a.SaveDebug(t.TempDir()); !errors.Is(err, errDebugNone) {
 		t.Errorf("saving no report: %v", err)

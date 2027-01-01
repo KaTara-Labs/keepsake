@@ -2,6 +2,10 @@
 
 What changed in Keepsake, newest first. Each entry describes Keepsake as it was in that version, so a later entry may change what an earlier one says. For what Keepsake does today, see the [README](../README.md).
 
+## 1.2.6
+
+- **Nothing changes in how Keepsake works.** One of our own checks stopped the 1.2.5 release, so 1.2.5 never came out. The check looks for private names in the debug report. It mistook the word “Keepsake” in the report's own text for the name of the computer that builds the releases. The report held nothing private. The check is now stricter, and no longer depends on what that computer is called.
+
 ## 1.2.5
 
 - **Faster on very large archives:** Keepsake no longer recounts everything after a check that found nothing new.
