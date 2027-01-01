@@ -27,6 +27,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"keepsake/internal/archive"
@@ -300,6 +301,19 @@ type Store struct {
 	later  time.Time
 	warn   string
 	locked string // why writing is refused, "" if it is not
+	ver    int64  // see Version
+}
+
+// versions numbers what any store ever read, so that no two share one.
+var versions atomic.Int64
+
+// Version is a number that is another one whenever Entries would answer
+// something else, so a caller can keep what it worked out from them.
+func (s *Store) Version() (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err := s.load()
+	return s.ver, err
 }
 
 type fileStamp struct {
@@ -365,6 +379,7 @@ func (s *Store) Entries() ([]Entry, string, error) {
 
 // join puts this computer's entries and the others' in one order.
 func (s *Store) join(books []joined.Book[Entry]) {
+	s.ver = versions.Add(1)
 	if len(books) == 0 {
 		s.all, s.later = s.cached, time.Time{}
 		return
@@ -585,6 +600,7 @@ func (s *Store) save(entries []Entry) error {
 		return err
 	}
 	s.cached, s.cacheOf, s.warn = entries, stamp(s.path), ""
+	s.ver = versions.Add(1)
 	return nil
 }
 

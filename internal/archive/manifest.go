@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -306,6 +307,54 @@ func Computers(dataDir string) []ComputerInfo {
 		out = append(out, c)
 	}
 	return out
+}
+
+// ComputerNames gives the ID and Name of what Computers lists, in the same
+// order, and nothing else of it. A manifest names every log file, so it can
+// be megabytes long; each is read again only when it changed.
+func ComputerNames(dataDir string) []ComputerInfo {
+	dirs, _ := os.ReadDir(filepath.Join(dataDir, notebooksDir))
+	var out []ComputerInfo
+	for _, d := range dirs {
+		if !d.IsDir() || IsImport(d.Name()) {
+			continue
+		}
+		path := filepath.Join(dataDir, notebooksDir, d.Name(), manifestName)
+		var at manifestStamp
+		if fi, err := os.Stat(path); err == nil {
+			at = manifestStamp{fi.Size(), fi.ModTime()}
+		}
+		manifestNames.Lock()
+		was, ok := manifestNames.by[path]
+		manifestNames.Unlock()
+		if !ok || was.at != at {
+			was = manifestNamed{at, NameOf(dataDir, d.Name())}
+			manifestNames.Lock()
+			if manifestNames.by == nil {
+				manifestNames.by = map[string]manifestNamed{}
+			}
+			manifestNames.by[path] = was
+			manifestNames.Unlock()
+		}
+		out = append(out, ComputerInfo{ID: d.Name(), Name: was.name})
+	}
+	return out
+}
+
+type manifestStamp struct {
+	size int64
+	mod  time.Time
+}
+
+type manifestNamed struct {
+	at   manifestStamp
+	name string
+}
+
+// manifestNames are the names ComputerNames read, by the manifest's path.
+var manifestNames struct {
+	sync.Mutex
+	by map[string]manifestNamed
 }
 
 // NameOf is the friendly name of the computer with this notebook, or its

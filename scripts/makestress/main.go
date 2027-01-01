@@ -12,6 +12,12 @@
 // Run from the repository root:
 //
 //	go run ./scripts/makestress -out /tmp/stress -mb 100
+//
+// With -big it writes one person's very long history instead (v1.2.7, see
+// big.go): many friends, a few chats with over 100,000 lines, and the same
+// history once per avatar, as somebody has who was renamed or moved viewer:
+//
+//	go run ./scripts/makestress -big -out /tmp/big
 package main
 
 import (
@@ -51,6 +57,11 @@ func main() {
 	mb := flag.Int("mb", 100, "approximate total size in megabytes")
 	avatars := flag.Int("avatars", 2, "number of avatar folders")
 	seed := flag.Uint64("seed", 1, "random seed; the same seed gives the same logs")
+	big := flag.Bool("big", false, "one very long history, the same for every avatar (-mb and -avatars do not count)")
+	shape := bigShape{}
+	flag.IntVar(&shape.avatars, "big-avatars", 3, "with -big: how many avatar folders hold the history")
+	flag.IntVar(&shape.lines, "big-lines", 2_560_000, "with -big: lines in each avatar folder")
+	flag.IntVar(&shape.friends, "big-friends", 3040, "with -big: friends")
 	flag.Parse()
 	if *out == "" {
 		log.Fatal("-out is required")
@@ -59,6 +70,13 @@ func main() {
 		log.Fatalf("%s already exists; pick a new folder", *out)
 	}
 	g := &gen{r: rand.New(rand.NewPCG(*seed, 42)), budget: int64(*mb) << 20}
+	if *big {
+		if err := g.big(*out, shape); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("wrote %d files, %d lines, %.1f MB to %s\n", g.files, g.lines, float64(g.written)/(1<<20), *out)
+		return
+	}
 	for a := 0; a < *avatars && g.written < g.budget; a++ {
 		name := strings.ToLower(firstNames[a%len(firstNames)] + "_" + lastNames[(a*7)%len(lastNames)])
 		if err := g.avatar(filepath.Join(*out, name), a, *avatars); err != nil {

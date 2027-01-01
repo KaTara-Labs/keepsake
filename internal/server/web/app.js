@@ -736,8 +736,12 @@ const jobDone = []; // callbacks run when a job finishes (Settings refreshes its
 // refreshStatus asks the app what it is doing and shows it.
 async function refreshStatus() {
   let st;
+  const saves = window.searchSaves;
   try { st = await api("/api/status"); } catch (e) { pillSay(PILL.noAnswer, e.message); return; }
+  // Asked before the switch was pressed: the press counts, not this answer.
+  if (saves !== window.searchSaves && state.status) st.search = state.status.search;
   if (window.applySavedLook) applySavedLook(st.theme, st.textSize);
+  if (window.renderSearchMode) renderSearchMode(st.search);
   // The labels first (v0.22.0): the bell's notices name accounts with
   // them, so the first one shown already says "Aurora account".
   state.hiddenAvatars = st.hiddenAvatars || [];
@@ -2421,24 +2425,32 @@ function renderAvatars(list) {
 
 const SLOW_SEARCH = 300; // ms before "Searching…" appears
 
+const COUNT_WAIT = 700; // ms a search made while typing waits before the whole count
+
 function cancelSearch() {
+  clearTimeout(countTimer);
   for (const k of ["searchCtl", "countCtl"]) if (state[k]) { state[k].abort(); state[k] = null; }
   $("searching").hidden = true;
 }
 
-async function runSearch(more) {
+// live is a search made while typing (v1.2.7): words half typed are no
+// mistake, so an error is not shown, the whole count waits a little longer,
+// and the chat being read stays while the names are on screen.
+let countTimer = 0;
+async function runSearch(more, live) {
   if (!more) { cancelSearch(); if ($("export-results")) $("export-results").hidden = true; }
   else if (state.searchCtl) state.searchCtl.abort();
   const ctl = new AbortController();
+  ctl.live = !!live;
   state.searchCtl = ctl;
   const p = more ? state.query : searchParams();
   const offset = more ? state.results.length : 0;
-  const slow = setTimeout(() => { $("searching").hidden = false; }, SLOW_SEARCH);
+  const slow = setTimeout(() => { $("searching").hidden = !!live && shownPanel() !== "results"; }, SLOW_SEARCH);
   let res;
   try {
     res = await api("/api/search", { ...p, offset, limit: PAGE }, { signal: ctl.signal });
   } catch (e) {
-    if (e.name === "AbortError") return; // replaced by a newer search, or cancelled
+    if (e.name === "AbortError" || live) return; // replaced by a newer search, cancelled, or words half typed
     $("summary").textContent = e.message;
     $("summary").className = "countline error";
     state.searched = true;
@@ -2451,7 +2463,15 @@ async function runSearch(more) {
     if (state.searchCtl === ctl) { state.searchCtl = null; $("searching").hidden = !state.countCtl; }
   }
   state.query = p;
-  if (!more) { $("results-scroll").scrollTop = 0; state.newLines = false; state.searched = true; }
+  if (!more) {
+    $("results-scroll").scrollTop = 0;
+    state.newLines = false;
+    state.searched = true;
+    state.live = !!live;
+    // Nothing that can be a name: the results are all there is to show.
+    if (live && !quick.on && state.panel !== "results") { state.listTab = state.panel; state.panel = "results"; }
+    if (live) state.fromProfile = null;
+  }
   state.more = res.more;
   state.results = more ? state.results.concat(res.lines || []) : res.lines || [];
   if (!more) {
@@ -2459,8 +2479,8 @@ async function runSearch(more) {
     state.gsel = null;
     state.total = state.chats = null;
     showSummary();
-    countResults(p);
-    loadMentions(p);
+    const rest = () => { countResults(p); loadMentions(p); };
+    if (live) countTimer = setTimeout(rest, COUNT_WAIT); else rest();
   }
   renderResults();
   if (!more) renderRight();
@@ -2675,10 +2695,10 @@ function fromTop(box, item) {
 // "no matches" after a search that found nothing.
 function renderEmpty() {
   const st = state.status;
-  const copying = firstCopying(st) && state.panel !== "results";
+  const copying = firstCopying(st) && shownPanel() !== "results";
   const firstRun = !!st && (!st.stats.lines || copying);
   const box = $("empty");
-  const noMatches = state.panel === "results" && !quick.on && state.searched && !state.results.length && !state.searchCtl &&
+  const noMatches = shownPanel() === "results" && state.searched && !state.results.length && !state.searchCtl &&
     !state.mentions.some((g) => g.total);
   // Add my chats (v0.22.2): the picker, on the empty archive, until the
   // first chats come in. No bell line, no nagging.
@@ -2906,20 +2926,34 @@ function insertAtCursor(text) {
   renderClear();
 }
 
-// ---------- finding a name (v0.99.9) ----------
+// ---------- finding a name (v0.99.9), and searching as you type (v1.2.7) ----------
 
-// Two ways, both by name only: the pills under the search box while plain
-// words are typed there, and the small box under the tabs, which looks in
-// the list in view. The app does the matching (findnames.go). Neither ever
-// looks in the chats: Enter and Search do that, as always.
+// The line under the box, and Settings, Searching, has two ways
+// (state.status.search.mode):
+//
+//   type   a moment after the last letter the names are looked through,
+//          shown as pills under the box with the list of the one pressed,
+//          and the chats' lines behind "Search lines for"; with no name found, the
+//          lines show by themselves. Nothing is drawn until an answer is
+//          there, and a new letter drops the lookups still on their way.
+//   enter  typing does nothing. Enter and Search look for both: the lines
+//          show, with the names' pills above them.
+//
+// The small box under the tabs follows the same choice. It looks in the
+// list in view only. The app matches the names (findnames.go).
 
-const FIND_WAIT = 120; // ms after the last letter
+const TYPE_WAIT = 275; // ms after the last letter
+const asYouType = () => !!state.status && !!state.status.search && state.status.search.mode === "type";
 const QUICK_PLACES = ["friends", "groups", "conferences", "system", "nearby"];
 const Q_PLACEHOLDER = $("q").placeholder;
-const quick = { on: false, place: "friends", q: "", found: {} };
+// place is the pill pressed: a list, or "results" for the lines found in the
+// chats. chosen says that the user pressed it, so it is not changed for them.
+const quick = { on: false, place: "friends", q: "", found: {}, chosen: false };
 let findTimer = 0;
+let nameLooked = ""; // what the small box last looked for
 
 const FIND_WORDS = Object.freeze({
+  lines: (typed) => "Search lines for '" + ([...typed].length > 20 ? [...typed].slice(0, 20).join("").trimEnd() + "…" : typed) + "'",
   box: (list) => "Find in " + PLACE_NAMES[list] + "…",
   boxLabel: (list) => "Find a name in " + PLACE_NAMES[list],
   none: (list, typed) => "No name in " + PLACE_NAMES[list] + " matches “" + typed + "”.",
@@ -2940,23 +2974,89 @@ function plainWords() {
   return /["“”():*?/\\]|(^|\s)(AND|OR|NOT|NEAR)(\s|$)/.test(v) ? "" : v;
 }
 
-// quickTyped follows the search box: the pills come with the first plain
-// words, Names first, and go when the box no longer holds any.
-function quickTyped() {
-  const v = plainWords(), st = state.status;
-  if (!v || !st || !st.stats.lines || firstCopying(st)) { quickEnd(true); return; }
-  if (quick.on && v === quick.q) return;
-  if (!quick.on) { quick.on = true; quick.place = "friends"; quick.found = {}; }
-  quick.q = v;
-  renderPanels();
-  findSoon();
+// linesAsTyped says whether the words typed so far are looked for in the
+// chats while typing. Shorter words than three letters are not in the
+// search index, so they would read every line: those wait for Enter.
+function linesAsTyped() {
+  const v = $("q").value.trim();
+  if ($("fregex").value.trim() || /^[\s(]*NOT(\s|$)/.test(v)) return false;
+  const words = (v.match(/[\p{L}\p{N}]+/gu) || []).filter((w) => !/^(AND|OR|NOT|NEAR)$/.test(w));
+  const long = (w) => [...w].length >= 3;
+  return /(^|\s)(OR|NOT)(\s|$)/.test(v) ? words.length > 0 && words.every(long) : words.some(long);
 }
+
+// quickTyped is every letter typed in the search box. It only starts the
+// wait again: nothing is looked up or drawn here.
+function quickTyped() {
+  clearTimeout(findTimer);
+  if (!$("q").value.trim()) { nothingTyped(); return; }
+  if (!asYouType()) return;
+  dropLookups();
+  findTimer = setTimeout(typedNow, TYPE_WAIT);
+}
+
+// nothingTyped is the box emptied: what typing brought up goes again, and a
+// search made with Enter stays until it is cleared, as always.
+function nothingTyped() {
+  dropLookups();
+  quickEnd(true);
+  if (!state.live) return;
+  if (hasSearch()) searchOrClear(false); else clearSearch(); // the filters are a search too
+}
+
+// searchModeChanged follows the switch: what was typed and not
+// yet looked for waits for the next letter, or Enter.
+function searchModeChanged() {
+  clearTimeout(findTimer);
+  dropLookups();
+  renderQuick();
+}
+
+// dropLookups stops the lookups made while typing that are still on their
+// way: what they answer is for words no longer there.
+function dropLookups() {
+  if (peopleCtl && peopleCtl.typed) peopleCtl.abort();
+  if (state.searchCtl ? state.searchCtl.live : state.live) cancelSearch();
+}
+
+// typedNow looks for what was typed, once the typing paused.
+function typedNow() {
+  const v = plainWords(), st = state.status;
+  if (!st || !st.stats.lines || firstCopying(st)) { quickEnd(true); return; }
+  if (v) quickNames(v, "friends", false); else quickEnd(true);
+  if (linesAsTyped()) runSearch(false, true);
+  else if (state.live) clearSearch(); // lines found for a longer word
+}
+
+// quickNames looks for names and puts the pills up with the answer.
+function quickNames(v, place, chosen) {
+  if (!quick.on) { quick.on = true; quick.place = place; quick.chosen = chosen; quick.found = {}; }
+  quick.q = v;
+  return loadPeople(true);
+}
+
+// quickFound takes the names' answer. While typing, words that are in no
+// name show the lines instead, until a name fits again.
+function quickFound(found) {
+  quick.found = found;
+  if (quick.chosen || !asYouType()) return;
+  const any = QUICK_PLACES.some((p) => found[p]);
+  quick.place = any || !linesAsTyped() ? (quick.place === "results" ? "friends" : quick.place) : "results";
+}
+
+// behind says that lines found while typing wait behind "Search lines for": until
+// they are looked at, the chat being read stays.
+const behind = () => state.live && quick.on && quick.place !== "results";
+
+// shownPanel is the left panel on screen: while the pills are up, theirs.
+const shownPanel = () => quick.on ? quick.place : state.panel;
 
 // quickEnd puts the pills away. reload also brings the whole list back.
 function quickEnd(reload) {
   if (!quick.on) return;
   quick.on = false;
   quick.q = "";
+  quick.chosen = false;
   clearTimeout(findTimer);
   peopleSeq++; // an answer still on its way is for the pills
   renderPanels();
@@ -2965,6 +3065,7 @@ function quickEnd(reload) {
 }
 
 function quickPlace(place) {
+  quick.chosen = true;
   if (quick.place === place) return;
   quick.place = place;
   renderPanels();
@@ -2972,16 +3073,30 @@ function quickPlace(place) {
   loadPeople(true);
 }
 
-function findSoon() {
+// nameTyped is every letter typed in the small box, and lookName looks for
+// what it holds.
+function nameTyped() {
   clearTimeout(findTimer);
-  findTimer = setTimeout(() => loadPeople(true), FIND_WAIT);
+  const v = $("name-find").value;
+  $("name-find-clear").hidden = !v;
+  if (!v.trim()) { if (nameLooked) lookName(); return; }
+  if (!asYouType()) return;
+  dropLookups();
+  findTimer = setTimeout(lookName, TYPE_WAIT);
+}
+
+function lookName() {
+  clearTimeout(findTimer);
+  nameLooked = $("name-find").value.trim();
+  loadPeople(true);
 }
 
 // findTyped is the name looked for in the list on screen, "" for none.
-function findTyped() { return quick.on ? quick.q : $("name-find").value.trim(); }
+function findTyped() { return quick.on ? quick.q : nameLooked; }
 
 function clearNameFind() {
   clearTimeout(findTimer);
+  nameLooked = "";
   $("name-find").value = "";
   $("name-find-clear").hidden = true;
   renderClear();
@@ -2990,7 +3105,13 @@ function clearNameFind() {
 function renderQuick() {
   $("quick").hidden = !quick.on;
   $("search-hint").hidden = quick.on;
-  for (const b of $("quick").querySelectorAll(".quick-pill")) {
+  // The pill for the lines: what was looked for, and how many lines have it
+  // once that is known.
+  const known = quick.on && state.searched && state.query && state.query.q === quick.q;
+  if (quick.on) $("quick-chats").querySelector(".quick-words").textContent = FIND_WORDS.lines(quick.q);
+  $("quick-chats").querySelector(".quick-n").textContent = known ? " · " + (state.total != null ? num(state.total) : num(state.results.length) + (state.more ? "+" : "")) : "";
+  $("quick-chats").setAttribute("aria-pressed", String(quick.place === "results"));
+  for (const b of $("quick").querySelectorAll(".quick-pill[data-place]")) {
     const n = quick.found[b.dataset.place];
     b.setAttribute("aria-pressed", String(b.dataset.place === quick.place));
     b.querySelector(".quick-n").textContent = n == null ? "" : num(n);
@@ -3016,8 +3137,8 @@ function pickFound(p) {
 
 function wireFind() {
   $("q").addEventListener("input", quickTyped);
-  for (const b of $("quick").querySelectorAll(".quick-pill")) b.addEventListener("click", () => quickPlace(b.dataset.place));
-  $("name-find").addEventListener("input", () => { $("name-find-clear").hidden = !$("name-find").value; findSoon(); });
+  for (const b of $("quick").querySelectorAll(".quick-pill[data-place]")) b.addEventListener("click", () => quickPlace(b.dataset.place));
+  $("name-find").addEventListener("input", nameTyped);
   $("name-find-clear").addEventListener("click", () => { clearNameFind(); loadPeople(true); $("name-find").focus(); });
   $("q-tag-clear").addEventListener("click", () => { setPick(null); $("q").focus(); });
   // The arrow keys go from the box into the names found and back.
@@ -3030,6 +3151,7 @@ function wireFind() {
   $("q").addEventListener("keydown", (e) => { if (quick.on) down(e); });
   $("name-find").addEventListener("keydown", (e) => {
     if (e.key === "Escape" && $("name-find").value) { e.preventDefault(); clearNameFind(); loadPeople(true); }
+    else if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); lookName(); }
     else down(e);
   });
 }
@@ -3050,7 +3172,7 @@ function pickParams() {
 
 // listName is the list on screen, or the one to go back to from Results.
 function listName() {
-  if (quick.on) return quick.place;
+  if (quick.on) return quick.place === "results" ? "friends" : quick.place;
   if (LISTS.includes(state.panel)) return state.panel;
   return LISTS.includes(state.listTab) ? state.listTab : "friends";
 }
@@ -3080,6 +3202,9 @@ function hasSearch() {
 // searchOrClear runs the search when there is one. pressed is true for the
 // Search button and Enter, false for a filter that changed.
 function searchOrClear(pressed) {
+  clearTimeout(findTimer);
+  // With Enter, the names are looked for together with the lines.
+  const names = !asYouType() && (pressed || quick.on) ? plainWords() : "";
   quickEnd(!hasSearch());
   if (hasSearch()) {
     if (state.panel !== "results") state.listTab = state.panel;
@@ -3087,7 +3212,14 @@ function searchOrClear(pressed) {
     state.sel = -1;
     state.searched = true;
     state.fromProfile = null;
-    runSearch();
+    // Found while typing already: only shown, and counted now.
+    const same = state.live && !state.searchCtl && JSON.stringify(searchParams()) === JSON.stringify(state.query);
+    if (!same) runSearch();
+    else {
+      state.live = false;
+      if (state.total == null && !state.countCtl) { clearTimeout(countTimer); countResults(state.query); loadMentions(state.query); }
+    }
+    if (names) quickNames(names, "results", true);
     renderPanels();
     renderRight();
   } else if (state.searched) {
@@ -3135,7 +3267,7 @@ function clearAll() {
 function clearSearch() {
   cancelSearch();
   state.fromProfile = null;
-  state.searched = false;
+  state.searched = state.live = false;
   state.query = null;
   state.results = [];
   state.more = false;
@@ -3183,7 +3315,7 @@ function renderPanels() {
   if (waiting && quick.on) { quick.on = false; quick.q = ""; }
   // While a name is typed in the search box the list shows the matches,
   // over whatever was there.
-  const shown = quick.on ? quick.place : state.panel;
+  const shown = shownPanel();
   for (const t of ["friends", "conferences", "groups", "system", "nearby", "results"]) $("tab-" + t).setAttribute("aria-pressed", String(shown === t));
   $("people-box").hidden = shown === "results" || waiting;
   showSortingWarn();
@@ -3200,23 +3332,28 @@ function renderPanels() {
 
 // loadPeople fetches the list for the tab and avatar on screen. quiet keeps
 // the rows in place while it loads (after an update added lines).
-let peopleSeq = 0;
+let peopleSeq = 0, peopleCtl = null;
 async function loadPeople(quiet) {
   const list = listName(), typed = findTyped();
   const forKey = list + "\n" + state.avatar;
   const seq = ++peopleSeq;
+  if (peopleCtl) peopleCtl.abort(); // nobody waits for the last one any more
+  const ctl = peopleCtl = new AbortController();
+  ctl.typed = !!typed;
   if (!quiet && state.peopleFor !== forKey) { state.people = []; renderPeople(true); }
   let res;
-  try { res = await api("/api/people", { list, avatar: state.avatar, ...(typed ? { find: typed } : {}) }); } catch (e) {
+  try { res = await api("/api/people", { list, avatar: state.avatar, ...(typed ? { find: typed } : {}) }, { signal: ctl.signal }); } catch (e) {
+    if (e.name === "AbortError") return;
     if (seq === peopleSeq) $("people").replaceChildren(el("p", { class: "none" }, e.message));
     return;
   }
   if (seq !== peopleSeq) return; // a newer list was asked for
+  peopleCtl = null;
   state.people = res.people || [];
   state.peopleFor = forKey;
   state.found = typed ? { typed, list } : null;
   state.counts = res.counts || {};
-  if (quick.on) { quick.found = res.found || {}; renderQuick(); }
+  if (quick.on) { const was = shownPanel(); quickFound(res.found || {}); renderPanels(); if (shownPanel() !== was) renderRight(); }
   $("find-said").textContent = !typed ? "" : quick.on ? QUICK_PLACES.map((p) => FIND_WORDS.said(p, (res.found || {})[p] || 0)).join(", ") : FIND_WORDS.said(list, state.people.length);
   renderSortingWarn(res.warn);
   // Keep the pick's numbers current. A pick this avatar never chatted
@@ -3317,7 +3454,7 @@ function renderPeople(loading) {
     const av = state.avatar ? " for this avatar of yours" : "";
     const looked = !loading && state.found;
     box.append(el("p", { class: "none" }, loading ? "Loading…" : firstCopying(state.status) ? FIRST_COPY.listShort
-      : looked ? FIND_WORDS.none(looked.list, looked.typed) + (!quick.on ? FIND_WORDS.showAll : state.pick ? FIND_WORDS.inThis : FIND_WORDS.inChats) : {
+      : looked ? FIND_WORDS.none(looked.list, looked.typed) + (!quick.on ? FIND_WORDS.showAll : state.searched && state.query.q === quick.q ? "" : state.pick ? FIND_WORDS.inThis : FIND_WORDS.inChats) : {
       friends: "No instant messages saved" + av + " yet.",
       conferences: "No conferences saved" + av + " yet.",
       groups: "No group chats saved" + av + " yet.",
@@ -3483,12 +3620,12 @@ function refreshView() {
 function renderRight() {
   renderClear();
   const reading = (state.searched && state.sel >= 0) || !!state.fromProfile;
-  const conv = !state.searched && !!state.pick && !!state.conv;
+  const conv = (!state.searched || behind()) && !!state.pick && !!state.conv;
   $("pane").hidden = !reading;
   $("conv").hidden = !conv;
   $("pane-empty").hidden = reading || conv;
   if (!reading && !conv) {
-    const results = state.searched;
+    const results = state.searched && !behind();
     $("pane-empty-title").textContent = results ? "Pick a result to read it in context." : "Pick a friend, conference or group to read your chat.";
     $("pane-empty-text").textContent = results
       ? "You will see the conversation around it and the original log file and line it came from."

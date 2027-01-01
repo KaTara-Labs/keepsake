@@ -2,6 +2,7 @@ package index
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"time"
 
@@ -236,39 +237,26 @@ func (ix *Index) Profile(rows []Person, rowKey, avatar, today string) (Profile, 
 		chatsOf[c.key] = append(chatsOf[c.key], chatRef{c.id, c.avatarKey})
 	}
 	now, _ := dayNumber(today)
-	found := false
-	var mine int
+	friends, refs := friendChats(rows, chatsOf)
+	at := slices.IndexFunc(friends, func(p Person) bool { return p.Key == rowKey })
+	if at < 0 {
+		return Profile{}, ErrNotFriend
+	}
+	one := time.Now()
+	out.Talk, out.Cover = rowTalk(t, refs[at], now)
+	out.Self = t.selfInfo(refs[at], t.knownSelf(totals))
+	out.Took.Own = time.Since(one)
+	mine := out.Talk.TalkingDays
 	var others []int
-	for _, p := range rows {
-		if p.Place != sorting.Friends {
-			continue
-		}
-		var refs []chatRef
-		for _, w := range p.Members {
-			if w.Type == "im" {
-				refs = append(refs, chatsOf[w.Key]...)
+	out.Friends = len(friends)
+	for i, s := range t.shorts(refs) {
+		if s.days > 0 {
+			out.Talked++
+			if i != at {
+				others = append(others, s.days)
 			}
 		}
-		one := time.Now()
-		ts, cv := rowTalk(t, refs, now)
-		if p.Key == rowKey {
-			out.Took.Own = time.Since(one)
-		}
-		out.Friends++
-		if ts.TalkingDays > 0 {
-			out.Talked++
-		}
-		out.All.add(cv)
-		if p.Key == rowKey {
-			found = true
-			out.Talk, out.Cover, mine = ts, cv, ts.TalkingDays
-			out.Self = t.selfInfo(refs, t.knownSelf(totals))
-		} else if ts.TalkingDays > 0 {
-			others = append(others, ts.TalkingDays)
-		}
-	}
-	if !found {
-		return Profile{}, ErrNotFriend
+		out.All.add(s.cover)
 	}
 	out.Took.Others = time.Since(start) - out.Took.Own
 	if mine > 0 && len(others) > 0 {
@@ -282,6 +270,25 @@ func (ix *Index) Profile(rows []Person, rowKey, avatar, today string) (Profile, 
 		out.Rank = r
 	}
 	return out, nil
+}
+
+// friendChats are the Friends rows of rows, and the IM chats of each.
+func friendChats(rows []Person, chatsOf map[string][]chatRef) ([]Person, [][]chatRef) {
+	var friends []Person
+	var refs [][]chatRef
+	for _, p := range rows {
+		if p.Place != sorting.Friends {
+			continue
+		}
+		var its []chatRef
+		for _, w := range p.Members {
+			if w.Type == "im" {
+				its = append(its, chatsOf[w.Key]...)
+			}
+		}
+		friends, refs = append(friends, p), append(refs, its)
+	}
+	return friends, refs
 }
 
 // chatRef is one IM chat of a row and the avatar it belongs to.
@@ -693,21 +700,10 @@ func (ix *Index) FirstTalks(rows []Person, avatar string) (map[string]string, er
 		chatsOf[c.key] = append(chatsOf[c.key], chatRef{c.id, c.avatarKey})
 	}
 	out := map[string]string{}
-	for _, p := range rows {
-		if p.Place != sorting.Friends {
-			continue
-		}
-		var refs []chatRef
-		for _, w := range p.Members {
-			if w.Type == "im" {
-				refs = append(refs, chatsOf[w.Key]...)
-			}
-		}
-		if len(refs) == 0 {
-			continue
-		}
-		if ts, _ := rowTalk(t, refs, 0); ts.FirstTalk != "" {
-			out[p.Key] = ts.FirstTalk
+	friends, refs := friendChats(rows, chatsOf)
+	for i, s := range t.shorts(refs) {
+		if s.first != "" {
+			out[friends[i].Key] = s.first
 		}
 	}
 	return out, nil

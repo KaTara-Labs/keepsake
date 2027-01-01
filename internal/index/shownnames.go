@@ -101,8 +101,8 @@ func (ix *Index) readShown() error {
 	if newest <= s.line {
 		return nil
 	}
-	lines, err := ix.db.Query(`SELECT text FROM lines WHERE id > ? AND id <= ? AND kind = 'system'
-		AND speaker = (SELECT id FROM speakers WHERE name = '') AND text LIKE '%):%'`, s.line, newest)
+	lines, err := ix.db.Query(`SELECT text FROM lines WHERE id > ? AND id <= ? AND `+longNameLine+`
+		AND speaker = (SELECT id FROM speakers WHERE name = '')`, s.line, newest)
 	if err != nil {
 		return err
 	}
@@ -122,6 +122,10 @@ func (ix *Index) readShown() error {
 	s.line = newest
 	return nil
 }
+
+// longNameLine is true for the lines that may hold such a name. The
+// lines_longname index has the same condition.
+const longNameLine = `kind = 'system' AND text GLOB '*):*'`
 
 // longestShown is the most bytes of a line's start taken for a name: a
 // display name has at most 31 letters, a user name 63, and one fancy

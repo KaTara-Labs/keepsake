@@ -81,6 +81,8 @@ type SettingsView struct {
 	// RezdayBanner is the switch "Show the rezday banner when Keepsake
 	// opens" (v0.16.0).
 	RezdayBanner bool `json:"rezdayBanner"`
+	// Search is when the search box looks (v1.2.7).
+	Search SearchMode `json:"search"`
 	// Firestorm is Firestorm's own folder, for Travel (v0.19.0), and
 	// PicturesBytes how much room the kept pictures (friends' and
 	// trips') take.
@@ -123,6 +125,7 @@ func (a *App) Settings() (SettingsView, error) {
 		Tidy:       a.tidyNow(time.Now()),
 
 		RezdayBanner: !cfg.Settings.RezdayBannerOff,
+		Search:       a.searchMode(stats.Lines),
 
 		Firestorm:     a.firestormFolder(),
 		PicturesBytes: a.PicturesBytes(),

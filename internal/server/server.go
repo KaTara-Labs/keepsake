@@ -186,6 +186,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/reveal", s.reveal)
 	m.HandleFunc("GET /api/settings", s.settings)
 	m.HandleFunc("POST /api/settings/prefs", s.setPrefs)
+	m.HandleFunc("POST /api/settings/search", s.setSearchMode)
 	m.HandleFunc("POST /api/settings/logs", s.setLogs)
 	m.HandleFunc("POST /api/settings/tab", s.setTab)
 	m.HandleFunc("POST /api/settings/firestorm", s.setFirestorm)

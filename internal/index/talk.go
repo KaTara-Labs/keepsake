@@ -2,8 +2,16 @@ package index
 
 import (
 	"database/sql"
+	"errors"
 	"log"
+	"maps"
+	"math"
 	"regexp"
+	"runtime"
+	"slices"
+	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"keepsake/internal/sorting"
@@ -129,11 +137,15 @@ func (ix *Index) refreshChats(chats []int64) error {
 				return err
 			}
 		}
-		if err := talkChat(tx, c); err != nil {
+		if _, err := talkChat(tx, c, nil); err != nil {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	ix.staleTalk(chats)
+	return nil
 }
 
 // onlineNotice is how Firestorm notes in an IM log that the other person
@@ -147,21 +159,26 @@ type talkDay struct {
 	untimed, system, online        int
 }
 
+const talkLine = `SELECT l.day, l.time, l.kind, l.file, s.name, l.text FROM lines l JOIN speakers s ON s.id = l.speaker WHERE `
+
 // talkChat works out the talk rows of one chat. Chats that are not IMs get
-// none.
-func talkChat(tx *sql.Tx, chat int64) error {
+// none. Given lines that came to a chat whose rows are right without them,
+// it reads only those and adds them to the rows (v1.2.7, see grow.go). done
+// is false, and nothing is written, when that can't be done: what a line
+// without a time counts as goes by the rest of its file.
+func talkChat(tx *sql.Tx, chat int64, more []int64) (done bool, err error) {
 	var avatar, name, typ string
 	var conv int64
-	err := tx.QueryRow(`SELECT avatar, name, type, conv FROM chats WHERE id = ?`, chat).Scan(&avatar, &name, &typ, &conv)
+	err = tx.QueryRow(`SELECT avatar, name, type, conv FROM chats WHERE id = ?`, chat).Scan(&avatar, &name, &typ, &conv)
 	if err == sql.ErrNoRows || (err == nil && typ != "im") {
-		return nil
+		return true, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	state, err := readSelf(tx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	self := state.self(avatar)
 	// The person the chat is with, without a computer's or a sync tail.
@@ -170,26 +187,20 @@ func talkChat(tx *sql.Tx, chat int64) error {
 	// the friend, or "" for the friend; worked out once per name
 	bySpeaker := map[string]string{}
 
-	rows, err := tx.Query(`SELECT l.day, l.time, l.kind, l.file, s.name, l.text FROM lines l JOIN speakers s ON s.id = l.speaker
-		WHERE l.conv = ? AND l.chat = ?`, conv, chat)
-	if err != nil {
-		return err
-	}
 	days := map[string]*talkDay{}
 	hours := map[[2]any]int{}
 	cover := map[string]int{}
 	stamped := map[int64]bool{} // files with at least one stamped line
 	raw := map[int64]int{}      // raw lines per file
-	for rows.Next() {
+	add := func(row interface{ Scan(...any) error }) error {
 		var day, clock, kind, speaker, text string
 		var file int64
-		if err := rows.Scan(&day, &clock, &kind, &file, &speaker, &text); err != nil {
-			rows.Close()
+		if err := row.Scan(&day, &clock, &kind, &file, &speaker, &text); err != nil {
 			return err
 		}
 		if kind == "raw" {
 			raw[file]++
-			continue
+			return nil
 		}
 		stamped[file] = true
 		full := len(day) == len("2006-01-02")
@@ -211,7 +222,7 @@ func talkChat(tx *sql.Tx, chat int64) error {
 		case kind == "system":
 			if !full {
 				cover[CoverSystem]++
-				continue
+				return nil
 			}
 			d.system++
 			if !you && onlineNotice.MatchString(text) {
@@ -250,10 +261,36 @@ func talkChat(tx *sql.Tx, chat int64) error {
 		default:
 			cover[CoverUnreadable]++
 		}
+		return nil
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
+	if more == nil {
+		rows, err := tx.Query(talkLine+`l.conv = ? AND l.chat = ?`, conv, chat)
+		if err != nil {
+			return false, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if err := add(rows); err != nil {
+				return false, err
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return false, err
+		}
+	} else {
+		one, err := tx.Prepare(talkLine + `l.id = ?`)
+		if err != nil {
+			return false, err
+		}
+		defer one.Close()
+		for _, id := range more {
+			if err := add(one.QueryRow(id)); err != nil {
+				return false, err
+			}
+		}
+		if len(raw) > 0 {
+			return false, nil
+		}
 	}
 	// Raw lines in a file that has stamped lines too are text Keepsake
 	// could not read as a message; a file with no stamped line at all was
@@ -266,22 +303,27 @@ func talkChat(tx *sql.Tx, chat int64) error {
 		}
 	}
 	for day, d := range days {
-		if _, err := tx.Exec(`INSERT INTO talkdays VALUES (?,?,?,?,?,?,?,?,?,?,?)`, chat, day,
+		if _, err := tx.Exec(`INSERT INTO talkdays VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET
+			you = you + excluded.you, them = them + excluded.them,
+			you_emote = you_emote + excluded.you_emote, them_emote = them_emote + excluded.them_emote,
+			you_first = CASE WHEN you_first = '' OR (excluded.you_first <> '' AND excluded.you_first < you_first) THEN excluded.you_first ELSE you_first END,
+			them_first = CASE WHEN them_first = '' OR (excluded.them_first <> '' AND excluded.them_first < them_first) THEN excluded.them_first ELSE them_first END,
+			untimed = untimed + excluded.untimed, system = system + excluded.system, online = online + excluded.online`, chat, day,
 			d.you, d.them, d.youEmote, d.themEmote, d.youFirst, d.themFirst, d.untimed, d.system, d.online); err != nil {
-			return err
+			return false, err
 		}
 	}
 	for k, n := range hours {
-		if _, err := tx.Exec(`INSERT INTO talkhours VALUES (?,?,?,?)`, chat, k[0], k[1], n); err != nil {
-			return err
+		if _, err := tx.Exec(`INSERT INTO talkhours VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET n = n + excluded.n`, chat, k[0], k[1], n); err != nil {
+			return false, err
 		}
 	}
 	for reason, n := range cover {
-		if _, err := tx.Exec(`INSERT INTO talkcover VALUES (?,?,?)`, chat, reason, n); err != nil {
-			return err
+		if _, err := tx.Exec(`INSERT INTO talkcover VALUES (?,?,?) ON CONFLICT DO UPDATE SET n = n + excluded.n`, chat, reason, n); err != nil {
+			return false, err
 		}
 	}
-	return nil
+	return true, nil
 }
 
 // earlier is the earlier of two clock times, "" counting as none. Times
@@ -305,12 +347,19 @@ func hourOf(clock string) int {
 	return h
 }
 
-// talkData is every IM chat's talk rows, loaded once per change of the
-// index (like chatTotals).
+// talkData is every IM chat's talk rows, loaded once for every chat and then
+// again only for the chats a change worked out anew (v1.2.7). One that was
+// handed out never changes, except for short, which has a lock of its own.
 type talkData struct {
 	days  map[int64][]dayRow // chat -> its days, oldest first
 	hours map[int64]map[string][24]int
 	cover map[int64]map[string]int
+	short *shortTalks
+}
+
+func newTalkData() *talkData {
+	return &talkData{days: map[int64][]dayRow{}, hours: map[int64]map[string][24]int{},
+		cover: map[int64]map[string]int{}, short: &shortTalks{of: map[string]shortTalk{}}}
 }
 
 // dayRow is one talkdays row.
@@ -319,48 +368,145 @@ type dayRow struct {
 	talkDay
 }
 
-// talk loads the talk rows of every chat, or returns the copy loaded since
-// the index last changed.
-func (ix *Index) talk() (*talkData, error) {
+// Loading every chat's rows is split over talkReaders connections, and
+// done instead of chat by chat when more than talkFew changed.
+const (
+	talkReaders = 4
+	talkFew     = 500
+)
+
+// staleTalk notes the chats whose rows were written again, so talk loads
+// them anew. It is called once they are saved.
+func (ix *Index) staleTalk(chats []int64) {
 	ix.statsMu.Lock()
-	if ix.talkData != nil && ix.talkGen == ix.gen {
-		t := ix.talkData
-		ix.statsMu.Unlock()
-		return t, nil
+	defer ix.statsMu.Unlock()
+	if ix.talkData == nil {
+		return // everything is loaded at the next look
 	}
-	gen := ix.gen
+	if ix.talkStale == nil {
+		ix.talkStale = map[int64]bool{}
+	}
+	for _, c := range chats {
+		ix.talkStale[c] = true
+	}
+}
+
+// talk gives the talk rows of every chat as they were when the index last
+// changed.
+func (ix *Index) talk() (*talkData, error) {
+	ix.talkMu.Lock() // one load at a time: each goes on from the one before
+	defer ix.talkMu.Unlock()
+	ix.statsMu.Lock()
+	old, gen, stale := ix.talkData, ix.gen, ix.talkStale
+	if old != nil && ix.talkGen == gen {
+		ix.statsMu.Unlock()
+		return old, nil
+	}
+	// Taken before reading: a chat written while this reads is noted anew,
+	// for the next time.
+	ix.talkStale = nil
 	ix.statsMu.Unlock()
 
-	t := &talkData{days: map[int64][]dayRow{}, hours: map[int64]map[string][24]int{}, cover: map[int64]map[string]int{}}
-	rows, err := ix.db.Query(`SELECT chat, day, you, them, you_emote, them_emote, you_first, them_first, untimed, system, online
-		FROM talkdays ORDER BY chat, day`)
+	var t *talkData
+	var err error
+	switch {
+	case old == nil || len(stale) > talkFew:
+		t, err = ix.loadTalk()
+	case len(stale) == 0:
+		t = old
+	default:
+		t, err = ix.renewTalk(old, stale)
+	}
+	ix.statsMu.Lock()
+	defer ix.statsMu.Unlock()
 	if err != nil {
+		ix.talkData, ix.talkStale = nil, nil // all of it, next time
 		return nil, err
 	}
-	for rows.Next() {
+	ix.talkData, ix.talkGen = t, gen
+	return t, nil
+}
+
+// loadTalk reads the rows of every chat.
+func (ix *Index) loadTalk() (*talkData, error) {
+	var last int64
+	if err := ix.db.QueryRow(`SELECT COALESCE(MAX(id), 0) FROM chats`).Scan(&last); err != nil {
+		return nil, err
+	}
+	parts, errs := make([]*talkData, talkReaders), make([]error, talkReaders)
+	var wg sync.WaitGroup
+	for i := range parts {
+		from, to := last*int64(i)/talkReaders, last*int64(i+1)/talkReaders
+		if i == talkReaders-1 {
+			to = math.MaxInt64 // and a chat that came since
+		}
+		wg.Go(func() {
+			parts[i] = newTalkData()
+			errs[i] = ix.readTalk(parts[i], from, to)
+		})
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	t := parts[0]
+	for _, p := range parts[1:] {
+		maps.Copy(t.days, p.days)
+		maps.Copy(t.hours, p.hours)
+		maps.Copy(t.cover, p.cover)
+	}
+	return t, nil
+}
+
+// renewTalk is old with the rows of the stale chats read again.
+func (ix *Index) renewTalk(old *talkData, stale map[int64]bool) (*talkData, error) {
+	t := &talkData{days: maps.Clone(old.days), hours: maps.Clone(old.hours), cover: maps.Clone(old.cover), short: old.short.without(stale)}
+	for c := range stale {
+		delete(t.days, c)
+		delete(t.hours, c)
+		delete(t.cover, c)
+		if err := ix.readTalk(t, c-1, c); err != nil {
+			return nil, err
+		}
+	}
+	return t, nil
+}
+
+// readTalk adds the rows of the chats after from, up to and including to.
+func (ix *Index) readTalk(t *talkData, from, to int64) error {
+	each := func(q string, row func(*sql.Rows) error) error {
+		rows, err := ix.db.Query(q, from, to)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if err := row(rows); err != nil {
+				return err
+			}
+		}
+		return rows.Err()
+	}
+	err := each(`SELECT chat, day, you, them, you_emote, them_emote, you_first, them_first, untimed, system, online
+		FROM talkdays WHERE chat > ? AND chat <= ? ORDER BY chat, day`, func(rows *sql.Rows) error {
 		var c int64
 		var d dayRow
 		if err := rows.Scan(&c, &d.day, &d.you, &d.them, &d.youEmote, &d.themEmote, &d.youFirst, &d.themFirst,
 			&d.untimed, &d.system, &d.online); err != nil {
-			rows.Close()
-			return nil, err
+			return err
 		}
 		t.days[c] = append(t.days[c], d)
+		return nil
+	})
+	if err != nil {
+		return err
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if rows, err = ix.db.Query(`SELECT chat, what, hour, n FROM talkhours`); err != nil {
-		return nil, err
-	}
-	for rows.Next() {
+	err = each(`SELECT chat, what, hour, n FROM talkhours WHERE chat > ? AND chat <= ?`, func(rows *sql.Rows) error {
 		var c int64
 		var what string
 		var h, n int
 		if err := rows.Scan(&c, &what, &h, &n); err != nil {
-			rows.Close()
-			return nil, err
+			return err
 		}
 		if t.hours[c] == nil {
 			t.hours[c] = map[string][24]int{}
@@ -370,35 +516,104 @@ func (ix *Index) talk() (*talkData, error) {
 			a[h] += n
 			t.hours[c][what] = a
 		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if rows, err = ix.db.Query(`SELECT chat, reason, n FROM talkcover`); err != nil {
-		return nil, err
-	}
-	for rows.Next() {
+	return each(`SELECT chat, reason, n FROM talkcover WHERE chat > ? AND chat <= ?`, func(rows *sql.Rows) error {
 		var c int64
 		var reason string
 		var n int
 		if err := rows.Scan(&c, &reason, &n); err != nil {
-			rows.Close()
-			return nil, err
+			return err
 		}
 		if t.cover[c] == nil {
 			t.cover[c] = map[string]int{}
 		}
 		t.cover[c][reason] += n
+		return nil
+	})
+}
+
+// shortTalk is what a profile and the Calendar need of every other friend:
+// nothing in it depends on today.
+type shortTalk struct {
+	refs  []chatRef
+	days  int    // talking days
+	first string // the first of them
+	cover Coverage
+}
+
+// shortTalks keeps them by the chats of the row, whichever row that is, and
+// is kept across changes for the rows whose chats did not change.
+type shortTalks struct {
+	mu sync.Mutex
+	of map[string]shortTalk
+}
+
+// shortMost is how many are kept: far more rows than there are friends, for
+// every avatar. More than that are chats put together in ever new ways.
+const shortMost = 100_000
+
+func (s *shortTalks) without(stale map[int64]bool) *shortTalks {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := &shortTalks{of: make(map[string]shortTalk, len(s.of))}
+	for k, v := range s.of {
+		if !slices.ContainsFunc(v.refs, func(r chatRef) bool { return stale[r.id] }) {
+			out.of[k] = v
+		}
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	return out
+}
+
+// shorts works out the short numbers of many rows, each given by its chats.
+// The ones not known yet are shared out over the processor's cores.
+func (t *talkData) shorts(rows [][]chatRef) []shortTalk {
+	out := make([]shortTalk, len(rows))
+	keys := make([]string, len(rows))
+	var need []int
+	t.short.mu.Lock()
+	for i, refs := range rows {
+		var b []byte
+		for _, r := range refs {
+			b = append(strconv.AppendInt(b, r.id, 10), ' ')
+			b = append(append(b, r.avatar...), 0)
+		}
+		keys[i] = string(b)
+		if s, ok := t.short.of[keys[i]]; ok {
+			out[i] = s
+		} else {
+			need = append(need, i)
+		}
 	}
-	ix.statsMu.Lock()
-	ix.talkData, ix.talkGen = t, gen
-	ix.statsMu.Unlock()
-	return t, nil
+	t.short.mu.Unlock()
+	if len(need) == 0 {
+		return out
+	}
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range min(runtime.GOMAXPROCS(0), 8, len(need)) {
+		wg.Go(func() {
+			for n := next.Add(1) - 1; n < int64(len(need)); n = next.Add(1) - 1 {
+				i := need[n]
+				ts, cv := rowTalk(t, rows[i], 0)
+				cv.Gaps = nil // only the friend on screen shows them
+				out[i] = shortTalk{refs: rows[i], days: ts.TalkingDays, first: ts.FirstTalk, cover: cv}
+			}
+		})
+	}
+	wg.Wait()
+	t.short.mu.Lock()
+	defer t.short.mu.Unlock()
+	if len(t.short.of)+len(need) > shortMost {
+		t.short.of = map[string]shortTalk{}
+	}
+	for _, i := range need {
+		t.short.of[keys[i]] = out[i]
+	}
+	return out
 }
 
 // TalkMs is how long the last refresh of the talk rows took, in

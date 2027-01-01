@@ -114,11 +114,13 @@ func (ix *Index) SelfTotals(hidden []string) ([]SelfTotal, error) {
 	}
 	off := keySet(hidden)
 	at := map[string]*SelfTotal{}
+	var order []*SelfTotal // as first met, so equal ones always come in the same order
 	for _, c := range totals {
 		s := at[c.avatarKey]
 		if s == nil {
 			s = &SelfTotal{Hidden: off[c.avatarKey], Account: parser.IsAccountKey(c.avatar)}
 			at[c.avatarKey] = s
+			order = append(order, s)
 		}
 		s.Lines += c.lines
 		if c.typ != "im" {
@@ -139,11 +141,11 @@ func (ix *Index) SelfTotals(hidden []string) ([]SelfTotal, error) {
 			s.Unsure++
 		}
 	}
-	out := make([]SelfTotal, 0, len(at))
-	for _, s := range at {
+	out := make([]SelfTotal, 0, len(order))
+	for _, s := range order {
 		out = append(out, *s)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Lines > out[j].Lines })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Lines > out[j].Lines })
 	return out, nil
 }
 

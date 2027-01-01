@@ -4,7 +4,8 @@
 // It is built to be cheap to run on every launch: it lists the log folders,
 // compares each file's size and time with what any computer has already
 // archived, and opens only the files that changed. Changed files are read in
-// full and every line is checked by fingerprint, so a truncated or
+// full and every line is checked by fingerprint (the ones checked before all
+// at once, see checked.go), so a truncated or
 // duplicated log never loses or doubles a line; anything already archived is
 // skipped, and only new lines (or new places an old line was seen) are
 // written.
@@ -771,8 +772,18 @@ func importFile(f sourceFile, w sink, known Known, b *batch, ms *archive.Manifes
 	}
 	guard := guardRewrites(r.mark.Rewr)
 
-	for _, e := range entries {
+	c, err := newChecker(known, f, info, entries)
+	if err != nil {
+		return r, err
+	}
+	for i, e := range entries {
+		if i < c.skip {
+			continue // found in the index on an earlier run
+		}
 		rec := archive.LineRecord(f.avatar.Name, f.rel, info, e)
+		if c.found(i, rec) {
+			continue
+		}
 		srcKey := rec.FP + "\x00" + rec.Avatar + "\x00" + textnorm.Key(rec.File) + "\x00" + fmt.Sprint(rec.Line)
 
 		have := b.lines[rec.FP]
@@ -805,6 +816,7 @@ func importFile(f sourceFile, w sink, known Known, b *batch, ms *archive.Manifes
 		}
 		b.sources[srcKey] = true
 		if seen {
+			c.add(i, rec)
 			continue
 		}
 		if err := w.Add(archive.SourceRecord(rec.FP, rec.Avatar, rec.File, rec.Line)); err != nil {
@@ -812,7 +824,7 @@ func importFile(f sourceFile, w sink, known Known, b *batch, ms *archive.Manifes
 		}
 		r.sources++
 	}
-	return r, nil
+	return r, c.save()
 }
 
 // recent reports whether a file changed so lately that Firestorm may still

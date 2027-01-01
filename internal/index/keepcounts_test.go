@@ -115,11 +115,24 @@ func (c *countsArchive) right(when string) shown {
 		c.t.Fatal(err)
 	}
 	defer cold.CloseReadOnly()
+	cold.CountFromLines()
 	got, want := showAll(c.t, c.ix), showAll(c.t, cold)
 	if !reflect.DeepEqual(got, want) {
 		c.t.Errorf("%s: what is shown is not what is there: totals %v, rows %v, profiles %v, own lines %v", when,
 			reflect.DeepEqual(got.Stats, want.Stats), reflect.DeepEqual(got.Rows, want.Rows),
 			reflect.DeepEqual(got.Profiles, want.Profiles), reflect.DeepEqual(got.Self, want.Self))
+	}
+	// And with what the index keeps written down, as at the next launch.
+	next, err := OpenReadOnly(c.ix.path, true)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer next.CloseReadOnly()
+	if _, ok, err := next.loadCounts(); !ok || err != nil {
+		c.t.Errorf("%s: the index has no counts written down: %v", when, err)
+	}
+	if !reflect.DeepEqual(showAll(c.t, next), want) {
+		c.t.Errorf("%s: the counts written down are not what is there", when)
 	}
 	return got
 }

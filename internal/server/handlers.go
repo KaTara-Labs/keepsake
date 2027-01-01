@@ -188,20 +188,23 @@ func (s *Server) people(w http.ResponseWriter, r *http.Request) {
 		fail(w, &query.Error{Msg: "Unknown list."})
 		return
 	}
-	l, err := s.app.Lists(r.URL.Query().Get("avatar"))
+	// With find (v0.99.9), only the rows whose names hold what was typed,
+	// and how many each tab has. The chats' text is never looked at.
+	var l app.Lists
+	var err error
+	var by map[string]string
+	var found map[string]int
+	avatar, typed := r.URL.Query().Get("avatar"), r.URL.Query().Get("find")
+	if strings.TrimSpace(typed) == "" {
+		l, err = s.app.Lists(avatar)
+	} else {
+		l, by, err = s.app.FindNames(avatar, typed)
+	}
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	// With find (v0.99.9), only the rows whose names hold what was typed,
-	// and how many each tab has. The chats' text is never looked at.
-	var by map[string]string
-	var found map[string]int
-	if typed := r.URL.Query().Get("find"); strings.TrimSpace(typed) != "" {
-		if l.Rows, by, err = s.app.FindNames(l.Rows, typed); err != nil {
-			fail(w, err)
-			return
-		}
+	if strings.TrimSpace(typed) != "" {
 		found = map[string]int{}
 		for _, p := range sorting.Places {
 			found[p] = 0

@@ -208,6 +208,35 @@ async function loadSettings() {
   }
 }
 
+// renderSearchMode shows when the search box looks (v1.2.7), on the line
+// under the box and in Settings alike. app.js calls it with every status
+// too, so the gold tag comes as soon as the archive is that big.
+let searchNow = null;
+window.searchSaves = 0; // goes up with every press, for refreshStatus
+function renderSearchMode(m) {
+  if (!m) return;
+  searchNow = m;
+  for (const r of $("search-mode").querySelectorAll("input")) r.checked = r.value === m.mode;
+  for (const b of $("search-when").querySelectorAll(".when")) b.setAttribute("aria-pressed", String(b.dataset.when === m.mode));
+  $("search-tag").hidden = $("search-when-tag").hidden = !m.recommend;
+  $("search-note").hidden = $("search-when-note").hidden = !m.switched;
+}
+
+// saveSearchMode is a click on either choice. Clicking the one that is on
+// already counts too: from then on it is the user's own.
+async function saveSearchMode(mode) {
+  try {
+    window.searchSaves++;
+    const m = await postJSON("/api/settings/search", { mode });
+    window.searchSaves++;
+    if (state.status) state.status.search = m;
+    renderSearchMode(m);
+    renderSectionHeads();
+    searchModeChanged();
+    if (!$("view-settings").hidden) message(mode === "type" ? "Saved. Names that match appear while you type. Pick one, or press Enter to search every line." : "Saved. Keepsake searches when you press Enter.");
+  } catch (e) { renderSearchMode(searchNow); message(e.message, true); }
+}
+
 // settingsParts lists what loadSettings draws, in order, each on its own.
 function settingsParts(v) {
   return [
@@ -220,6 +249,7 @@ function settingsParts(v) {
     () => renderImports(v),
     () => renderAuto(v),
     () => { $("rezbanner-on").checked = !!v.rezdayBanner; },
+    () => renderSearchMode(v.search),
     () => { renderAppCheck(); loadAppCheck(); },
     () => loadDebug(),
     () => { renderDates(); loadDates(); },
@@ -1954,6 +1984,7 @@ const SECTION_WORDS = Object.freeze({
   debug: "For when something is slow or looks wrong",
   display: (theme, text) => theme + ", " + text.toLowerCase() + " text",
   rezbanner: (on) => on ? "On" : "Off",
+  search: { type: "As I type", enter: "When I press Enter" },
   trouble: "Rebuild the search index",
   setup: "Open the first-run guide again",
   app: (a) => a.auto ? "Checks each time Keepsake starts" : "Checks only when you press the button",
@@ -2087,6 +2118,7 @@ function renderSectionHeads() {
     import: { sum: W.importLine },
     firestorm: { sum: W.firestorm(!!f.path, !!f.chosen, !!f.exists), check: [!!f.path && !f.exists ? W.fsGone : null] },
     auto: { sum: v.autoLocked ? W.autoLocked : pressed("auto-update") },
+    search: { sum: searchNow ? W.search[searchNow.mode] : "" },
     sorting: { sum: W.sorting },
     places: { sum: (v.places || []).length ? W.places(place("data"), place("index")) : "",
       check: [(v.places || []).some((p) => p.key === "data" && p.cloud) ? { what: CLOUD_WORDS.what, at: "cloud-data" } : null] },
@@ -2555,6 +2587,8 @@ function wireSettings() {
     } catch (err) { e.target.checked = !on; message(err.message, true); }
   });
   for (const b of $("auto-update").querySelectorAll(".seg")) b.addEventListener("click", () => saveAuto(b.dataset.v));
+  for (const r of $("search-mode").querySelectorAll("input")) r.addEventListener("click", () => saveSearchMode(r.value));
+  for (const b of $("search-when").querySelectorAll(".when")) b.addEventListener("click", () => saveSearchMode(b.dataset.when));
   $("app-check").addEventListener("click", checkApp);
   $("app-auto").addEventListener("change", (e) => saveAppAuto(e.target.checked));
   $("app-open").addEventListener("click", openAppPage);

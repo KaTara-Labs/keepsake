@@ -796,6 +796,13 @@ func (ix *Index) confSpeakers() (map[int64][]speakerCount, error) {
 	if err != nil {
 		return nil, err
 	}
+	ix.statsMu.Lock()
+	if ix.confSpk != nil && ix.confGen == gen { // came with the totals
+		m := ix.confSpk
+		ix.statsMu.Unlock()
+		return m, nil
+	}
+	ix.statsMu.Unlock()
 	m := map[int64][]speakerCount{}
 	for _, c := range totals {
 		if sorting.AutoPlace(c.typ, c.name) != sorting.Conferences {
@@ -836,9 +843,8 @@ func dayOf(sortkey string) string {
 	return d
 }
 
-// chatTotals counts lines per chat row. Counting walks the conversation
-// index (conv, sortkey), which holds everything needed, so it never reads
-// the lines table itself. A conversation is one avatar and chat key, so in
+// chatTotals gives the line counts per chat row, from the counts kept in
+// the index (see counts.go). A conversation is one avatar and chat key, so in
 // the rare case that one holds chats of two types (an IM and a group with
 // the same name) its lines are counted per chat. The result is kept until
 // the index changes, and recounted at most once a second while it does,
@@ -852,7 +858,24 @@ func (ix *Index) chatTotals() ([]chatTotal, error) {
 	}
 	gen := ix.gen
 	ix.statsMu.Unlock()
+	if c, ok, err := ix.loadCounts(); err != nil {
+		return nil, err
+	} else if ok {
+		t := c.totals()
+		ix.statsMu.Lock()
+		ix.totals, ix.totalsAt, ix.totalsGen = t, time.Now(), gen
+		ix.confSpk, ix.confGen = c.conf, gen
+		ix.statsMu.Unlock()
+		return t, nil
+	}
+	return ix.countTotals(gen)
+}
 
+// countTotals is chatTotals counted from every line, for an index whose
+// counts were never written down (see counts.go). Counting walks the
+// conversation index (conv, sortkey), which holds everything needed, so it
+// never reads the lines table itself.
+func (ix *Index) countTotals(gen int64) ([]chatTotal, error) {
 	rows, err := ix.db.Query(`SELECT id, avatar, avatar_key, name, type, chat_key, conv FROM chats ORDER BY id`)
 	if err != nil {
 		return nil, err

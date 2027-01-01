@@ -53,6 +53,7 @@
      translucent --glass with a hairline edge (--card-line); a picked row
      has the faint --pick-bg. Text is checked on glass over the plain page
      and over each glow, and on a picked row (TestGlassContrast). */
+  --gold: #e8c26a; --gold-bg: rgba(232, 194, 106, .12); --gold-line: rgba(232, 194, 106, .45); /* "Recommended setting" (v1.2.7) */
   --glow2: #3d1730; --glass: rgba(43, 23, 51, .62); --pick-bg: rgba(232, 180, 160, .08);
   color-scheme: dark;
 }
@@ -85,6 +86,7 @@
      frame and dark ink. */
   --warn-bg: #f8e1e8; --warn-line: #b0305f; --warn-ink: #2a1030;
   /* Atmosphere: a blush glow and a lavender one, and a pale rose glass. */
+  --gold: #7f5900; --gold-bg: rgba(138, 97, 0, .10); --gold-line: rgba(138, 97, 0, .45);
   --glow2: #eee2f6; --glass: rgba(246, 232, 238, .62); --pick-bg: rgba(156, 63, 100, .08);
   color-scheme: light;
 }
@@ -124,6 +126,7 @@
      light ink. */
   --warn-bg: #2d2338; --warn-line: #fa77b4; --warn-ink: #eef3ff;
   /* Atmosphere: the website's blue and violet glows and its navy glass. */
+  --gold: #e8c26a; --gold-bg: rgba(232, 194, 106, .12); --gold-line: rgba(232, 194, 106, .45);
   --glow2: #341c45; --glass: rgba(17, 26, 45, .7); --pick-bg: rgba(98, 228, 236, .09);
   color-scheme: dark;
 }
@@ -510,6 +513,12 @@ html { scroll-padding-bottom: 56px; }
 .name-find .with-x[hidden] { display: none; }
 .person-by { display: block; }
 #q::placeholder { font-family: var(--serif); }
+/* When the box looks (v1.2.7): one small line of words. The choice that is
+   on is bold, in the look's own colour and underlined; the other is quiet. */
+.search-when { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: -4px 0 0 6px; min-width: 0; }
+.when, .when:hover { min-height: 24px; padding: 2px; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: inherit; font-weight: 400; }
+.when:hover, .when:focus-visible { text-decoration: underline 1px; text-underline-offset: 4px; }
+.when[aria-pressed="true"] { color: var(--rose); font-weight: 700; text-decoration: underline 1px; text-underline-offset: 4px; }
 /* The quiet hint under the search box (v0.24.2): a whole line of its own. */
 .search-hint { flex: 1 1 100%; margin: -6px 0 0 6px; min-width: 0; overflow-wrap: anywhere; }
 .tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 22px; margin-top: 14px; }
@@ -844,6 +853,18 @@ dialog :is(.picker-list, .inbox-list, .same-list, .rules-body, .rule-fields, .ru
 .pref { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 10px 0; }
 .pref .eyebrow { min-width: 90px; }
 .segs { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Settings, Searching (v1.2.7): two rows, both always in sight. */
+.modes { display: grid; gap: 8px; margin: 10px 0; }
+.mode { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
+.mode:has(input:checked) { border-color: var(--rose); }
+.mode:focus-within { outline: 2px solid var(--rose); outline-offset: 2px; }
+.mode input { margin-top: 4px; }
+.mode-words { display: grid; gap: 2px; min-width: 0; }
+.mode-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-weight: 600; }
+/* The one soft gold thing in the app: a tip, so never the pink of a
+   warning. Checked in TestGoldTagContrast. */
+.gold-tag { padding: 1px 9px; border: 1px solid var(--gold-line); border-radius: 999px; background: var(--gold-bg); color: var(--gold); font-size: 12px; white-space: nowrap; }
+.gold-tag[hidden] { display: none; }
 .table-wrap { overflow-x: auto; }
 .computers { width: 100%; border-collapse: collapse; font-size: 14px; }
 .computers th, .computers td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }

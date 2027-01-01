@@ -1,19 +1,16 @@
 package index
 
 import (
-	"database/sql"
-	"errors"
 	"strings"
 
 	"keepsake/internal/sorting"
-	"keepsake/internal/textnorm"
 )
 
 // What a private chat holds, for the System tab (v0.99.7): whether all of
 // it is notices from Second Life or the viewer, and whether anybody ever
 // talked with it. It is worked out from the lines, never from the log
-// file's name, and kept nowhere but in memory: a person's message arriving
-// changes the answer by itself.
+// file's name: a person's message arriving changes the answer by itself
+// (see counts.go).
 
 // noticeSpeakers are the names notices are written under, folded. The
 // parser marks the lines of the first two as notices; the others are how
@@ -28,46 +25,32 @@ var noticeLine = `(s.fold IN ('` + strings.Join(noticeSpeakers, "','") + `') OR
 	(l.kind = 'system' AND TRIM(s.fold) = '' AND l.text NOT LIKE '% is online%' AND l.text NOT LIKE '% is offline%'
 		AND l.text NOT LIKE '%(%): %'))`
 
-// fillHolds works out what each private chat holds. Looking for one line
-// that is not a notice ends at the first one found, which in a chat with a
-// person is nearly always the first line, so only the few chats made of
-// notices are read to the end.
+// notNotice looks for one line of a private chat that is not a notice. That
+// ends at the first one found, which in a chat with a person is nearly
+// always the first line, so only the few chats made of notices are read to
+// the end.
+var notNotice = `SELECT 1 FROM lines l JOIN speakers s ON s.id = l.speaker JOIN chats c ON c.id = l.chat
+	WHERE l.conv = ? AND c.type = 'im' AND NOT ` + noticeLine
+
+// fillHolds works out what each private chat holds.
 func (ix *Index) fillHolds(chats []chatTotal, convOf map[int64]int64) error {
-	other := `SELECT 1 FROM lines l JOIN speakers s ON s.id = l.speaker JOIN chats c ON c.id = l.chat
-		WHERE l.conv = ? AND c.type = 'im' AND NOT ` + noticeLine
-	person, err := ix.db.Prepare(other + ` LIMIT 1`)
+	person, err := ix.db.Prepare(notNotice + ` LIMIT 1`)
 	if err != nil {
 		return err
 	}
 	defer person.Close()
-	answered, err := ix.db.Prepare(other + ` AND s.fold <> ? LIMIT 1`)
+	answered, err := ix.db.Prepare(notNotice + ` AND s.fold <> ? LIMIT 1`)
 	if err != nil {
 		return err
 	}
 	defer answered.Close()
-	none := func(st *sql.Stmt, args ...any) (bool, error) {
-		var one int
-		err := st.QueryRow(args...).Scan(&one)
-		if errors.Is(err, sql.ErrNoRows) {
-			return true, nil
-		}
-		return false, err
-	}
 	for i := range chats {
 		c := &chats[i]
 		if c.typ != "im" || c.lines == 0 {
 			continue
 		}
-		var err error
-		if c.holds.Notices, err = none(person, convOf[c.id]); err != nil {
+		if c.holds, err = holdsIn(person, answered, convOf[c.id], c.name); err != nil {
 			return err
-		}
-		c.holds.OneSided = c.holds.Notices
-		// Only names in a notice's shape are asked the second question.
-		if !c.holds.Notices && sorting.NoticeShaped(c.name) {
-			if c.holds.OneSided, err = none(answered, convOf[c.id], textnorm.Fold(c.name)); err != nil {
-				return err
-			}
 		}
 	}
 	return nil

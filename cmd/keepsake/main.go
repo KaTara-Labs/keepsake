@@ -382,6 +382,7 @@ func run(o options, home string) error {
 	autoCtx, stopAuto := context.WithCancel(context.Background())
 	defer stopAuto()
 	go a.KeepUpToDate(autoCtx)
+	go a.ReadAhead(autoCtx)
 	// Once per start, and only if the user turned it on (v0.99.9).
 	go a.AutoAppCheck(autoCtx)
 

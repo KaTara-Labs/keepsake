@@ -210,6 +210,23 @@ func (ix *Index) Stats() (Stats, error) {
 	if ix.stats != nil && (!ix.dirty || time.Since(ix.statsAt) < statsEvery) {
 		return *ix.stats, nil
 	}
+	c, ok, err := ix.loadCounts()
+	if err != nil {
+		return Stats{}, err
+	}
+	s := c.stats()
+	if !ok {
+		if s, err = ix.countStats(); err != nil {
+			return s, err
+		}
+	}
+	ix.stats, ix.statsAt, ix.dirty = &s, time.Now(), false
+	return s, nil
+}
+
+// countStats is Stats counted from every line, for an index whose counts
+// were never written down (see counts.go).
+func (ix *Index) countStats() (Stats, error) {
 	var s Stats
 	if err := ix.db.QueryRow(`SELECT COUNT(*), COUNT(DISTINCT conv) FROM lines`).Scan(&s.Lines, &s.Chats); err != nil {
 		return s, err
@@ -229,11 +246,7 @@ func (ix *Index) Stats() (Stats, error) {
 		}
 		s.Avatars = append(s.Avatars, a)
 	}
-	if err := rows.Err(); err != nil {
-		return s, err
-	}
-	ix.stats, ix.statsAt, ix.dirty = &s, time.Now(), false
-	return s, nil
+	return s, rows.Err()
 }
 
 // gens numbers the changes of every index this program opens. No two share

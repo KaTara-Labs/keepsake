@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"keepsake/internal/calendar"
+	"keepsake/internal/index"
+	"keepsake/internal/profile"
 	"keepsake/internal/profiles"
 	"keepsake/internal/reset"
 	"keepsake/internal/settings"
@@ -205,10 +207,11 @@ func TestCalendar(t *testing.T) {
 
 	// The guess is what the Rezday button finds, friend by friend.
 	lists, _ := a.Lists("")
-	mem, _, _, err := guessAll(a.Index(), lists.Rows, "")
+	said, err := a.Index().Find(profile.Query(), index.Filters{}, 1<<30)
 	if err != nil {
 		t.Fatal(err)
 	}
+	mem, _, _ := guessAll(said, lists.Rows)
 	for _, row := range lists.Rows {
 		if row.Place != sorting.Friends {
 			continue

@@ -68,6 +68,7 @@ func rightCounts(t *testing.T, a *App, when string) countsShown {
 		t.Fatal(err)
 	}
 	defer ix.CloseReadOnly()
+	ix.CountFromLines()
 	a.mu.Lock()
 	cold := &App{cfg: a.cfg, Computer: a.Computer, ix: ix, nb: a.nb, lookOnly: true}
 	a.mu.Unlock()

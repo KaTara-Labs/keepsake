@@ -147,6 +147,14 @@ type Settings struct {
 	SearchFiltersOpen bool     `json:"searchFiltersOpen,omitempty"`
 	NoticesSeen       []string `json:"noticesSeen,omitempty"`
 
+	// SearchMode is when the search box and the small name box look
+	// (v1.2.7): SearchAsType, SearchOnEnter, or empty until the user
+	// clicks one of the two in Settings. Until then Keepsake decides at
+	// each start, from how many lines the archive holds (see
+	// internal/app/searchmode.go), and writes nothing here. Reset settings
+	// clears it.
+	SearchMode string `json:"searchMode,omitempty"`
+
 	// SameAsked are the "Same chat?" matches the user was already asked
 	// about (v0.99.7), oldest first: short codes made from the pair of
 	// names, never the names. The box opens by itself only for a match not
@@ -218,6 +226,20 @@ type Window struct {
 	W         int  `json:"w"`
 	H         int  `json:"h"`
 	Maximised bool `json:"maximised,omitempty"`
+}
+
+// The choices for SearchMode.
+const (
+	SearchAsType  = "type"
+	SearchOnEnter = "enter"
+)
+
+// SearchChoice is the user's choice of SearchMode, "" when there is none.
+func (s Settings) SearchChoice() string {
+	if s.SearchMode == SearchAsType || s.SearchMode == SearchOnEnter {
+		return s.SearchMode
+	}
+	return ""
 }
 
 // Load reads the settings in home. A missing file gives the defaults.

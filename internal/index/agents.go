@@ -309,6 +309,7 @@ func (ix *Index) rewriteNames(given map[string]string) (int, error) {
 			return 0, err
 		}
 	}
+	var reworded []int64
 	for _, l := range lines {
 		text, unknown := agentlink.Show(l.raw, want)
 		if text != l.text {
@@ -322,8 +323,16 @@ func (ix *Index) rewriteNames(given map[string]string) (int, error) {
 			if _, err := ftsInsert.Exec(l.id, text); err != nil {
 				return 0, err
 			}
+			reworded = append(reworded, l.id)
 		}
 		if _, err := setNoName.Exec(strings.Join(unknown, " "), l.id); err != nil {
+			return 0, err
+		}
+	}
+	// What a private chat holds goes by the text too (see noticeLine). Noted
+	// after the last write to the word index (see countSchema).
+	for _, id := range reworded {
+		if _, err := tx.Exec(`INSERT OR IGNORE INTO countdirty(conv) SELECT conv FROM lines WHERE id = ?`, id); err != nil {
 			return 0, err
 		}
 	}

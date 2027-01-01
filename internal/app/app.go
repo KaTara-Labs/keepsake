@@ -167,6 +167,13 @@ type App struct {
 	travMu    sync.Mutex
 	trav      travelCache
 
+	// searchStart is how the search box started this time when the user has
+	// not chosen; "" until the first look at the archive (v1.2.7, see
+	// searchmode.go).
+	searchStart string
+
+	rows keptRows // the lists' rows (v1.2.7, see keptrows.go)
+
 	// calGuesses are the Calendar's last guesses from chat (v0.16.0),
 	// kept until the index or the rows change.
 	calGuesses *guessCache
@@ -428,6 +435,7 @@ type Status struct {
 	Watch     *SizeWatch        `json:"watch,omitempty"` // the archive's size, checked after each update
 	TextSize  string            `json:"textSize"`
 	Theme     string            `json:"theme"`
+	Search    SearchMode        `json:"search"` // when the search box looks (v1.2.7)
 
 	// AutoEvery is how many seconds apart automatic updates run; 0 when
 	// they are off. AutoPaused is true after the user stopped an update,
@@ -567,7 +575,7 @@ func (a *App) Status() (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	s.Stats = stats
+	s.Stats, s.Search = stats, a.searchMode(stats.Lines)
 	if s.HiddenAvatars = a.HiddenAvatars(); len(s.HiddenAvatars) > 0 {
 		// A new list, so the index's own counts are never changed.
 		off := map[string]bool{}

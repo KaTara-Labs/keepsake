@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -137,11 +138,22 @@ func (a *App) guesses(ix *index.Index, rows []index.Person, friends []calendar.F
 	cached := a.calGuesses
 	a.mu.Unlock()
 	if cached == nil || cached.stamp != stamp {
-		all, cands, searched, err := guessAll(ix, rows, avatar)
+		lines, err := ix.Find(profile.Query(), index.Filters{Avatar: avatar}, 1<<30)
 		if err != nil {
 			return err
 		}
-		cached = &guessCache{stamp: stamp, guesses: all, candidates: cands, searched: searched}
+		// Most new lines say nothing about a rezday: the same lines and the
+		// same rows give the same guesses (v1.2.7).
+		from := guessFromStamp(avatar, lines, rows)
+		if cached != nil && cached.from == from {
+			same := *cached
+			same.stamp = stamp
+			cached = &same
+			n.cached = true
+		} else {
+			all, cands, searched := guessAll(lines, rows)
+			cached = &guessCache{stamp: stamp, from: from, guesses: all, candidates: cands, searched: searched}
+		}
 		a.mu.Lock()
 		a.calGuesses = cached
 		a.mu.Unlock()
@@ -161,7 +173,8 @@ func (a *App) guesses(ix *index.Index, rows []index.Person, friends []calendar.F
 // guessCache is the last guesses worked out, and what they were worked
 // out from.
 type guessCache struct {
-	stamp      string
+	stamp      string // see guessStamp
+	from       string // see guessFromStamp
 	guesses    map[string]*calendar.GuessDate
 	candidates int // lines with a rezday word and a date
 	searched   int // friends one of them is about
@@ -181,41 +194,55 @@ func guessStamp(avatar string, lines int, rows []index.Person) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// guessAll works out every friend's guess from one search.
-func guessAll(ix *index.Index, rows []index.Person, avatar string) (map[string]*calendar.GuessDate, int, int, error) {
-	out := map[string]*calendar.GuessDate{}
-	lines, err := ix.Find(profile.Query(), index.Filters{Avatar: avatar}, 1<<30)
-	if err != nil {
-		return nil, 0, 0, err
+// guessFromStamp says what they are really worked out from: the rows, and
+// the lines that say a rezday word.
+func guessFromStamp(avatar string, lines []index.Line, rows []index.Person) string {
+	h := sha256.New()
+	w := bufio.NewWriter(h)
+	fmt.Fprintln(w, guessStamp(avatar, 0, rows))
+	for _, l := range lines {
+		fmt.Fprintf(w, "%+v\n", l)
 	}
-	folded := make([]index.FoldedLine, len(lines))
-	dated := make([]bool, len(lines)) // says a rezday word and names a date
-	cands := 0
+	w.Flush()
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// guessAll works out every friend's guess from the lines that say a rezday
+// word, newest first.
+func guessAll(lines []index.Line, rows []index.Person) (guesses map[string]*calendar.GuessDate, candidates, searchedRows int) {
+	out := map[string]*calendar.GuessDate{}
+	dates := make([]bool, len(lines)) // says a rezday word and names a date
+	var dated []index.Line
 	for i, l := range lines {
-		folded[i] = index.Fold(l)
 		if profile.Kind(l.Text) == "rezday" && len(profile.Dates(l.Text)) > 0 {
-			dated[i] = true
-			cands++
+			dates[i] = true
+			dated = append(dated, l)
 		}
 	}
-	searched := 0
+	searched, cands := 0, len(dated)
 	if cands == 0 {
-		return out, 0, 0, nil
+		return out, 0, 0
 	}
+	// Most friends have no line with a date at all. They are passed over
+	// by looking through those few lines only.
+	all, few := index.NewRezLines(lines), index.NewRezLines(dated)
 	for _, row := range rows {
 		groups := index.MentionGroups(row, row.Nicknames, row.NoFirst)
 		scope := index.NewRezScope(row, groups)
+		any := false
+		few.Each(scope, func(int, int) { any = true })
+		if !any {
+			continue
+		}
 		// The lines of each search, newest first, as the button reads them.
 		found := make([][]index.Line, len(groups)+1)
-		any := false
-		for i, l := range folded {
-			w := scope.Where(l)
-			if w < 0 || len(found[w]) > rezdayRead {
-				continue
+		any = false
+		all.Each(scope, func(i, w int) {
+			if len(found[w]) <= rezdayRead {
+				found[w] = append(found[w], lines[i])
+				any = any || dates[i]
 			}
-			found[w] = append(found[w], l.Line)
-			any = any || dated[i]
-		}
+		})
 		if !any {
 			continue
 		}
@@ -236,7 +263,7 @@ func guessAll(ix *index.Index, rows []index.Person, avatar string) (map[string]*
 			out[row.Key] = g
 		}
 	}
-	return out, cands, searched, nil
+	return out, cands, searched
 }
 
 // guessFrom picks the guess from the Rezday button's cards: the dates of

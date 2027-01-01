@@ -131,6 +131,27 @@ func (s *Server) setPage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.app.Page())
 }
 
+// setSearchMode keeps the choice between searching while typing and when
+// Enter is pressed (v1.2.7).
+func (s *Server) setSearchMode(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Mode string `json:"mode"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := s.app.SetSearchMode(req.Mode); err != nil {
+		failPlain(w, err)
+		return
+	}
+	st, err := s.app.Status()
+	if err != nil {
+		failPlain(w, err)
+		return
+	}
+	writeJSON(w, st.Search)
+}
+
 // setLogs adds or removes a chat log folder.
 func (s *Server) setLogs(w http.ResponseWriter, r *http.Request) {
 	var req struct {

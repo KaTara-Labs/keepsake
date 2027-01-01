@@ -51,8 +51,12 @@ var debugWords = []struct{ what, query string }{
 	{"a word of two letters", "ok"},
 }
 
-// debugName is what is typed for "find a name fast".
-const debugName = "ma"
+// debugName is what is typed for "find a name fast", and debugNameNext the
+// next letter.
+const (
+	debugName     = "ma"
+	debugNameNext = "r"
+)
 
 const (
 	debugRuns     = 3               // how often each thing is timed
@@ -361,12 +365,12 @@ func (m *debugMaker) timeLists() error {
 	m.time("Friends, Conferences and Groups lists, first time", true, lists)
 	m.time("Friends, Conferences and Groups lists, again", false, lists)
 	m.time("Find a name fast", false, func() (string, error) {
-		l, err := m.a.Lists("")
-		if err != nil {
-			return "", err
-		}
-		found, _, err := m.a.FindNames(l.Rows, debugName)
-		return debugreport.Count(len(found), "name", "names"), err
+		l, _, err := m.a.FindNames("", debugName)
+		return debugreport.Count(len(l.Rows), "name", "names"), err
+	})
+	m.time("Find a name fast, the next letter", false, func() (string, error) {
+		l, _, err := m.a.FindNames("", debugName+debugNameNext)
+		return debugreport.Count(len(l.Rows), "name", "names"), err
 	})
 	return nil
 }

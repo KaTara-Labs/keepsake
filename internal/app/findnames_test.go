@@ -42,15 +42,11 @@ func TestFindNames(t *testing.T) {
 	wait(t, a)
 	find := func(avatar, typed string) (names []string, by map[string]string) {
 		t.Helper()
-		l, err := a.Lists(avatar)
+		l, by, err := a.FindNames(avatar, typed)
 		if err != nil {
 			t.Fatal(err)
 		}
-		rows, by, err := a.FindNames(l.Rows, typed)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, r := range rows {
+		for _, r := range l.Rows {
 			names = append(names, r.Place+":"+r.Name)
 		}
 		return names, by

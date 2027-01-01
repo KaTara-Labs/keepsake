@@ -2,6 +2,13 @@
 
 What changed in Keepsake, newest first. Each entry describes Keepsake as it was in that version, so a later entry may change what an earlier one says. For what Keepsake does today, see the [README](../README.md).
 
+## 1.2.7
+
+- **Much faster on very large archives.** A check for new chats now takes as long as the new lines need, not as long as your whole history needs. The Calendar, a friend's profile, the lists and the number of lines at the top no longer count everything again after a check: only the chats with new lines are counted. Finding a name is quick from the first letter on. The first check after this update counts everything once more, in the background.
+- **New: choose when Keepsake searches.** The line under the search box has two choices: **as I type** and **when I press Enter**. With the first, names that match appear while you type: pick one, or press Enter to search every line. The same switch is in Settings › Chats › Searching. If your archive holds more than 1,000,000 lines, Keepsake starts with Enter and says so beside the switch. Change it any time; your choice is remembered on this computer and always wins.
+- **Searching as you type now finds lines in your chats too**, not only names: they are behind **Search lines for** and your words, with how many there are, and show by themselves when no name matches. Words shorter than three letters are looked for in names only until you press Enter.
+- **Calmer typing.** Keepsake waits a moment after your last letter, drops lookups you no longer need, and does not redraw the page for every letter.
+
 ## 1.2.6
 
 - **Nothing changes in how Keepsake works.** One of our own checks stopped the 1.2.5 release, so 1.2.5 never came out. The check looks for private names in the debug report. It mistook the word “Keepsake” in the report's own text for the name of the computer that builds the releases. The report held nothing private. The check is now stricter, and no longer depends on what that computer is called.

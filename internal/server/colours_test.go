@@ -90,6 +90,9 @@ func TestThemeColoursOnly(t *testing.T) {
 	files := []string{"app.css", "index.html", "app.js", "settings.js", "travel.js", "welcome.js", "picker.js", "firestorm-directories.svg", "firestorm-privacy.svg"}
 	for _, f := range files {
 		src := page(t, f)
+		if f == "app.css" { // but for the "Recommended setting" tag (v1.2.7, see TestGoldTagContrast)
+			src = regexp.MustCompile(`(?m)^(.*--gold: |\.gold-tag \{).*$`).ReplaceAllString(src, "")
+		}
 		for lit, c := range colourLiterals(src) {
 			if yellowish(c[0], c[1], c[2]) {
 				t.Errorf("%s uses %s, a yellow, amber, gold or orange", f, lit)

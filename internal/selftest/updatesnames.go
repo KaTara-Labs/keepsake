@@ -130,10 +130,11 @@ func (r *run) updateAndNameSteps() {
 		}
 	}
 	r.check("a name is found by every name it has, never by what was said", wrong == "", "wrong:%s", orNone(wrong))
-	r.check("the pills and the name box are on the page, and typing never searches the chats",
-		strings.Contains(files.page, `id="quick" class="quick"`) && strings.Contains(files.page, `placeholder="Find in Friends…"`) && strings.Contains(files.page, "In chats <span") &&
-			strings.Contains(files.ajs, `$("q").addEventListener("input", quickTyped);`) && !strings.Contains(body(files.ajs, "function quickTyped()"), "runSearch") &&
-			!strings.Contains(body(files.ajs, "function findSoon()"), "runSearch"), "pills, name box and their code")
+	typed := body(files.ajs, "function quickTyped() {")
+	r.check("the pills and the name box are on the page, and a letter typed looks nothing up by itself",
+		strings.Contains(files.page, `id="quick" class="quick"`) && strings.Contains(files.page, `placeholder="Find in Friends…"`) && strings.Contains(files.page, `<span class="quick-words">Search lines</span>`) &&
+			strings.Contains(files.ajs, `$("q").addEventListener("input", quickTyped);`) && !strings.Contains(typed, "runSearch") && !strings.Contains(typed, "loadPeople") &&
+			strings.Contains(typed, "if (!asYouType()) return;") && strings.Contains(typed, "setTimeout(typedNow, TYPE_WAIT);"), "pills, name box and their code")
 
 	// New chats found.
 	var st app.Status

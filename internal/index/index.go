@@ -113,7 +113,7 @@ CREATE TABLE superseded(fp BLOB PRIMARY KEY, by BLOB NOT NULL) WITHOUT ROWID;
 CREATE VIRTUAL TABLE lines_fts USING fts5(
   text, content='lines', content_rowid='id', tokenize='trigram remove_diacritics 1', columnsize=0
 );
-` + talkSchema + agentSchema
+` + talkSchema + agentSchema + countSchema + checkedSchema + seekSchema
 
 // Index is an open search index.
 //
@@ -152,9 +152,11 @@ type Index struct {
 
 	// The talk rows behind Show profile (v0.14.0, see talk.go), loaded
 	// once per change, and how long working them out last took.
-	talkData *talkData
-	talkGen  int64
-	talkMs   int64
+	talkData  *talkData
+	talkGen   int64
+	talkMs    int64
+	talkStale map[int64]bool // chats worked out again since talkData was loaded
+	talkMu    sync.Mutex     // held while talk loads
 
 	shown shownNames // the friends' names on the messages (v0.99.9, see shownnames.go)
 
@@ -166,6 +168,8 @@ type Index struct {
 	redate     bool
 	readingVer int64            // bumped by SetDateReading, for unsettled
 	unsettled  *unsettledResult // UnsettledDates' last answer
+
+	scratch bool // see CountFromLines
 
 	agents agentNames // the names shown for links to people (v0.99.14, see agents.go)
 	own    selfNames  // the user's names for their avatars (v1.2.3, see self.go)
@@ -184,6 +188,11 @@ func Open(path string) (*Index, error) {
 	var v string
 	err = ix.db.QueryRow(`SELECT value FROM meta WHERE key='schema'`).Scan(&v)
 	if err == nil && v == schemaVersion {
+		// What was added to the index without a new schemaVersion.
+		if _, err := ix.db.Exec(countSchema + checkedSchema); err != nil {
+			ix.db.Close()
+			return nil, fmt.Errorf("add to index: %w", err)
+		}
 		return ix, nil
 	}
 	upgraded := err == nil // an older index, not a missing one
@@ -428,6 +437,13 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	if err != nil {
 		return res, err
 	}
+	// An index from before the counts were kept is counted once, before
+	// anything else, so the page need not count it itself meanwhile.
+	if err := ix.refreshCounts(func() { p.Counting = true; progress(p) }); err != nil {
+		return res, err
+	}
+	p.Counting = false
+	countedAt, countTook := time.Now(), time.Duration(0)
 	if len(todo) > 0 && ix.names == nil {
 		if ix.names, err = loadLookups(ix.db); err != nil {
 			return res, err
@@ -464,6 +480,17 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 		if _, err := ix.repoint(moves, c.Path); err != nil {
 			return res, err
 		}
+		// During a big first read the page asks for the counts all the
+		// time, so they are written down now and then, for at most a
+		// small part of the time the lines take.
+		if time.Since(countedAt) > max(time.Second, 20*countTook) {
+			began := time.Now()
+			if err := ix.refreshCounts(nil); err != nil {
+				return res, err
+			}
+			countedAt = time.Now()
+			countTook = countedAt.Sub(began)
+		}
 	}
 	progress(p)
 	// Lines with a date like 03/04/2026 may settle, or need, the order of
@@ -495,6 +522,9 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	talked, err := ix.refreshTalk(func() { p.Counting = true; progress(p) })
 	wrote = wrote || talked > 0
 	if err != nil {
+		return res, err
+	}
+	if err := ix.refreshCounts(nil); err != nil {
 		return res, err
 	}
 	p.Counting = false
@@ -619,7 +649,9 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 	}
 	v := &versions{dataDir: dataDir, chunk: c.Path, recs: recs, stmts: stmts, read: map[string][]archive.Record{}}
 
-	touched := map[int64]bool{} // IM chats whose lines changed, for the talk tables
+	touched := map[int64]bool{} // IM chats whose talk rows are to be worked out again
+	counted := map[int64]bool{} // conversations to be counted again
+	grew := newGrowth(tx, chunkID)
 	added := 0
 	linked := false            // a line links to a person (v0.99.14)
 	var of *orderFinder        // settles dates like 03/04/2026 (v0.23.0), made when first needed
@@ -666,7 +698,7 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 				r.Date, r.DateSource = dateFor(d, o)
 			}
 		}
-		keep, err := v.settle(r, fp, canon, touched)
+		keep, err := v.settle(r, fp, canon, touched, counted)
 		if err != nil {
 			return 0, err
 		}
@@ -700,19 +732,27 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 			}
 			linked = true
 		}
-		if r.ChatType == string(parser.TypeIM) {
-			touched[chat] = true
+		if err := grew.line(id, chat, conv, r.ChatType == string(parser.TypeIM), touched, counted); err != nil {
+			return 0, err
 		}
 		added++
 	}
 	tick(len(recs), len(recs), added)
+	talked, err := grew.save(touched, counted)
+	if err != nil {
+		return 0, err
+	}
 	if err := markTalkDirty(tx, touched); err != nil {
+		return 0, err
+	}
+	if err := markCounts(tx, counted, chunkID); err != nil {
 		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
 	ix.names.commit(names)
+	ix.staleTalk(talked)
 	if linked {
 		ix.agents.stale = true
 	}
@@ -753,9 +793,9 @@ type versions struct {
 // and reports keep false when the new line is itself an earlier version of
 // one already indexed.
 //
-// The chat of a line it replaces goes in touched, so its talk numbers are
-// worked out again.
-func (v *versions) settle(r archive.Record, fp []byte, canon int64, touched map[int64]bool) (keep bool, err error) {
+// The chat of a line it replaces goes in touched and its conversation in
+// counted, so their numbers are worked out again.
+func (v *versions) settle(r archive.Record, fp []byte, canon int64, touched, counted map[int64]bool) (keep bool, err error) {
 	rows, err := v.stmts.samePlace.Query(canon, r.Line, fp, r.Stamp, r.Date)
 	if err != nil {
 		return false, err
@@ -763,6 +803,7 @@ func (v *versions) settle(r archive.Record, fp []byte, canon int64, touched map[
 	type other struct {
 		id    int64
 		chat  int64
+		conv  int64
 		fp    []byte
 		text  string
 		chunk string
@@ -771,7 +812,7 @@ func (v *versions) settle(r archive.Record, fp []byte, canon int64, touched map[
 	var others []other
 	for rows.Next() {
 		var o other
-		if err := rows.Scan(&o.id, &o.chat, &o.fp, &o.text, &o.chunk, &o.rec); err != nil {
+		if err := rows.Scan(&o.id, &o.chat, &o.conv, &o.fp, &o.text, &o.chunk, &o.rec); err != nil {
 			rows.Close()
 			return false, err
 		}
@@ -800,7 +841,7 @@ func (v *versions) settle(r archive.Record, fp []byte, canon int64, touched map[
 			if _, err := v.stmts.supersede.Exec(o.fp, fp); err != nil {
 				return false, err
 			}
-			touched[o.chat] = true
+			touched[o.chat], counted[o.conv] = true, true
 		case len(raw) > len(r.Raw) && strings.HasPrefix(raw, r.Raw):
 			// The finished version is indexed already.
 			_, err := v.stmts.supersede.Exec(fp, o.fp)
@@ -851,7 +892,7 @@ func prepareInserts(tx *sql.Tx) (*inserts, error) {
 		{&s.hasLine, `SELECT 1 FROM lines WHERE fp=? UNION ALL SELECT 1 FROM superseded WHERE fp=? LIMIT 1`},
 		// Other lines indexed from the same place with the same timestamp.
 		// The sources index finds them; there is almost never one.
-		{&s.samePlace, `SELECT l.id, l.chat, l.fp, l.text, c.path, l.rec FROM sources s JOIN lines l ON l.fp = s.fp JOIN chunks c ON c.id = l.chunk
+		{&s.samePlace, `SELECT l.id, l.chat, l.conv, l.fp, l.text, c.path, l.rec FROM sources s JOIN lines l ON l.fp = s.fp JOIN chunks c ON c.id = l.chunk
 			WHERE s.canon = ? AND s.line = ? AND s.fp <> ? AND l.stamp = ? AND l.day = ?`},
 		{&s.ftsDelete, `INSERT INTO lines_fts(lines_fts, rowid, text) VALUES ('delete', ?, ?)`},
 		{&s.deleteLine, `DELETE FROM lines WHERE id = ?`},

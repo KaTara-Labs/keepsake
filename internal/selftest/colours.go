@@ -82,7 +82,9 @@ func (r *run) welcomeCopyColourSteps() bool {
 	// the colour of Yours, and the cards' words are 4.5:1 or more.
 	yellow := 0
 	lit := regexp.MustCompile(`#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b`)
-	for _, src := range []string{css, page, scripts} {
+	// The one exception (v1.2.7) is the small "Recommended setting" tag.
+	noTag := regexp.MustCompile(`(?m)^.*--gold: .*$`).ReplaceAllString(css, "")
+	for _, src := range []string{noTag, page, scripts} {
 		for _, m := range lit.FindAllStringSubmatch(src, -1) {
 			if isYellow(m[0]) {
 				yellow++

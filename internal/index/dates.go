@@ -96,6 +96,10 @@ func (ix *Index) dateReading() DateReading {
 // one it finds (parser.NeedsOrder).
 const stampGlob = `*[0-9][-/. ][0-9]*[-/. ][0-9]*`
 
+// unsettledLine is true for the lines whose date may need an order from
+// outside their file. The lines_unsettled index has the same condition.
+const unsettledLine = `date_source <> 'written' AND stamp GLOB '` + stampGlob + `'`
+
 // querier is a *sql.DB or a *sql.Tx.
 type querier interface {
 	Query(query string, args ...any) (*sql.Rows, error)
@@ -216,7 +220,7 @@ func dateFor(d parser.StampDate, o parser.Order) (string, string) {
 func (ix *Index) Redate() (int, error) {
 	rows, err := ix.db.Query(`SELECT l.id, l.stamp, l.day, l.date_source, l.chat, f.canon, f.avatar_key, f.avatar
 		FROM lines l JOIN files f ON f.id = l.file
-		WHERE l.date_source <> 'written' AND l.stamp GLOB ?`, stampGlob)
+		WHERE ` + unsettledLine)
 	if err != nil {
 		return 0, err
 	}
@@ -327,7 +331,7 @@ func (ix *Index) UnsettledDates() ([]UnsettledFolder, error) {
 func (ix *Index) unsettledDates() ([]UnsettledFolder, error) {
 	rows, err := ix.db.Query(`SELECT l.stamp, f.canon, f.avatar_key, f.avatar
 		FROM lines l JOIN files f ON f.id = l.file
-		WHERE l.date_source <> 'written' AND l.stamp GLOB ?`, stampGlob)
+		WHERE ` + unsettledLine)
 	if err != nil {
 		return nil, err
 	}

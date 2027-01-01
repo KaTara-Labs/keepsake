@@ -2,6 +2,8 @@ package app
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -66,7 +68,7 @@ func (a *App) rulesOf(entries []sorting.Entry) index.Rules {
 // computers" are the user's own rules (see Rules).
 func (a *App) computerNames() []string {
 	var names []string
-	for _, c := range archive.Computers(a.Config().DataDir) {
+	for _, c := range archive.ComputerNames(a.Config().DataDir) {
 		names = append(names, c.Name)
 		if i := strings.LastIndex(c.ID, "-"); i > 0 {
 			names = append(names, c.ID[:i])
@@ -94,12 +96,19 @@ type Lists struct {
 	Warn   string         `json:"warn,omitempty"`
 }
 
-// Lists works out the tabs.
+// Lists works out the tabs, or gives them as worked out before when nothing
+// they depend on changed (see keptrows.go).
 func (a *App) Lists(avatar string) (Lists, error) {
-	r, warn, err := a.Rules()
+	k, err := a.keptLists(avatar)
 	if err != nil {
 		return Lists{}, err
 	}
+	l := k.lists
+	l.Rows, l.Counts = slices.Clone(l.Rows), maps.Clone(l.Counts)
+	return l, nil
+}
+
+func (a *App) makeLists(avatar string, r index.Rules, warn string) (Lists, error) {
 	rows, err := a.Index().Rows(avatar, r)
 	if err != nil {
 		return Lists{}, err
