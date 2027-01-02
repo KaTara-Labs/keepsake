@@ -28,3 +28,5 @@ func peakMemory() int64 {
 	}
 	return ru.Maxrss // bytes on a Mac
 }
+
+func fileBytes() (read, written int64, ok bool) { return 0, 0, false }

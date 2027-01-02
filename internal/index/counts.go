@@ -382,28 +382,29 @@ func (ix *Index) CountFromLines() { ix.scratch = true }
 // refreshCounts writes down the counts of the chats in countdirty, or of
 // every chat when the index has none yet (started is then called first, for
 // the progress bar). Whoever calls it holds agents.write, as for the lines.
-func (ix *Index) refreshCounts(started func()) error {
+// It returns how many chats it counted.
+func (ix *Index) refreshCounts(started func()) (int, error) {
 	tx, err := ix.db.Begin()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer tx.Rollback()
 	dirty, err := dirtyConvs(tx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	hold, err := countsHold(tx, 0)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	all := !hold
 	if !all && len(dirty) == 0 {
-		return nil
+		return 0, nil
 	}
 	start := time.Now()
 	chats, err := loadChats(tx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	in := byConv(chats)
 	if all {
@@ -411,7 +412,7 @@ func (ix *Index) refreshCounts(started func()) error {
 			started()
 		}
 		if _, err := tx.Exec(`DELETE FROM chatcounts; DELETE FROM confcounts;` + seekSchema); err != nil {
-			return err
+			return 0, err
 		}
 		dirty = dirty[:0]
 		for _, c := range chats {
@@ -422,63 +423,63 @@ func (ix *Index) refreshCounts(started func()) error {
 	}
 	n, err := newCounter(tx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer n.close()
 	put, err := tx.Prepare(`INSERT INTO chatcounts(chat, conv, lines, first, last, notices, onesided) VALUES (?,?,?,?,?,?,?)`)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer put.Close()
 	for _, conv := range dirty {
 		got, err := n.conv(conv, in[conv])
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if !all {
 			if _, err := tx.Exec(`DELETE FROM chatcounts WHERE conv = ?`, conv); err != nil {
-				return err
+				return 0, err
 			}
 		}
 		for _, r := range in[conv] {
 			if k, ok := got[r.id]; ok {
 				if _, err := put.Exec(r.id, conv, k.lines, k.first, k.last, k.holds.Notices, k.holds.OneSided); err != nil {
-					return err
+					return 0, err
 				}
 			}
 			if !isConference(r) {
 				continue
 			}
 			if _, err := tx.Exec(`DELETE FROM confcounts WHERE chat = ?`, r.id); err != nil {
-				return err
+				return 0, err
 			}
 			spk, err := n.speakers(r)
 			if err != nil {
-				return err
+				return 0, err
 			}
 			for _, s := range spk {
 				if _, err := tx.Exec(`INSERT INTO confcounts VALUES (?,?,?)`, r.id, s.id, s.lines); err != nil {
-					return err
+					return 0, err
 				}
 			}
 		}
 	}
 	if _, err := tx.Exec(`DELETE FROM countdirty; DELETE FROM countstrange`); err != nil {
-		return err
+		return 0, err
 	}
 	if all {
 		if _, err := tx.Exec(`INSERT OR REPLACE INTO meta VALUES('counts', ?)`, countRule); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return err
+		return 0, err
 	}
 	if all && len(chats) > 0 {
 		// Counts and a time only, for test reports.
 		log.Printf("counts: every chat counted once, %d chats in %d ms", len(chats), time.Since(start).Milliseconds())
 	}
-	return nil
+	return len(dirty), nil
 }
 
 // stats makes the status line's numbers from the counts.

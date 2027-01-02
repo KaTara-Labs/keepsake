@@ -2,6 +2,14 @@
 
 What changed in Keepsake, newest first. Each entry describes Keepsake as it was in that version, so a later entry may change what an earlier one says. For what Keepsake does today, see the [README](../README.md).
 
+## 1.2.8
+
+- **A check for new chats is quicker on very large archives when a new line has a link to a person in it**, such as a teleport offer. Keepsake went through every line you have to find the name that goes with the link. Now it goes straight to the lines with links.
+- **Dates like 03/04/2026 are settled much faster**, when Keepsake opens and when such a line comes in. Most chat logs have none of them.
+- **A check no longer waits for a page that is being shown**, up to ten seconds, before it says it is done. Your new lines were safely stored by then, and still are.
+- **The debug report says more about the last checks:** where the time of the indexing step went, part by part, and how much there was to do in each. It also counts how many of your lines are in the archive under more than one avatar. As before it holds numbers only: no chat text, names, file names or paths.
+- **For those who work on Keepsake:** a speed guard now runs with the tests and fails when checks, lists, profiles, the Calendar, finding a name or opening a long chat begin to do much more work than they did.
+
 ## 1.2.7
 
 - **Much faster on very large archives.** A check for new chats now takes as long as the new lines need, not as long as your whole history needs. The Calendar, a friend's profile, the lists and the number of lines at the top no longer count everything again after a check: only the chats with new lines are counted. Finding a name is quick from the first letter on. The first check after this update counts everything once more, in the background.

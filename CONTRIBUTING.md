@@ -24,6 +24,33 @@ Thanks for helping. A few rules keep this project safe for the people whose chat
 - Bump `internal/version` on every change.
 - Keep `THIRD_PARTY_NOTICES.md` in step with the modules compiled into the program (`go version -m` on a build lists them).
 
+## Speed rules
+
+Some people have millions of lines, and something that takes no time on a small archive can take half a minute on theirs. The speed guard (`internal/speedguard`) keeps that from coming back. It is part of `go test ./...` and takes a few seconds.
+
+It makes a small made-up history, does what people wait for, and fails when one of them goes over its limit:
+
+- a check for new chats: when Keepsake opens, with nothing new, with a few new lines, with a link to a person, and with a date like 03/04/2026;
+- the number of lines at the top, the lists, a friend's profile and a Calendar month, the first time and again after new lines;
+- finding a name, for the first letter and for each next one;
+- opening the longest chat.
+
+The limits are in `internal/speedguard/limits.go`, about twice what each took when it was set. They count work, not seconds: how many pages of the index were looked at, and for what is done in memory how many pieces of memory were asked for. Both are nearly the same on every computer, however busy it is. There is a limit in seconds too, but only something badly wrong reaches it.
+
+**Any change to the lists, search, counts or indexing comes with numbers from before and after, on the large made-up history.** Put them in the pull request. Search itself is not in the guard: measure it with `scripts/measure`. The large history has 7.7 million lines; the logs, the archive and the index take about 7 GB, and the first run about 15 minutes:
+
+```bash
+go run ./scripts/makestress -big -out /tmp/big/logs
+```
+
+```bash
+go run ./scripts/checkspeed -logs /tmp/big/logs -work /tmp/big/work
+```
+
+Later runs with the same folders take about half a minute. Each adds a few lines to the made-up logs, so to compare two versions, copy `/tmp/big` after the first run and give each version its own copy, put back in the same place. `checkspeed` says what is over its limit and then ends with exit code 1. On a slow computer the limits in seconds may be too tight; the pages are what counts. `go run ./scripts/checkspeed -small -work /tmp/small` shows the numbers of the small history.
+
+When the guard fails, find out what grew before you raise a limit. Usually something goes through every line where it used to look up a few. If the extra work is worth it, raise the limit and say why in the same change.
+
 ## Before sending a change
 
 ```bash

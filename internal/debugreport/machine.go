@@ -29,3 +29,8 @@ func Memory() int64 { return totalMemory() }
 // PeakMemory is the most memory this program has used, in bytes, 0 when it
 // is not known.
 func PeakMemory() int64 { return peakMemory() }
+
+// FileBytes is how much this program has read from and written to files
+// since it started, in bytes; ok is false where the system does not say
+// (a Mac). What the system had in memory already counts as read too.
+func FileBytes() (read, written int64, ok bool) { return fileBytes() }

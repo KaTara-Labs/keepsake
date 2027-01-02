@@ -111,7 +111,7 @@ There is no installer, so nothing to uninstall. In Settings › Storage and back
 
 ### Debug report and speed check
 
-**Settings › About › Debug report › Make a debug report** writes one plain text file, `keepsake-debug.txt`, for finding out why Keepsake is slow or reads something wrongly. It times the slow parts on the archive in use, and adds counts, how it found which lines are yours, the last checks for new chats, the kinds of problems seen, and the shapes of the log lines with every letter and digit hidden. It holds no chat text, names, file names or paths, and is never sent anywhere. It only reads.
+**Settings › About › Debug report › Make a debug report** writes one plain text file, `keepsake-debug.txt`, for finding out why Keepsake is slow or reads something wrongly. It times the slow parts on the archive in use, and adds counts, how it found which lines are yours, the last checks for new chats and where the time of each went, how many lines are there under more than one avatar, the kinds of problems seen, and the shapes of the log lines with every letter and digit hidden. It holds no chat text, names, file names or paths, and is never sent anywhere. It only reads.
 
 `keepsake -speedcheck` makes the same report without a window: it prints it and saves it in the settings folder. Use the same `-data`, `-state` and `-logs` as usual. Keepsake must be closed, and closed properly the last time. The last line of the file is a SHA-256 of everything above it, so a report changed by accident can be noticed.
 
@@ -147,6 +147,8 @@ go run ./scripts/makestress -out /tmp/stress -mb 100
 ```bash
 go run ./scripts/measure -logs /tmp/stress > numbers.json
 ```
+
+The speed guard (`internal/speedguard`) is a test that fails when something people wait for begins to do much more work than it did. `scripts/checkspeed` runs the same on a history as large as a real one. See [Speed rules](CONTRIBUTING.md#speed-rules).
 
 ## Search language
 
@@ -252,6 +254,8 @@ internal/parcel/       the parcel drop: drops off this computer's notebook and p
 internal/tidy/         Tidy archive: merges small chunks into larger ones, never editing or deleting one
 internal/reset/        Danger zone: lists and deletes only the files Keepsake made, never logs or backups
 internal/debugreport/ the debug report: masks, line shapes, timings and its last line
+internal/madeup/       made-up chat logs of one person's very long history, for the speed guard
+internal/speedguard/   the speed guard: what people wait for, each with a limit on the work it may take
 internal/selftest/     the headless self-test (-selftest): every risky feature end to end on made-up logs
 internal/progress/     progress for long jobs: step, counts, percentage, time left
 internal/brand/        the brand folder: name, logo and pictures (official, all rights reserved; and neutral placeholders)

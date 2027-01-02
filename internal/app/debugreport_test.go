@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 
 	"keepsake/internal/archive"
 	"keepsake/internal/debugreport"
+	"keepsake/internal/index"
 	"keepsake/internal/profiles"
 	"keepsake/internal/settings"
 	"keepsake/internal/sorting"
@@ -275,9 +277,17 @@ func debugReportIsPrivate(t *testing.T, computer string) {
 		for _, want := range []string{"1. About", "2. Speed check", `3. How "you" was found`, "4. The last checks for new chats", "5. Problems",
 			"6. What your chat logs look like", "Chat lines: 1", "Search for a rare word: the whole count: median", "Profile of the biggest friend, again",
 			"The slowest 5:", "(found, not in use, a viewer's, laid out like Firestorm's)", "[##:##]  Xxxx: xxxx", "(folder with a key)", "chat log folders that are not there now: 1", "[####/##/## ##:##]  Xxxx Xxxx: xxxx",
+			"The same lines under more than one avatar", "Of those in private chats: ", "Chats with a chat of the same name under another avatar: 2 of ",
 			"Files with Windows line ends 1, with a byte order mark 1, with bytes that are not UTF-8 1", "Your name on your own lines"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: %q is not in the report", how, want)
+			}
+		}
+		if how == "the button" {
+			for _, want := range []string{"the first since it was opened", "Indexing in parts: ", "Archive files looked through "} {
+				if !strings.Contains(text, want) {
+					t.Errorf("%s: %q is not in the report", how, want)
+				}
 			}
 		}
 		if strings.Contains(text, "could not be timed") || strings.Contains(text, "could not be finished") {
@@ -348,6 +358,48 @@ func TestDebugReportCancelAndBusy(t *testing.T) {
 	}}
 	if text, err := m.make(); !errors.Is(err, context.Canceled) || text != "" {
 		t.Errorf("cancelled: %v, %d characters", err, len(text))
+	}
+}
+
+// The last few checks are remembered, and with them the first one and the
+// slowest, however long ago they were.
+func TestChecksRemembered(t *testing.T) {
+	a := &App{}
+	for i := range 40 {
+		r := checkRun{at: time.Now(), index: 200 * time.Millisecond, files: i}
+		switch i {
+		case 7:
+			r.index = 22 * time.Second
+		case 20:
+			r.index = 3 * time.Second
+		}
+		a.noteCheck(r, Summary{Files: i})
+	}
+	var got []int
+	for _, c := range a.checks {
+		got = append(got, c.files)
+	}
+	if want := []int{39, 38, 37, 36, 35, 7, 0}; !slices.Equal(got, want) || !a.checks[6].first || a.checks[5].first {
+		t.Errorf("remembered %v, want %v", got, want)
+	}
+}
+
+// The parts of the indexing step add up to it, and each has words.
+func TestIndexingParts(t *testing.T) {
+	c := checkRun{index: 22_800 * time.Millisecond, ioKnown: true, ioRead: 3700 << 20, ioWrote: 5 << 20}
+	c.sync.Parts[index.PartCount] = 20 * time.Second
+	c.sync.Parts[index.PartSave] = 2500 * time.Millisecond
+	c.sync.Files, c.sync.Counted, c.sync.Talked, c.sync.Side, c.sync.Kept = 1234, 10436, 1, 4<<20, true
+	want := "Indexing in parts: counting every chat once after an update 20,000 ms, saving to the index file 2,500 ms, the rest 300 ms." +
+		" Archive files looked through 1,234, chats counted again 10,436, talking days worked out again for 1 chat, dates looked at again 0, links read again 0, side file 4 MB (not emptied: something was reading). Read from files meanwhile 3,700 MB, written 5 MB"
+	if got := indexingParts(c); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	for i := range index.SyncParts {
+		w := i.String()
+		if w == "" {
+			t.Errorf("part %d has no words", i)
+		}
 	}
 }
 

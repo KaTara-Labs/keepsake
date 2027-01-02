@@ -48,10 +48,12 @@ CREATE TABLE agents(id TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID;
 
 type agentNames struct {
 	// write is held by whoever changes the lines: a Sync, or NameAgents.
-	// It guards shown and stale.
+	// It guards shown, stale and offers.
 	write sync.Mutex
 	shown map[string]string // the agents table; nil until read
 	stale bool              // lines with links came in since the names were worked out
+	// offers counts the teleport offers read for names, for SyncTook.
+	offers int
 
 	mu    sync.Mutex // guards given and ask
 	given map[string]string
@@ -224,16 +226,25 @@ func (ix *Index) nameAgents() (int, error) {
 	return n, nil
 }
 
+// offersQuery gives every teleport offer, oldest first. CROSS JOIN makes
+// SQLite start at the offers and look up their lines. Left to choose, it
+// went through every line of the index in time order and looked each one up
+// among the links, to save sorting a few offers: with millions of lines that
+// took many seconds at the first check after opening, and again at every
+// check that found a line with a link (v1.2.8).
+const offersQuery = `SELECT k.offer, c.name FROM linked k CROSS JOIN lines l ON l.id = k.line CROSS JOIN chats c ON c.id = l.conv
+	WHERE k.offer <> '' ORDER BY l.sortkey, l.id`
+
 func (ix *Index) rewriteNames(given map[string]string) (int, error) {
 	want := map[string]string{}
 	plain := sorting.NewEngine(nil, nil)
 	err := eachRow(ix.db, func(id, chat string) {
+		ix.agents.offers++
 		// Without the endings sync programs add to a copy of a log.
 		if name := plain.Apply(string(parser.TypeIM), chat).Clean; name != "" {
 			want[id] = name // oldest first, so the newest stays
 		}
-	}, `SELECT k.offer, c.name FROM linked k JOIN lines l ON l.id = k.line JOIN chats c ON c.id = l.conv
-		WHERE k.offer <> '' ORDER BY l.sortkey, l.id`)
+	}, offersQuery)
 	if err != nil {
 		return 0, err
 	}

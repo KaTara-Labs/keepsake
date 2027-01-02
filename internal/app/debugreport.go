@@ -66,7 +66,7 @@ const (
 	debugFiles    = 400             // the most files looked at in one folder
 	debugBytes    = 64 << 10        // how much of a file's start, and of its end
 	debugAvatars  = 30              // the most avatars listed
-	keepCheckRuns = 5               // how many checks for new chats are remembered
+	keepCheckRuns = 5               // how many of the last checks for new chats are remembered, see keepChecks
 )
 
 // checkRun is one check for new chats, in counts and times.
@@ -79,6 +79,11 @@ type checkRun struct {
 	stopped, failed                    bool
 	problems                           map[string]int // by kind
 	rewritten, unknown                 int
+
+	first           bool           // the first since Keepsake was opened
+	sync            index.SyncTook // where index went (v1.2.8)
+	ioRead, ioWrote int64          // what Keepsake read and wrote in files meanwhile, for anything
+	ioKnown         bool
 }
 
 // noteCheck remembers how a check for new chats went.
@@ -99,8 +104,28 @@ func (a *App) noteCheck(r checkRun, sum Summary) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.checks = append([]checkRun{r}, a.checks...)
-	a.checks = a.checks[:min(len(a.checks), keepCheckRuns)]
+	r.first = len(a.checks) == 0
+	a.checks = keepChecks(append([]checkRun{r}, a.checks...))
+}
+
+// keepChecks leaves the last few of the checks, newest first, and of those
+// before them the first one and the one that indexed longest (v1.2.8): with
+// a check every 30 seconds, a slow one was forgotten before anybody could
+// press the button.
+func keepChecks(all []checkRun) []checkRun {
+	slow := 0
+	for i, c := range all {
+		if c.index > all[slow].index {
+			slow = i
+		}
+	}
+	out := make([]checkRun, 0, keepCheckRuns+2)
+	for i, c := range all {
+		if i < keepCheckRuns || i == slow || c.first {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // debugFacts is what only a running Keepsake knows.
@@ -216,6 +241,7 @@ func (m *debugMaker) make() (string, error) {
 		{"Timing the Calendar and Travel", m.timeOthers},
 		{"Timing a check for new chats", m.timeCheck},
 		{"Counting your own lines", m.own},
+		{"Comparing your avatars", m.twins},
 		{"Counting checks and problems", m.history},
 		{"Looking at the shape of your chat logs", m.shapes},
 	}
@@ -565,6 +591,9 @@ func (m *debugMaker) history() error {
 		if c.auto {
 			how = "by itself"
 		}
+		if c.first {
+			how += ", the first since it was opened"
+		}
 		if !c.logs {
 			how += ", archive only"
 		}
@@ -577,6 +606,7 @@ func (m *debugMaker) history() error {
 		m.line("  %d. %s ago (%s): %s in all. Listing %s files %s. Reading %s changed files with %s lines %s. Archiving %s new lines %s. Indexing %s lines %s",
 			i+1, debugreport.Count(int(time.Since(c.at).Minutes()), "minute", "minutes"), how, ms(c.took), num(c.files), ms(c.list), num(c.changed), num(c.read), ms(c.parse),
 			num(c.added), ms(c.archive), num(c.lines), ms(c.index))
+		m.line("     %s", indexingParts(c))
 		if c.waiting > 0 {
 			m.line("     %s new lines were left for the next check", num(c.waiting))
 		}
@@ -639,6 +669,53 @@ func (m *debugMaker) history() error {
 	default:
 		m.line("None found now. Problems in checks are known only while Keepsake is open.")
 	}
+	return nil
+}
+
+// indexingParts says where the time of a check's indexing went, and how
+// much there was to do where that could grow with the archive.
+func indexingParts(c checkRun) string {
+	num, ms := debugreport.Num, debugreport.Ms
+	var parts []string
+	rest := c.index
+	for i, d := range c.sync.Parts {
+		if d >= time.Millisecond {
+			parts = append(parts, index.SyncPart(i).String()+" "+ms(d))
+			rest -= d
+		}
+	}
+	parts = append(parts, "the rest "+ms(max(rest, 0)))
+	s := "Indexing in parts: " + strings.Join(parts, ", ") + "."
+	t := c.sync
+	s += fmt.Sprintf(" Archive files looked through %s, chats counted again %s, talking days worked out again for %s, dates looked at again %s, links read again %s, side file %s",
+		num(t.Files), num(t.Counted), debugreport.Count(t.Talked, "chat", "chats"), num(t.Dates), num(t.Links), debugreport.MB(t.Side))
+	if t.Kept {
+		s += " (not emptied: something was reading)"
+	}
+	if c.ioKnown {
+		s += fmt.Sprintf(". Read from files meanwhile %s, written %s", debugreport.MB(c.ioRead), debugreport.MB(c.ioWrote))
+	}
+	return s
+}
+
+// twins ends section 3: how much of the history is there once per avatar
+// (v1.2.8). Turned off avatars count too.
+func (m *debugMaker) twins() error {
+	num := debugreport.Num
+	start := time.Now()
+	t, err := m.a.ix.Twins(m.ctx)
+	if err != nil {
+		return err
+	}
+	if t.Avatars < 2 {
+		m.line("The same history under several avatars: there is only one avatar")
+		return nil
+	}
+	m.line("The same lines under more than one avatar (same time, speaker and text; notices left out, avatars turned off too): %s in %s, or %s with each counted once",
+		debugreport.Count(t.Lines, "line", "lines"), debugreport.Count(t.Chats, "chat", "chats"), num(t.Once))
+	m.line("  Of those in private chats: %s in %s", debugreport.Count(t.Private, "line", "lines"), debugreport.Count(t.PrivateChats, "chat", "chats"))
+	m.line("  Chats with a chat of the same name under another avatar: %s of %s", num(t.Named), num(t.AllChats))
+	m.line("  Comparing them took %s", debugreport.Ms(time.Since(start)))
 	return nil
 }
 

@@ -1,6 +1,7 @@
 package debugreport
 
 import (
+	"fmt"
 	"os"
 	"syscall"
 )
@@ -24,4 +25,10 @@ func peakMemory() int64 {
 		return 0
 	}
 	return int64(ru.Maxrss) << 10 // kilobytes on Linux
+}
+
+func fileBytes() (read, written int64, ok bool) {
+	b, _ := os.ReadFile("/proc/self/io")
+	n, _ := fmt.Sscanf(string(b), "rchar: %d\nwchar: %d", &read, &written)
+	return read, written, n == 2
 }

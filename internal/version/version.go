@@ -7,4 +7,4 @@ import "keepsake/internal/brand"
 var Name = brand.Get().Name
 
 // Version is bumped on every change (semantic versioning).
-const Version = "1.2.7"
+const Version = "1.2.8"

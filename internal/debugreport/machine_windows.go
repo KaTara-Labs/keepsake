@@ -11,6 +11,7 @@ var (
 	ntdll                = syscall.NewLazyDLL("ntdll.dll")
 	globalMemoryStatusEx = kernel32.NewProc("GlobalMemoryStatusEx")
 	getProcessMemoryInfo = kernel32.NewProc("K32GetProcessMemoryInfo")
+	getProcessIoCounters = kernel32.NewProc("GetProcessIoCounters")
 	getCurrentProcess    = kernel32.NewProc("GetCurrentProcess")
 	rtlGetVersion        = ntdll.NewProc("RtlGetVersion")
 )
@@ -69,4 +70,22 @@ func peakMemory() int64 {
 		return 0
 	}
 	return int64(p.peakWorkingSet)
+}
+
+// ioCounters is IO_COUNTERS.
+type ioCounters struct {
+	reads, writes, others             uint64
+	readBytes, writeBytes, otherBytes uint64
+}
+
+func fileBytes() (read, written int64, ok bool) {
+	var c ioCounters
+	if getProcessIoCounters.Find() != nil {
+		return 0, 0, false
+	}
+	h, _, _ := getCurrentProcess.Call()
+	if r, _, _ := getProcessIoCounters.Call(h, uintptr(unsafe.Pointer(&c))); r == 0 {
+		return 0, 0, false
+	}
+	return int64(c.readBytes), int64(c.writeBytes), true
 }

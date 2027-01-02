@@ -17,6 +17,7 @@ import (
 	"keepsake/internal/appcheck"
 	"keepsake/internal/archive"
 	"keepsake/internal/backup"
+	"keepsake/internal/debugreport"
 	"keepsake/internal/health"
 	"keepsake/internal/importer"
 	"keepsake/internal/index"
@@ -1049,8 +1050,13 @@ func (a *App) update(ctx context.Context, cfg Config, ix *index.Index, nb *archi
 		a.tellAgents(ix)
 		a.tellNames(ix)
 		began := time.Now()
+		read, wrote, _ := debugreport.FileBytes()
 		r, err := ix.Sync(ctx, cfg.DataDir, syncProgress)
 		run.index += time.Since(began)
+		run.sync.Add(r.Took)
+		if r, w, ok := debugreport.FileBytes(); ok {
+			run.ioKnown, run.ioRead, run.ioWrote = true, run.ioRead+r-read, run.ioWrote+w-wrote
+		}
 		sum.Indexed += r.Lines
 		sum.Problems = append(sum.Problems, r.Problems...)
 		sum.Unread = append(sum.Unread, readProblems(r.Problems, 0, "")...)

@@ -1,4 +1,4 @@
-package main
+package madeup
 
 import (
 	"bufio"
@@ -10,18 +10,31 @@ import (
 	"time"
 )
 
-// bigShape is how large -big's history is (v1.2.7). As it comes it is a
-// real one's shape, as a debug report gave it in counts: about 7.7 million
-// lines in 10,400 chats, in three avatar folders that hold the same history.
-type bigShape struct {
-	avatars, lines, friends int
+// Shape is how large a history is (v1.2.7): that of each avatar, who all
+// have the same chats, as somebody has who was renamed or moved viewer.
+type Shape struct {
+	Avatars, Lines, Friends, Conferences, Groups, NearbyDays int
+	// Offers and DayFirst (v1.2.8) are further lines for each avatar, in
+	// chats of their own: teleport offers, whose links to people need names,
+	// and lines dated like 03/04/2026, whose order needs settling.
+	Offers, DayFirst int
 }
 
+// Big is a real one's shape, as a debug report gave it in counts: about 7.7
+// million lines in 10,400 chats, in three avatar folders that hold the same
+// history.
+var Big = Shape{Avatars: 3, Lines: 2_560_000, Friends: 3040, Conferences: 202, Groups: 235, NearbyDays: 120, Offers: 3000, DayFirst: 600}
+
+// OfferLog and DayFirstLog are one of the chats with Shape's Offers and one
+// of those with its DayFirst, in every avatar's folder.
 const (
-	bigConferences = 202
-	bigGroups      = 235
-	bigNearbyDays  = 120
+	OfferLog    = "Wren Hollowaystone.txt"
+	DayFirstLog = "Wren Hollowaybrook.txt"
 )
+
+// Mark is a file in the folder History wrote: scripts/checkspeed and the
+// speed guard add lines to logs, and only to logs with this mark.
+const Mark = "made-up-logs"
 
 // bigChat is one log file of the history.
 type bigChat struct {
@@ -39,7 +52,14 @@ func manyPeople(n int) string {
 	return person(n) + lastTails[(n/(len(firstNames)*len(lastNames)))%len(lastTails)]
 }
 
-func (g *gen) big(out string, s bigShape) error {
+// History writes one person's very long history.
+func History(out string, seed uint64, s Shape) (Written, error) {
+	g := &gen{r: rand.New(rand.NewPCG(seed, 42))}
+	err := g.big(out, s)
+	return g.done(), err
+}
+
+func (g *gen) big(out string, s Shape) error {
 	day := time.Date(2016, 1, 2, 9, 0, 0, 0, time.UTC)
 	var chats []bigChat
 	add := func(name string, speakers ...string) {
@@ -48,7 +68,7 @@ func (g *gen) big(out string, s bigShape) error {
 	some := func(n int) []string {
 		out := []string{""}
 		for range n {
-			p := manyPeople(g.r.IntN(s.friends))
+			p := manyPeople(g.r.IntN(s.Friends))
 			if g.r.IntN(3) == 0 { // some show a display name
 				p = words[g.r.IntN(len(words))] + " (" + strings.ToLower(strings.ReplaceAll(p, " ", ".")) + ")"
 			}
@@ -56,14 +76,14 @@ func (g *gen) big(out string, s bigShape) error {
 		}
 		return out
 	}
-	for i := range s.friends {
+	for i := range s.Friends {
 		p := manyPeople(i)
 		add(p+".txt", p, "")
 	}
-	for i := range bigConferences {
+	for i := range s.Conferences {
 		add(fmt.Sprintf("Conference %08x.txt", uint32(i)*2654435761), some(4)...)
 	}
-	for i := range bigGroups {
+	for i := range s.Groups {
 		add(fmt.Sprintf("%s %d (group).txt", groupNames[i%len(groupNames)], i/len(groupNames)+1), some(12)...)
 	}
 	// A few chats hold most of the lines, as they do in life.
@@ -73,24 +93,23 @@ func (g *gen) big(out string, s bigShape) error {
 	for i := range chats {
 		sum += weight(i)
 	}
-	nearby := s.lines / 20
+	nearby := s.Lines / 20
 	for i := range chats {
-		chats[i].lines = max(3, int(weight(i)/sum*float64(s.lines-nearby)))
+		chats[i].lines = max(3, int(weight(i)/sum*float64(s.Lines-nearby)))
 	}
-	for i := range bigNearbyDays {
+	for i := range s.NearbyDays {
 		d := time.Date(2026, 8, 1, 10, 0, 0, 0, time.UTC).AddDate(0, 0, i)
-		chats = append(chats, bigChat{name: d.Format("chat-2006-01-02.txt"), speakers: some(8), from: d, lines: nearby / bigNearbyDays, seed: g.r.Uint64()})
+		chats = append(chats, bigChat{name: d.Format("chat-2006-01-02.txt"), speakers: some(8), from: d, lines: nearby / s.NearbyDays, seed: g.r.Uint64()})
 	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
-	// scripts/checkspeed adds lines to logs, and only to logs with this mark.
-	if err := os.WriteFile(filepath.Join(out, "made-up-logs"), []byte("Written by scripts/makestress. Nobody's chats.\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(out, Mark), []byte("Written by scripts/makestress. Nobody's chats.\n"), 0o644); err != nil {
 		return err
 	}
 	old := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	for a := range s.avatars {
-		self := manyPeople(s.friends + 7 + a*11)
+	for a := range s.Avatars {
+		self := manyPeople(s.Friends + 7 + a*11)
 		dir := filepath.Join(out, strings.ToLower(strings.ReplaceAll(self, " ", "_")))
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
@@ -105,8 +124,38 @@ func (g *gen) big(out string, s bigShape) error {
 				return err
 			}
 		}
+		for name, lines := range extras(self, s) {
+			path := filepath.Join(dir, name)
+			if err := g.write(path, strings.Join(lines, "")); err != nil {
+				return err
+			}
+			g.lines += len(lines)
+			if err := os.Chtimes(path, old, old); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+// extras are the chats with Shape's Offers and DayFirst, by file name.
+func extras(self string, s Shape) map[string][]string {
+	out := map[string][]string{}
+	const each = 30 // lines in one chat
+	day := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	for i := range s.Offers {
+		n := i / each
+		name := person(n) + "stone"
+		out[name+".txt"] = append(out[name+".txt"], fmt.Sprintf("[%s]  Second Life: Teleport offer sent to secondlife:///app/agent/%08x-0000-4000-8000-%012x/about\n",
+			day.Add(time.Duration(i)*time.Hour).Format("2006/01/02 15:04"), n+1, n+1))
+	}
+	for i := range s.DayFirst {
+		// Days up to the 12th only, so no line settles the order.
+		at := time.Date(2026, time.Month(1+i%11), 1+i%12, 12, i%60, 0, 0, time.UTC)
+		name := person(i/each) + "brook"
+		out[name+".txt"] = append(out[name+".txt"], fmt.Sprintf("[%s]  %s: day or month first, line %d\n", at.Format("02/01/2006 15:04"), self, i))
+	}
+	return out
 }
 
 // bigLog writes one chat. Every avatar's copy is the same but for the

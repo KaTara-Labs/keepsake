@@ -105,16 +105,25 @@ type querier interface {
 	Query(query string, args ...any) (*sql.Rows, error)
 }
 
+// fileEvidence gives the lines of one log file that may hold a date. They
+// are found by where they were seen (sources). Nothing else leads from a
+// file to its lines, and going through every line of the index for each
+// file took seconds (v1.2.8).
+const fileEvidence = `SELECT l.stamp, l.day FROM sources s CROSS JOIN lines l ON l.fp = s.fp CROSS JOIN files f ON f.id = l.file
+	WHERE s.canon = ?1 AND f.canon = ?1 AND l.date_source = 'written' AND l.stamp GLOB ?2
+	GROUP BY l.id ORDER BY l.id LIMIT 500`
+
 // orderEvidence works out the order the dated lines of one log file (canon
 // > 0) or one avatar folder (avatarKey) show: "" when they show none, or
 // both.
 func orderEvidence(q querier, canon int64, avatarKey string) (parser.Order, error) {
-	where, arg := `f.canon = ?`, any(canon)
-	if canon == 0 {
-		where, arg = `f.avatar_key = ?`, any(avatarKey)
+	// Both look at the first 500 in the order they were indexed.
+	query, args := `SELECT l.stamp, l.day FROM lines l JOIN files f ON f.id = l.file
+		WHERE f.avatar_key = ? AND l.date_source = 'written' AND l.stamp GLOB ? LIMIT 500`, []any{avatarKey, stampGlob}
+	if canon != 0 {
+		query, args = fileEvidence, []any{canon, stampGlob}
 	}
-	rows, err := q.Query(`SELECT l.stamp, l.day FROM lines l JOIN files f ON f.id = l.file
-		WHERE `+where+` AND l.date_source = 'written' AND l.stamp GLOB ? LIMIT 500`, arg, stampGlob)
+	rows, err := q.Query(query, args...)
 	if err != nil {
 		return "", err
 	}
@@ -218,11 +227,17 @@ func dateFor(d parser.StampDate, o parser.Order) (string, string) {
 // region changed, or after a Sync brought lines that may settle a folder.
 // It reports how many lines got another date.
 func (ix *Index) Redate() (int, error) {
+	_, changed, err := ix.settleDates()
+	return changed, err
+}
+
+// settleDates is Redate, also saying how many lines it looked at.
+func (ix *Index) settleDates() (looked, changed int, err error) {
 	rows, err := ix.db.Query(`SELECT l.id, l.stamp, l.day, l.date_source, l.chat, f.canon, f.avatar_key, f.avatar
 		FROM lines l JOIN files f ON f.id = l.file
 		WHERE ` + unsettledLine)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	type line struct {
 		id, chat, canon             int64
@@ -233,7 +248,7 @@ func (ix *Index) Redate() (int, error) {
 		var l line
 		if err := rows.Scan(&l.id, &l.stamp, &l.day, &l.src, &l.chat, &l.canon, &l.avKey, &l.avN); err != nil {
 			rows.Close()
-			return 0, err
+			return len(todo), 0, err
 		}
 		if parser.NeedsOrder(l.stamp) {
 			todo = append(todo, l)
@@ -241,14 +256,14 @@ func (ix *Index) Redate() (int, error) {
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return 0, err
+		return len(todo), 0, err
 	}
 	if len(todo) == 0 {
-		return 0, nil
+		return len(todo), 0, nil
 	}
 	tx, err := ix.db.Begin()
 	if err != nil {
-		return 0, err
+		return len(todo), 0, err
 	}
 	defer tx.Rollback()
 	of := newOrderFinder(tx, ix.dateReading())
@@ -258,30 +273,30 @@ func (ix *Index) Redate() (int, error) {
 		d, _ := parser.ReadStampDate(l.stamp)
 		o, _, err := of.order(l.canon, l.avKey, l.avN)
 		if err != nil {
-			return 0, err
+			return len(todo), 0, err
 		}
 		day, src := dateFor(d, o)
 		if day == l.day && src == l.src {
 			continue
 		}
 		if _, err := tx.Exec(`UPDATE lines SET day = ?, date_source = ? WHERE id = ?`, day, src, l.id); err != nil {
-			return 0, err
+			return len(todo), 0, err
 		}
 		touched[l.chat] = true
 		n++
 	}
 	if n == 0 {
-		return 0, nil
+		return len(todo), 0, nil
 	}
 	if err := markTalkDirty(tx, touched); err != nil {
-		return 0, err
+		return len(todo), 0, err
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, err
+		return len(todo), 0, err
 	}
 	_, err = ix.refreshTalk(func() {})
 	ix.settled() // also after an error: the lines are changed
-	return n, err
+	return len(todo), n, err
 }
 
 // UnsettledFolder is an avatar folder with dates neither its own files nor

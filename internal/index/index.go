@@ -15,6 +15,7 @@ package index
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -229,7 +230,7 @@ func open(path string) (*Index, error) {
 	// shrinks the WAL file back after each checkpoint, so a big update
 	// cannot leave a huge -wal file behind.
 	dsn := "file:" + filepath.ToSlash(path) +
-		"?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(OFF)" +
+		fmt.Sprintf("?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(%d)&_pragma=foreign_keys(OFF)", busyWait.Milliseconds()) +
 		"&_pragma=journal_size_limit(67108864)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -278,9 +279,40 @@ func (ix *Index) Rebuild() error {
 
 // checkpoint copies everything in the WAL file into the database and
 // empties the WAL file. It waits for running searches to finish (they are
-// short) and is harmless if it cannot finish.
-func (ix *Index) checkpoint() {
-	ix.db.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`)
+// short) and is harmless if it cannot finish. It reports whether it did.
+func (ix *Index) checkpoint() bool { return ix.checkpointWithin(busyWait) }
+
+// busyWait is how long the database waits for others in general.
+const busyWait = 10 * time.Second
+
+// syncWait is how long the checkpoint after a Sync waits for what is being
+// read (v1.2.8). Until then it waited as long as everything else, so a check
+// that found one new line could stand still for ten seconds because a long
+// search or the Calendar was being read. Nothing hangs on it: the lines are
+// safe in the WAL file and every search sees them there. What is left is
+// copied by a later commit or Sync, or by Tidy or Close, which do wait.
+const syncWait = 250 * time.Millisecond
+
+func (ix *Index) checkpointWithin(wait time.Duration) bool {
+	ctx := context.Background()
+	c, err := ix.db.Conn(ctx) // the wait is the connection's own
+	if err != nil {
+		return false
+	}
+	defer c.Close()
+	timeout := func(d time.Duration) error {
+		_, err := c.ExecContext(ctx, fmt.Sprintf(`PRAGMA busy_timeout = %d`, d.Milliseconds()))
+		return err
+	}
+	if timeout(wait) != nil {
+		return false
+	}
+	var busy, pages, moved int
+	err = c.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &pages, &moved)
+	if timeout(busyWait) != nil {
+		c.Raw(func(any) error { return driver.ErrBadConn }) // never used again
+	}
+	return err == nil && busy == 0
 }
 
 // TidyParts names the parts of Tidy in order, for the progress bar.
@@ -388,6 +420,7 @@ type SyncResult struct {
 	Lines    int      // new lines indexed
 	Problems []string // chunks that could not be read yet (for example still syncing)
 	Stopped  bool     // ctx was cancelled; the rest is left for the next Sync
+	Took     SyncTook // where the time went (v1.2.8)
 }
 
 // Sync reads every notebook chunk the index has not seen yet. A chunk that
@@ -398,8 +431,10 @@ type SyncResult struct {
 // A Sync that wrote nothing keeps every count (v1.2.5): most checks for new
 // chats find none, and counting a very large archive again takes a while.
 func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncProgress)) (res SyncResult, err error) {
+	w := &stopwatch{took: &res.Took, last: time.Now()}
 	ix.agents.write.Lock()
 	defer ix.agents.write.Unlock()
+	w.lap(PartWait)
 	// wrote says that something the counts rest on may be different now.
 	// After an error nobody knows how far it got, so that counts too.
 	wrote := false
@@ -424,7 +459,7 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 			p.BytesTotal += c.Size
 		}
 	}
-	p.ChunksTotal = len(todo)
+	p.ChunksTotal, res.Took.Files = len(todo), len(chunks)
 	if progress == nil {
 		progress = func(SyncProgress) {}
 	}
@@ -439,7 +474,11 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	}
 	// An index from before the counts were kept is counted once, before
 	// anything else, so the page need not count it itself meanwhile.
-	if err := ix.refreshCounts(func() { p.Counting = true; progress(p) }); err != nil {
+	w.lap(PartLook)
+	n, err := ix.refreshCounts(func() { p.Counting = true; progress(p) })
+	res.Took.Counted += n
+	w.lap(PartCount)
+	if err != nil {
 		return res, err
 	}
 	p.Counting = false
@@ -448,6 +487,7 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 		if ix.names, err = loadLookups(ix.db); err != nil {
 			return res, err
 		}
+		w.lap(PartRead)
 	}
 	for _, c := range todo {
 		progress(p)
@@ -464,7 +504,7 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 			q.Bytes += c.Size * int64(done) / int64(max(total, 1))
 			q.Lines += lines
 			progress(q)
-		})
+		}, w)
 		p = base
 		p.Chunks++
 		p.Bytes += c.Size
@@ -480,12 +520,16 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 		if _, err := ix.repoint(moves, c.Path); err != nil {
 			return res, err
 		}
+		w.lap(PartLook)
 		// During a big first read the page asks for the counts all the
 		// time, so they are written down now and then, for at most a
 		// small part of the time the lines take.
 		if time.Since(countedAt) > max(time.Second, 20*countTook) {
 			began := time.Now()
-			if err := ix.refreshCounts(nil); err != nil {
+			n, err := ix.refreshCounts(nil)
+			res.Took.Counted += n
+			w.lap(PartRecount)
+			if err != nil {
 				return res, err
 			}
 			countedAt = time.Now()
@@ -496,7 +540,9 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	// Lines with a date like 03/04/2026 may settle, or need, the order of
 	// lines indexed before them (v0.23.0).
 	if ix.takeRedate() {
-		n, err := ix.Redate()
+		looked, n, err := ix.settleDates()
+		res.Took.Dates = looked
+		w.lap(PartDates)
 		wrote = wrote || n > 0
 		if err != nil {
 			ix.WantRedate() // try again next time
@@ -504,7 +550,10 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 		}
 	}
 	// The lines just read may say whose link is whose (v0.99.14).
+	ix.agents.offers = 0
 	named, err := ix.nameAgents()
+	res.Took.Links = ix.agents.offers
+	w.lap(PartNames)
 	wrote = wrote || named > 0
 	if err != nil {
 		return res, err
@@ -512,6 +561,7 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	// The avatars, or the names the user gave them, may have changed which
 	// lines are the user's own (v1.2.3).
 	own, err := ix.markOwn()
+	w.lap(PartOwn)
 	wrote = wrote || own > 0
 	if err != nil {
 		return res, err
@@ -520,18 +570,25 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	// even after a stop: each chunk read is in for good. Some may be left
 	// from a run that was cut short.
 	talked, err := ix.refreshTalk(func() { p.Counting = true; progress(p) })
+	res.Took.Talked = talked
+	w.lap(PartTalk)
 	wrote = wrote || talked > 0
 	if err != nil {
 		return res, err
 	}
-	if err := ix.refreshCounts(nil); err != nil {
+	n, err = ix.refreshCounts(nil)
+	res.Took.Counted += n
+	w.lap(PartRecount)
+	if err != nil {
 		return res, err
 	}
 	p.Counting = false
 	if res.Chunks > 0 {
 		p.Saving = true
 		progress(p)
-		ix.checkpoint()
+		res.Took.Side = ix.sideSize()
+		res.Took.Kept = !ix.checkpointWithin(syncWait)
+		w.lap(PartSave)
 	}
 	return res, nil
 }
@@ -619,9 +676,10 @@ const tickEvery = 500
 // applyChunk indexes one chunk in a single transaction, so a chunk is either
 // fully indexed and marked read, or not at all. tick is told every
 // tickEvery records how many of the chunk's records are done and how many
-// new lines that added.
-func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, total, lines int)) (int, error) {
+// new lines that added, and w where the time went.
+func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, total, lines int), w *stopwatch) (int, error) {
 	recs, err := archive.ReadRecords(dataDir, c)
+	w.lap(PartRead)
 	if err != nil {
 		return 0, err
 	}
@@ -643,6 +701,7 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 	if err != nil {
 		return 0, err
 	}
+	w.lap(PartBegin)
 	stmts, err := prepareInserts(tx)
 	if err != nil {
 		return 0, err
@@ -723,9 +782,11 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 		if err != nil {
 			return 0, err
 		}
+		w.lap(PartLines)
 		if _, err := stmts.fts.Exec(id, text); err != nil {
 			return 0, err
 		}
+		w.lap(PartWords)
 		if link != nil {
 			if err := link.save(stmts, id); err != nil {
 				return 0, err
@@ -738,6 +799,7 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 		added++
 	}
 	tick(len(recs), len(recs), added)
+	w.lap(PartLines)
 	talked, err := grew.save(touched, counted)
 	if err != nil {
 		return 0, err
@@ -748,7 +810,10 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 	if err := markCounts(tx, counted, chunkID); err != nil {
 		return 0, err
 	}
-	if err := tx.Commit(); err != nil {
+	w.lap(PartNumbers)
+	err = tx.Commit()
+	w.lap(PartCommit)
+	if err != nil {
 		return 0, err
 	}
 	ix.names.commit(names)
