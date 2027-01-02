@@ -495,6 +495,7 @@ const STOP_TIPS = Object.freeze({
   backup: "Stop safely. Files already copied and checked are kept, and the next backup carries on from here.",
   tidy: "Stop safely. What is done stays done, and your archive stays complete.",
   import: "Stop safely. Nothing from the folder you chose is added.",
+  reindex: "Cancel safely. Your old search index stays as it is.",
   parcel: "Stop safely. What arrived or was dropped off so far is kept, and the next time carries on from here.",
 });
 
@@ -532,11 +533,14 @@ function progressView(root, onStop) {
       if (p.left >= 0) bits.push("about " + fmtDuration(p.left) + " left");
       q("job-detail").textContent = bits.join(" · ");
       const moving = p.job === "move";
-      if (q("job-art")) q("job-art").hidden = p.job !== "rebuild";
+      if (q("job-art")) q("job-art").hidden = p.job !== "rebuild" && p.job !== "reindex";
       if (moving) {
         q("job-note").textContent = p.stopping
           ? "Cancelling. The unfinished copy is being removed; the old folder stays in use."
           : (p.note ? p.note + " " : "") + "You can keep searching while this runs.";
+      } else if (p.job === "reindex") {
+        q("job-note").textContent = p.stopping ? "Cancelling. Your old search index stays as it is."
+          : (p.note ? p.note + " " : "") + "You can use Keepsake while this runs. New chats are picked up when it is done.";
       } else if (p.job === "reset" || p.job === "cleanup") {
         q("job-note").textContent = p.note || "";
       } else if (p.job === "check" || p.job === "backup" || p.job === "tidy" || p.job === "import" || p.job === "parcel") {
@@ -556,8 +560,8 @@ function progressView(root, onStop) {
       // is a clean-up (v0.23.6).
       stop.hidden = p.job === "reset" || p.job === "cleanup";
       stop.disabled = p.stopping;
-      stop.textContent = p.stopping ? (moving ? "Cancelling…" : "Stopping…")
-        : ({ move: "Cancel move", check: "Stop check", backup: "Stop backup", tidy: "Stop tidy", import: "Stop import", parcel: "Stop sync" }[p.job] || "Stop");
+      stop.textContent = p.stopping ? (moving || p.job === "reindex" ? "Cancelling…" : "Stopping…")
+        : ({ move: "Cancel move", reindex: "Cancel", check: "Stop check", backup: "Stop backup", tidy: "Stop tidy", import: "Stop import", parcel: "Stop sync" }[p.job] || "Stop");
       const says = STOP_TIPS[p.job] || STOP_TIPS.update;
       if (stop.dataset.tip !== says) stop.dataset.tip = says;
       // Screen readers get a plain sentence when the step changes and every
@@ -748,6 +752,7 @@ async function refreshStatus() {
   state.avatarLabels = st.avatarLabels || {};
   state.accounts = st.accounts || {};
   renderChanges(st.changes || 0);
+  if (window.indexAsked) indexAsked(st.index);
   showSizeBanner(st.watch);
   showNearbyBanner(st.last);
   showBackupBanner(st);
@@ -836,7 +841,7 @@ function renderStatus() {
   if (st.running) {
     const job = st.progress.job;
     short = PILL.running[job] || PILL.checking;
-    text = { move: "Moving…", rebuild: "Rebuilding…", check: "Checking the archive…", backup: "Backing up…", tidy: "Tidying the archive…", reset: "Deleting…", cleanup: "Cleaning up…" }[job] || "Checking for new chats…";
+    text = { move: "Moving…", rebuild: "Rebuilding…", reindex: "Rebuilding…", check: "Checking the archive…", backup: "Backing up…", tidy: "Tidying the archive…", reset: "Deleting…", cleanup: "Cleaning up…" }[job] || "Checking for new chats…";
   } else if (st.last && st.last.stopped) {
     short = PILL.stopped;
     text = "Check for new chats stopped. Nothing is lost: the next check carries on where it stopped." +
@@ -925,7 +930,7 @@ function renderNewChats(st) {
 // at most about 24 characters, so it never needs "…".
 const PILL = Object.freeze({
   checking: "Checking…",
-  running: Object.freeze({ move: "Moving…", rebuild: "Rebuilding…", check: "Checking archive…", backup: "Backing up…", tidy: "Tidying…", reset: "Deleting…", cleanup: "Cleaning up…" }),
+  running: Object.freeze({ move: "Moving…", rebuild: "Rebuilding…", reindex: "Rebuilding…", check: "Checking archive…", backup: "Backing up…", tidy: "Tidying…", reset: "Deleting…", cleanup: "Cleaning up…" }),
   checked: (when) => "Checked " + when,
   never: "Not checked yet",
   caughtUp: "All caught up",
@@ -2555,7 +2560,7 @@ function renderMentions() {
   }
   if (state.mentions.length && state.mentions[0].kind !== "error") {
     box.prepend(el("p", { class: "muted small mention-intro" },
-      "Maybe them: lines that use a first name or a nickname. Someone else with the same name can be in here too."));
+      "Maybe them: lines that use a first name or a name from Also called…. Someone else with the same name can be in here too."));
   }
   showFound();
   scroll.scrollTop = top;
@@ -2628,6 +2633,10 @@ function youSaid() { return el("span", { class: "visually-hidden" }, YOU_SAID); 
 // user's own lines have their name in the look's accent (v0.24.1), with
 // no bar: a list of results stays quiet.
 //
+// The card is one big button, and the name on it a small one (v1.2.9): see
+// nameTag. Neither is inside the other. The big one is laid under the whole
+// card, and a screen reader reads it as the card's words.
+//
 // A line with a person whose name was not saved has "Who is this?" under
 // it (v0.99.14): beside the card's own button, never inside it.
 function resultCard(l, current, label, onclick) {
@@ -2635,17 +2644,28 @@ function resultCard(l, current, label, onclick) {
   return (l.noName || []).length ? el("div", { class: "card-who-is" }, card, el("div", { class: "card-asks" }, ...whoButtons(l))) : card;
 }
 
+let cardSeq = 0;
 function lineCard(l, current, label, onclick) {
-  const who = l.speaker && l.kind === "message"
-    ? el("span", { class: "card-who" + (l.mine ? " mine" : "") }, l.speaker, l.mine ? youSaid() : null, ": ") : null;
-  return el("button", { type: "button", class: "card", "aria-current": String(current), "data-line": l.id, onclick },
-    el("span", { class: "card-top" },
-      el("b", {}, l.chat), el("span", { class: "badge" }, TYPE_NAMES[l.chatType] || l.chatType),
-      label ? el("span", { class: "badge where" }, label) : null,
-      el("span", { class: "grow" }), el("span", { class: "muted small" }, fmtWhen(l))),
-    el("span", { class: "card-text" }, who, textWithMarks(l.parts, l.text)),
-    el("span", { class: "card-src" }, avLabel(l.avatar) + " · from " + l.file + " · line " + num(l.line)),
+  const who = l.speaker && l.kind === "message" ? nameTag("span", "card-who" + (l.mine ? " mine" : ""), l, l.speaker) : null;
+  const id = "card-" + ++cardSeq;
+  const card = el("div", { class: "card", "data-line": l.id },
+    el("button", { type: "button", class: "card-open", "aria-labelledby": id, onclick }),
+    el("span", { class: "card-words", id },
+      el("span", { class: "card-top" },
+        el("b", {}, l.chat), el("span", { class: "badge" }, TYPE_NAMES[l.chatType] || l.chatType),
+        label ? el("span", { class: "badge where" }, label) : null,
+        el("span", { class: "grow" }), el("span", { class: "muted small" }, fmtWhen(l))),
+      el("span", { class: "card-text" }, who, who ? ": " : null, textWithMarks(l.parts, l.text)),
+      el("span", { class: "card-src" }, avLabel(l.avatar) + " · from " + l.file + " · line " + num(l.line))),
   );
+  markCard(card, current);
+  return card;
+}
+
+// markCard says whether a card is the one being read: on the card, for the
+// glow, and on its button, for a screen reader.
+function markCard(card, on) {
+  for (const e of [card, card.firstElementChild]) e.setAttribute("aria-current", String(on));
 }
 
 function renderResults() {
@@ -2668,8 +2688,8 @@ function renderStep() {
 // markResult moves the glow to the result being read. The cards are not
 // drawn again (v0.99.16), so the list keeps its place and the focus.
 function markResult() {
-  $("results").querySelectorAll(".card").forEach((c, i) => c.setAttribute("aria-current", String(i === state.sel)));
-  for (const c of $("mentions").querySelectorAll(".card")) c.setAttribute("aria-current", String(+c.dataset.line === state.gsel));
+  $("results").querySelectorAll(".card").forEach((c, i) => markCard(c, i === state.sel));
+  for (const c of $("mentions").querySelectorAll(".card")) markCard(c, +c.dataset.line === state.gsel);
   renderStep();
 }
 
@@ -2803,7 +2823,7 @@ function renderPane(at) {
     // pink edge beside the bar.
     const cls = "row" + (l.id === a.id ? " anchor" : "") + (l.kind === "system" ? " system" : "") + (l.mine ? " mine" : "");
     const who = l.kind === "message" && l.speaker
-      ? el("span", { class: "who" + (l.mine ? " mine" : "") }, l.speaker, l.mine ? youSaid() : null) : null;
+      ? nameTag("span", "who" + (l.mine ? " mine" : ""), l, l.speaker) : null;
     box.append(el("div", { class: cls, id: l.id === a.id ? "anchor-row" : null },
       el("span", { class: "t" }, fmtTime(l.time)),
       el("span", { class: "m" }, who, textWithMarks(l.parts, l.text), ...whoButtons(l).flatMap((b) => [" ", b]))));
@@ -2961,6 +2981,7 @@ const FIND_WORDS = Object.freeze({
   inThis: " Press Enter to look for it in the chat you picked.",
   showAll: " Press ✕ in the box above to see them all.",
   by: (name) => "Found by “" + name + "”",
+  plain: (name) => "matches: " + name,
   said: (list, n) => PLACE_NAMES[list] + ": " + (n === 1 ? "1 name matches" : num(n) + " names match"),
   inTag: "Words to find in this chat",
   clearTag: (name) => "Stop searching only in " + name,
@@ -3183,9 +3204,14 @@ const calendarOn = () => !$("view-calendar").hidden;
 // samePick says whether a row is the picked one.
 const samePick = (p) => !!state.pick && state.pick.key === p.key;
 
-// rowTitle is how a row is named: a conference by who was in it, unless
-// the user named it.
-function rowTitle(p) {
+// rowTitle is how a row is named: a friend by the display name their newest
+// message shows (v1.2.9), and a conference by who was in it, unless the user
+// named it.
+const rowTitle = (p) => p.display || rowName(p);
+
+// rowName is a row's own name, which does not change when a friend picks
+// another display name. Every choice of the user's is saved with it.
+function rowName(p) {
   if (p.place !== "conferences" || p.renamed) return p.name;
   const who = (p.people || []).join(", ") + (p.more ? " +" + p.more : "");
   return who ? "Conference: " + who : "Conference";
@@ -3373,6 +3399,20 @@ function initial(p) {
   return /[A-Z]/.test(c) ? c : "#";
 }
 
+// circleLetter is what the circle shows: that letter, or the name's first
+// sign, whole (an emoji is two of a string's places).
+const circleLetter = (p) => initial(p) === "#" ? [...(rowTitle(p) || "?")][0] : initial(p);
+
+// accountOf is the account to show small beside a row's display name: ""
+// where the title is the account already.
+const accountOf = (p) => p.display && p.user && p.user !== p.display ? p.user : "";
+
+// plainLine is the gray "searchable: lara" under a name that is not in
+// plain letters: its whole plain spelling, or the plain name the user added
+// in Also called… (v1.2.10), never a piece of it. It is empty, and so not
+// there, under any other.
+const plainLine = (p) => p.plain ? "searchable: " + p.plain : "";
+
 // circleClass gives each name one of a few circle colours, the same every time.
 function circleClass(key) {
   let h = 0;
@@ -3419,7 +3459,7 @@ function renderPeople(loading) {
     const title = rowTitle(p);
     const sub = fmtShortDay(p.last) + " · " + num(p.lines) + (p.lines === 1 ? " line" : " lines") + (p.tail ? " · " + p.tail : "");
     // Every avatar's nearby chat has the same log name, so it says nothing.
-    const raw = p.place === "nearby" ? [] : (p.raw || []).filter((r) => r !== title);
+    const raw = p.place === "nearby" ? [] : (p.raw || []).filter((r) => r !== rowName(p));
     const tags = [];
     // The row's hint, only where there is something to say: what its small
     // tags mean, then its log names.
@@ -3436,10 +3476,16 @@ function renderPeople(loading) {
       tabindex: picked || (!state.pick && !focusable) ? "0" : "-1",
       onclick: () => { if (quick.on) pickFound(p); else pickRow(p); },
     }, p.picture ? el("img", { class: "circle pic", src: picURL(p.picture), alt: "" })
-      : el("span", { class: circleClass(p.key), "aria-hidden": "true" }, initial(p) === "#" ? (title || "?").charAt(0) : initial(p)),
-    el("span", { class: "grow" }, el("span", { class: "person-name" }, title, ...tags), el("span", { class: "person-sub" }, sub),
+      : el("span", { class: circleClass(p.key), "aria-hidden": "true" }, circleLetter(p)),
+    el("span", { class: "grow" }, el("span", { class: "person-name" }, el("bdi", {}, title), ...tags),
+      // The account under a display name (v1.2.9): it never changes, and
+      // tells two friends with the same display name apart.
+      accountOf(p) ? el("span", { class: "person-sub person-user" }, accountOf(p)) : null,
+      el("span", { class: "person-sub" }, sub),
       // Found by a name the row does not show (v0.99.9): say which.
-      p.foundBy ? el("span", { class: "person-sub person-by" }, FIND_WORDS.by(p.foundBy)) : null));
+      p.foundBy ? el("span", { class: "person-sub person-by" }, FIND_WORDS.by(p.foundBy)) : null,
+      // Found by typing a name in other letters plainly: say how it is read.
+      p.matches ? el("span", { class: "plain-name" }, FIND_WORDS.plain(p.matches)) : null));
     const more = el("button", {
       type: "button", class: "row-more", "aria-haspopup": "menu", "aria-label": "Options for " + title, tabindex: "-1",
       onclick: (e) => { e.stopPropagation(); openRowMenu(p, more); },
@@ -3540,7 +3586,6 @@ function setPick(p) {
   state.pick = p;
   state.everywhere = false;
   state.months = [];
-  state.friend = null;
   renderPick();
   markPicked();
   // Nothing left to search for: the chat, or the list, not every line.
@@ -3633,11 +3678,24 @@ function renderRight() {
   }
 }
 
-// ---------- "Also called…": a friend's nicknames (v0.11.4) ----------
+// ---------- "Also called…": names to find a friend by (v0.11.4) ----------
 
-// The box lists the picked friend's nicknames, adds and removes them, and
-// holds the "Don't match first name" switch. Each change is a decision in
-// Change History, like Move to... or Split off.
+// The box lists the names the user gave the picked friend, adds and removes
+// them, and holds the "Don't match first name" switch. Each change is a
+// decision in Change History, like Move to... or Split off. Since v1.2.10
+// the names find the friend in the lists and with from: too, and a list
+// under the field offers the friend's own names (never anybody else's);
+// what is typed can always be added as it is.
+
+// AKA is the box's list: the names offered, those that match what is typed,
+// and the one the arrow keys are on (-1 for none).
+const AKA = { all: [], now: [], at: -1 };
+const AKA_WORDS = Object.freeze({
+  title: (name) => "Other names for " + name,
+  none: "No names added yet.",
+  short: "too short to look for in what people say",
+  removeLabel: (name) => "Remove " + name,
+});
 
 // openAka opens the box for row p (from the ⋯ menu), or for the picked
 // friend (the two "Also called…" shortcut links).
@@ -3646,6 +3704,8 @@ function openAka(p) {
   if (!row || row.place !== "friends") return;
   state.akaRow = row;
   $("aka-new").value = "";
+  AKA.all = [];
+  closeOffer();
   $("aka").showModal();
   loadAka();
   $("aka-new").focus();
@@ -3662,20 +3722,31 @@ function akaRow() {
 async function loadAka() {
   const pk = akaRow();
   if (!pk) return;
-  $("aka-title").textContent = "Names Everywhere looks for: " + rowTitle(pk);
+  $("aka-title").textContent = AKA_WORDS.title(rowTitle(pk));
   let res;
-  try { res = await api("/api/mentions", { row: pk.key }); } catch (e) {
+  try { res = await api("/api/mentions", { row: pk.key, suggest: "1" }); } catch (e) {
     $("aka-list").replaceChildren(el("li", { class: "note" }, e.message));
     return;
   }
   const list = $("aka-list");
   list.replaceChildren();
   for (const n of res.nicknames) {
+    const short = (n.match(/[\p{L}\p{N}]/gu) || []).length < 3;
     list.append(el("li", { class: "inbox-entry" },
-      el("span", { class: "grow" }, n),
-      el("button", { type: "button", class: "ghost pill small-btn", onclick: () => decide({ action: "unnickname", key: pk.key, name: rowTitle(pk), to: n }) }, "Remove")));
+      el("span", { class: "grow" }, el("bdi", {}, n), short ? el("span", { class: "muted small" }, " · " + AKA_WORDS.short) : null),
+      el("button", { type: "button", class: "ghost pill small-btn", "aria-label": AKA_WORDS.removeLabel(n), onclick: async () => {
+        if (await decide({ action: "unnickname", key: pk.key, name: rowName(pk), to: n })) $("aka-new").focus();
+      } }, "Remove")));
   }
-  if (!res.nicknames.length) list.append(el("li", { class: "muted small" }, "No nicknames yet."));
+  if (!res.nicknames.length) list.append(el("li", { class: "muted small" }, AKA_WORDS.none));
+  AKA.all = res.suggest || [];
+  if (!$("aka-offer").hidden) drawOffer();
+  // The gray line in the chat and on the profile, as it is now.
+  for (const r of [state.pick, state.profileRow]) {
+    if (r && r.key === pk.key) { r.plain = res.plain; r.noPlain = res.noPlain; }
+  }
+  if (state.pick && state.pick.key === pk.key) showPlain("conv", state.pick);
+  if (state.profileRow && state.profileRow.key === pk.key) showPlain("profile", state.profileRow);
   const first = res.firstName;
   $("aka-first").disabled = !first;
   $("aka-first").checked = !!res.noFirst;
@@ -3684,12 +3755,70 @@ async function loadAka() {
     : "Their first name is shorter than three letters, so Everywhere does not look for it.";
 }
 
-async function addAka(e) {
-  e.preventDefault();
-  const v = $("aka-new").value.trim();
+// showPlain fills the gray line under a friend's name, or the quiet link in
+// its place where the name has no plain spelling yet.
+function showPlain(where, p) {
+  $(where + "-plain").textContent = plainLine(p);
+  $(where + "-add-plain").hidden = !p.noPlain;
+}
+
+const offerFold = (x) => (x || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// drawOffer shows the friend's names that hold what is typed.
+function drawOffer() {
+  const typed = offerFold($("aka-new").value.trim());
+  AKA.now = AKA.all.filter((n) => offerFold(n).includes(typed));
+  AKA.at = Math.min(AKA.at, AKA.now.length - 1);
+  const box = $("aka-offer"), field = $("aka-new");
+  box.replaceChildren(...AKA.now.map((n, i) => el("li", { id: "aka-offer-" + i, role: "option", "aria-selected": String(i === AKA.at),
+    onmousedown: (e) => e.preventDefault(), onclick: () => addName(n) }, el("bdi", {}, n))));
+  box.hidden = !AKA.now.length;
+  field.setAttribute("aria-expanded", String(!box.hidden));
+  if (AKA.at >= 0) {
+    field.setAttribute("aria-activedescendant", "aka-offer-" + AKA.at);
+    box.children[AKA.at].scrollIntoView({ block: "nearest" });
+  } else field.removeAttribute("aria-activedescendant");
+}
+
+function closeOffer() {
+  AKA.at = -1;
+  $("aka-offer").hidden = true;
+  $("aka-new").setAttribute("aria-expanded", "false");
+  $("aka-new").removeAttribute("aria-activedescendant");
+}
+
+// offerKeys: the arrow keys go through the list, Enter adds the one they
+// are on (or what is typed), Escape closes the list before the box.
+function offerKeys(e) {
+  const open = !$("aka-offer").hidden;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!open) { AKA.at = -1; drawOffer(); }
+    const n = AKA.now.length;
+    if (!n) return;
+    AKA.at = e.key === "ArrowDown" ? (AKA.at + 1) % n : (AKA.at <= 0 ? n : AKA.at) - 1;
+    drawOffer();
+  } else if (e.key === "Escape" && open) {
+    e.preventDefault();
+    e.stopPropagation();
+    closeOffer();
+  } else if (e.key === "Enter" && open && AKA.at >= 0) {
+    e.preventDefault();
+    addName(AKA.now[AKA.at]);
+  }
+}
+
+async function addName(name) {
   const pk = akaRow();
-  if (!v || !pk) return;
-  if (await decide({ action: "nickname", key: pk.key, name: rowTitle(pk), to: v })) $("aka-new").value = "";
+  if (!name || !pk) return;
+  closeOffer();
+  if (await decide({ action: "nickname", key: pk.key, name: rowName(pk), to: name })) $("aka-new").value = "";
+  $("aka-new").focus();
+}
+
+function addAka(e) {
+  e.preventDefault();
+  addName($("aka-new").value.trim());
 }
 
 function wireAka() {
@@ -3698,9 +3827,14 @@ function wireAka() {
   $("conv-menu").addEventListener("click", () => { if (state.pick) openRowMenu(state.pick, $("conv-menu")); });
   $("aka-close").addEventListener("click", () => $("aka").close());
   $("aka-form").addEventListener("submit", addAka);
+  $("aka-new").addEventListener("input", () => { AKA.at = -1; if ($("aka-new").value.trim()) drawOffer(); else closeOffer(); });
+  $("aka-new").addEventListener("keydown", offerKeys);
+  $("aka-new").addEventListener("blur", closeOffer);
+  $("conv-add-plain").addEventListener("click", () => openAka());
+  $("profile-add-plain").addEventListener("click", () => openAka(state.profileRow));
   $("aka-first").addEventListener("change", () => {
     const pk = akaRow();
-    if (pk) decide({ action: "nofirst", key: pk.key, name: rowTitle(pk), to: $("aka-first").checked ? "on" : "" });
+    if (pk) decide({ action: "nofirst", key: pk.key, name: rowName(pk), to: $("aka-first").checked ? "on" : "" });
   });
   $("aka").addEventListener("close", () => { state.akaRow = null; });
 }
@@ -3817,9 +3951,11 @@ function showNotice(title, text) {
 }
 
 // A small menu of buttons next to a row (or where the right-click was).
+// label names it for a screen reader, where it is not a row's.
 let menuFor = null;
-function openMenu(items, anchor, at) {
+function openMenu(items, anchor, at, label) {
   const m = $("rowmenu");
+  m.setAttribute("aria-label", label || "Row options");
   // Inside an open window the menu goes into it, or it would be behind it
   // (v0.99.6: Change History's Edit, the profile picture).
   (anchor.closest("dialog[open]") || document.body).append(m);
@@ -3832,12 +3968,18 @@ function openMenu(items, anchor, at) {
     m.append(el("div", { class: "rowmenu-row", role: "none" }, opt, dot));
   }
   m.hidden = false;
-  const r = anchor.getBoundingClientRect();
-  const x = at ? at.clientX : r.right - m.offsetWidth;
-  const y = at ? at.clientY : r.bottom + 4;
-  m.style.left = Math.max(8, Math.min(window.innerWidth - m.offsetWidth - 8, x)) + "px";
-  m.style.top = Math.max(8, Math.min(window.innerHeight - m.offsetHeight - 8, y)) + "px";
+  // Measured as on the screen, and set in the page's own pixels: a bigger
+  // text size zooms the page.
+  const r = anchor.getBoundingClientRect(), box = m.getBoundingClientRect(), zoom = box.width / m.offsetWidth || 1;
+  const x = at ? at.clientX : r.right - box.width;
+  let y = at ? at.clientY : r.bottom + 4;
+  // A name's menu that does not fit under it opens above it, so it never
+  // covers the name it is for.
+  if (at && at.above && y + box.height + 8 > window.innerHeight && at.above - box.height >= 8) y = at.above - box.height;
+  m.style.left = Math.max(8, Math.min(window.innerWidth - box.width - 8, x)) / zoom + "px";
+  m.style.top = Math.max(8, Math.min(window.innerHeight - box.height - 8, y)) / zoom + "px";
   menuFor = anchor;
+  if (label) anchor.setAttribute("aria-expanded", "true");
   const first = m.querySelector("button");
   if (first) first.focus();
 }
@@ -3847,6 +3989,7 @@ function closeMenu() {
   if (m.hidden) return;
   if (tipFor && m.contains(tipFor)) hideTip();
   m.hidden = true;
+  if (menuFor && menuFor.hasAttribute("aria-expanded")) menuFor.setAttribute("aria-expanded", "false");
   if (menuFor && document.contains(menuFor)) menuFor.focus({ preventScroll: true });
   menuFor = null;
 }
@@ -3883,7 +4026,7 @@ const MENU_TIPS = Object.freeze({
   mergeGroup: "Join this chat with another one, when the same group shows up twice. You can unmerge later.",
   unmerge: "Split these back into separate chats.",
   names: "See the names joined in this row, or split one off.",
-  aka: "Add nicknames, so Keepsake also finds mentions of this friend by them.",
+  aka: "Add names you call this friend, or a plain spelling of a fancy name (for example lara). Keepsake finds them by these in your lists and searches, and where a chat mentions them. Short names match more. Your chat logs are never changed, and you can take a name off again any time.",
   name: "Give this conference a name of your own. Only what Keepsake shows changes.",
   unname: "Take your own name off, and show who was there again.",
   why: "Shows why Keepsake put this chat in this list.",
@@ -3892,7 +4035,88 @@ const MENU_TIPS = Object.freeze({
   showHidden: "See the chats you hid from your lists. A row's ⋯ menu puts it back.",
   picture: "Choose a picture from this computer. Keepsake keeps a small copy; your own file is not changed.",
   noPicture: "Take the picture off this profile. You can undo it in Change History.",
+  said: "Find the lines by this person in any chat.",
+  copyName: "Copy the name as it is written here.",
 });
+
+// ---------- a name on a chat line (v1.2.9) ----------
+
+// nameTag is the name of who wrote a line, which opens a small menu: with a
+// click, or with Enter or Space. It is the same in the results, the reading
+// pane, a chat and the nearby chat window. you adds "(you)" for a screen
+// reader, where the name does not say so. It is not a <button>, so the name
+// can still be marked and copied with the lines around it. A line nobody
+// wrote has a name to read only.
+function nameTag(tag, cls, l, text, you = !!l.mine) {
+  const words = [text, you ? youSaid() : null];
+  if (!l.speaker || l.kind === "system") return el(tag, { class: cls }, ...words);
+  const open = (e) => openNameMenu(l, e.currentTarget);
+  return el(tag, {
+    class: cls + " name-tag", role: "button", tabindex: "0", "aria-haspopup": "menu", "aria-expanded": "false",
+    onclick: (e) => { if (!String(getSelection())) open(e); }, // not at the end of marking text
+    onkeydown: (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); open(e); } },
+  }, ...words);
+}
+
+let nameSeq = 0;
+async function openNameMenu(l, tag) {
+  const seq = ++nameSeq;
+  let who = { row: null, from: l.speaker };
+  try { who = await api("/api/whois", { name: l.speaker, avatar: state.avatar }); } catch { /* the menu without what needs the friend */ }
+  if (seq !== nameSeq || !tag.isConnected) return; // another name, or the lines were drawn again
+  const r = tag.getBoundingClientRect();
+  openMenu(nameMenuItems(l, who), tag, { clientX: r.left, clientY: r.bottom + 4, above: r.top - 4 }, "Options for " + l.speaker);
+}
+
+// nameMenuItems are the menu's entries, from the top. who.row is the one
+// friend the name is for certain, or null: a group member without a private
+// chat, or the user, has no page to see.
+function nameMenuItems(l, who) {
+  const items = [], friend = who.row, from = fromWords(who.from);
+  if (friend) items.push({ text: "See profile", tip: MENU_TIPS.profile, run: () => leaveProfile(() => openProfile(friend)) });
+  if (from) items.push({ text: "Search what they said", tip: MENU_TIPS.said, run: () => leaveProfile(() => searchSaid(from)) });
+  if (friend) items.push({ text: "Also called…", tip: MENU_TIPS.aka, run: () => openAka(friend) });
+  items.push({ text: "Copy name", tip: MENU_TIPS.copyName, run: () => copyText(l.speaker) });
+  return items;
+}
+
+// fromWords is from: with a name, as it is typed in the search box. Quotes
+// can't be searched for, so of a name with some in it the longest part is.
+function fromWords(name) {
+  const part = (name || "").split(/["“”]/).map((x) => x.trim()).reduce((a, b) => b.length > a.length ? b : a, "");
+  return !part ? "" : "from:" + (/[\s()]/.test(part) ? '"' + part + '"' : part);
+}
+
+// searchSaid looks for everything a person said, in every chat: words,
+// filters and a chat picked before go first, and the avatar chosen stays.
+function searchSaid(from) {
+  for (const d of document.querySelectorAll("dialog[open]")) d.close();
+  if ($("view-search").hidden) { location.hash = "#search"; showView(); }
+  resetSearch();
+  if (state.pick) setPick(null);
+  $("q").value = from;
+  searchOrClear(true);
+  $("q").focus();
+}
+
+// copyText puts text on the clipboard, the older way where the new one is
+// not allowed. It says whether it did.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const from = document.activeElement, box = el("textarea", { class: "visually-hidden", readonly: "" });
+    box.value = text;
+    (from && from.closest("dialog[open]") || document.body).append(box);
+    box.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { /* not copied */ }
+    box.remove();
+    if (from) from.focus({ preventScroll: true }); // the hidden box took it
+    return ok;
+  }
+}
 
 // openRowMenu shows a row's choices: every per-row action lives here
 // (v0.12.0), in one order, for the list's ⋯ button, a right-click and the
@@ -3910,19 +4134,19 @@ function openRowMenu(p, anchor, at) {
 function rowMenuItems(p) {
   const items = [{ label: "Move to…" }];
   for (const place of ["friends", "conferences", "groups", "system"]) {
-    if (p.place !== place) items.push({ text: PLACE_NAMES[place], tip: MENU_TIPS[place], run: () => decide({ action: "move", key: p.key, name: rowTitle(p), to: place }) });
+    if (p.place !== place) items.push({ text: PLACE_NAMES[place], tip: MENU_TIPS[place], run: () => decide({ action: "move", key: p.key, name: rowName(p), to: place }) });
   }
-  if (p.chosen) items.push({ text: "Back to automatic (" + PLACE_NAMES[p.auto] + ")", tip: MENU_TIPS.auto, run: () => decide({ action: "move", key: p.key, name: rowTitle(p), to: "auto" }) });
-  if (p.place !== "hidden") items.push({ text: "Hide from lists", tip: MENU_TIPS.hidden, run: () => decide({ action: "move", key: p.key, name: rowTitle(p), to: "hidden" }) });
+  if (p.chosen) items.push({ text: "Back to automatic (" + PLACE_NAMES[p.auto] + ")", tip: MENU_TIPS.auto, run: () => decide({ action: "move", key: p.key, name: rowName(p), to: "auto" }) });
+  if (p.place !== "hidden") items.push({ text: "Hide from lists", tip: MENU_TIPS.hidden, run: () => decide({ action: "move", key: p.key, name: rowName(p), to: "hidden" }) });
   if (p.place === "friends") items.push({ text: "Show profile", tip: MENU_TIPS.profile, run: () => openProfile(p) });
   items.push({ label: "More" });
-  if (p.place !== "conferences") items.push({ text: "Merge into…", tip: p.place === "groups" ? MENU_TIPS.mergeGroup : MENU_TIPS.merge, run: () => openMerge(p, (into) => decide({ action: "merge", key: p.key, name: rowTitle(p), to: into.key, toName: rowTitle(into) })) });
-  if ((p.merged || []).length) items.push({ text: "Unmerge (" + p.merged.map((m) => m.name).join(", ") + ")", tip: MENU_TIPS.unmerge, run: () => decide({ action: "unmerge", key: p.key, name: rowTitle(p) }) });
+  if (p.place !== "conferences") items.push({ text: "Merge into…", tip: p.place === "groups" ? MENU_TIPS.mergeGroup : MENU_TIPS.merge, run: () => openMerge(p, (into) => decide({ action: "merge", key: p.key, name: rowName(p), to: into.key, toName: rowName(into) })) });
+  if ((p.merged || []).length) items.push({ text: "Unmerge (" + p.merged.map((m) => m.name).join(", ") + ")", tip: MENU_TIPS.unmerge, run: () => decide({ action: "unmerge", key: p.key, name: rowName(p) }) });
   if ((p.names || []).length > 1 && p.place !== "conferences") items.push({ text: "Names in this row…", tip: MENU_TIPS.names, run: () => openNames(p) });
   if (p.place === "friends") items.push({ text: "Also called…", tip: MENU_TIPS.aka, run: () => openAka(p) });
   if (p.place === "conferences") {
     items.push({ text: p.renamed ? "Rename…" : "Give it a name…", tip: MENU_TIPS.name, run: () => askName(p) });
-    if (p.renamed) items.push({ text: "Use who was there as its name", tip: MENU_TIPS.unname, run: () => decide({ action: "rename", key: p.key, name: rowTitle(p), to: "" }) });
+    if (p.renamed) items.push({ text: "Use who was there as its name", tip: MENU_TIPS.unname, run: () => decide({ action: "rename", key: p.key, name: rowName(p), to: "" }) });
   }
   items.push({ text: "Why is this here?", tip: MENU_TIPS.why, run: () => openWhy(p) });
   items.push({ text: "Change History…", tip: MENU_TIPS.history, run: openInbox });
@@ -3952,7 +4176,7 @@ function ask(title, text, value, done, maxLength) {
 
 function askName(p) {
   ask("Name this conference", "A name of your own, such as what the chat was about. It is kept in Change History; leave it empty to show who was there again.",
-    p.renamed ? p.name : "", (v) => decide({ action: "rename", key: p.key, name: rowTitle(p), to: v }));
+    p.renamed ? p.name : "", (v) => decide({ action: "rename", key: p.key, name: rowName(p), to: v }));
 }
 
 // openMerge lets the user pick the row p joins: any person, group,
@@ -3966,10 +4190,10 @@ async function openMerge(p, done, text) {
     const f = fold($("merge-filter").value.trim());
     const list = $("merge-list");
     list.replaceChildren();
-    for (const r of rows.filter((r) => !f || fold(rowTitle(r)).includes(f) || r.fold.includes(f)).slice(0, 200)) {
+    for (const r of rows.filter((r) => !f || [rowTitle(r), rowName(r), r.fold, r.plain, ...(r.nicknames || [])].some((n) => fold(n).includes(f))).slice(0, 200)) {
       list.append(el("li", {}, el("button", {
         type: "button", onclick: () => { $("merge").close(); done(r); },
-      }, el("span", {}, rowTitle(r)), el("span", { class: "muted small" }, PLACE_NAMES[r.place] + " · " + num(r.lines) + (r.lines === 1 ? " line" : " lines")))));
+      }, el("span", {}, el("bdi", {}, rowTitle(r))), el("span", { class: "muted small" }, (accountOf(r) ? accountOf(r) + " · " : "") + PLACE_NAMES[r.place] + " · " + num(r.lines) + (r.lines === 1 ? " line" : " lines")))));
     }
     if (!list.firstChild) list.append(el("li", { class: "muted small" }, "No row matches."));
   };
@@ -4030,7 +4254,7 @@ async function renderNames() {
 }
 
 async function splitOff(row, n) {
-  if (await decide({ action: "split", key: row.key, name: rowTitle(row), to: n.key })) {
+  if (await decide({ action: "split", key: row.key, name: rowName(row), to: n.key })) {
     // The box stays open on the row it came from, with one name fewer.
     if ((row.names || []).length <= 2) $("names").close();
     else await renderNames();
@@ -4093,7 +4317,7 @@ function describe(e) {
       ? "Said yes: chats ending in “-" + e.to + "” are copies from another computer"
       : "Added “" + e.to + "” to copies from another computer";
     case "split": return "Split “" + (e.name || e.key) + "” off from “" + (e.toName || e.from) + "”: a row of its own";
-    case "nickname": return e.to && e.from ? "Now shows the nickname “" + e.from + "” as “" + e.to + "” for " + n : e.to ? "Added the nickname “" + e.to + "” for " + n : "Removed the nickname “" + e.from + "” for " + n;
+    case "nickname": return e.to && e.from ? "Now shows the name “" + e.from + "” as “" + e.to + "” for " + n : e.to ? "Added the name “" + e.to + "” (Also called…) for " + n : "Removed the name “" + e.from + "” (Also called…) for " + n;
     case "nofirst": return e.to ? "Everywhere stopped looking for " + n + "'s first name" : "Everywhere looks for " + n + "'s first name again";
     case "agentname": return "Said who someone is whose name was not saved: “" + e.to + "”";
     case "ownname": return OWN_NAMES.history(e);
@@ -4310,7 +4534,7 @@ function editEntry(e, anchor) {
     }
     openMenu(items, anchor);
   } else if (e.kind === "merge") {
-    openMerge({ key: e.key, name: e.name, place: "friends" }, (into) => decide({ action: "edit", id: e.id, to: into.key, toName: rowTitle(into) }));
+    openMerge({ key: e.key, name: e.name, place: "friends" }, (into) => decide({ action: "edit", id: e.id, to: into.key, toName: rowName(into) }));
   } else if (e.kind === "rename") {
     ask("Change the conference's name", "Leave it empty to show who was there again.", e.to, (v) => decide({ action: "edit", id: e.id, to: v }));
   }
@@ -4607,7 +4831,7 @@ function wireRules() {
   for (const id of ["rule-match", "rule-type", "rule-do"]) $(id).addEventListener("change", ruleFormChanged);
   for (const id of ["rule-text", "rule-title"]) $(id).addEventListener("input", ruleFormChanged);
   $("rule-pick").addEventListener("click", () => openMerge({ key: "", name: "" }, (into) => {
-    ruleInto = { key: into.key, name: rowTitle(into) };
+    ruleInto = { key: into.key, name: rowName(into) };
     ruleFormChanged();
   }, "Pick the person or group the chats this rule finds go into."));
   $("rule-form").addEventListener("submit", (e) => { e.preventDefault(); if (!$("rule-save").disabled) saveRuleEdit(); });
@@ -4913,9 +5137,11 @@ function openProfile(p) {
   if (!row || row.place !== "friends") return;
   state.profileRow = row;
   const name = rowTitle(row);
-  $("profile-title").textContent = name;
+  $("profile-title").replaceChildren(el("bdi", {}, name));
+  $("profile-user").textContent = accountOf(row);
+  showPlain("profile", row);
   // The picture slot: the friend's picture, or the first letter in a ring.
-  $("profile-initial").textContent = (Array.from(name.trim())[0] || "?").toUpperCase();
+  $("profile-initial").textContent = circleLetter(row).toUpperCase();
   showProfilePic(row.picture || "");
   resetMine(row);
   state.profileAnswer = null;
@@ -5090,7 +5316,34 @@ function renderProfile(v) {
   }
   const facts = moreFacts(t, who, unsure);
   if (facts.children.length) box.append(pfCard("More numbers", "The small print", facts));
+  if (v.known.length) box.prepend(knownCard(v.known));
   renderCoverage(v);
+}
+
+const KNOWN_FIRST = 5; // names shown before "Show all"
+
+// knownCard lists the display names the logs show for the friend (v1.2.9),
+// newest first, each with the first and last day it was seen. The account
+// is beside a name only where the row holds more than one.
+function knownCard(known) {
+  const several = new Set(known.map((n) => n.user.toLowerCase())).size > 1;
+  const when = (n) => !n.first ? "no date in your logs" : n.first === n.last ? "seen " + fmtDay(n.first) : "first seen " + fmtDay(n.first) + " · last seen " + fmtDay(n.last);
+  const list = el("ul", { class: "known-names" }, ...known.map((n, i) => {
+    const li = el("li", {}, el("bdi", { class: "known-name" }, n.name),
+      several ? el("span", { class: "known-user" }, n.user) : null, el("span", { class: "known-when" }, when(n)));
+    li.hidden = i >= KNOWN_FIRST;
+    return li;
+  }));
+  const more = known.length <= KNOWN_FIRST ? null : el("button", {
+    type: "button", class: "link", "aria-expanded": "false",
+    onclick: () => {
+      const open = more.getAttribute("aria-expanded") !== "true";
+      more.setAttribute("aria-expanded", String(open));
+      more.textContent = open ? "Show the latest " + KNOWN_FIRST : "Show all " + num(known.length);
+      [...list.children].forEach((li, i) => { li.hidden = !open && i >= KNOWN_FIRST; });
+    },
+  }, "Show all " + num(known.length));
+  return pfCard("Names", "Known display names", list, more);
 }
 
 // profileTiles are the four big numbers. A tile with nothing true to say
@@ -5942,7 +6195,7 @@ function convNewLines() {
 async function loadMonths(seq) {
   try {
     const r = await api("/api/conversation/months", { ...pickParams(), avatar: state.avatar });
-    if (state.conv && state.conv.seq === seq) { state.months = r.months || []; state.friend = r.friend || null; renderConvHead(); }
+    if (state.conv && state.conv.seq === seq) { state.months = r.months || []; renderConvHead(); }
   } catch (e) { /* the head just leaves out the date range */ }
 }
 
@@ -5952,15 +6205,16 @@ function fmtMonth(m) {
 }
 
 // friendTitle writes a friend's chat title as the names on the messages
-// (v0.99.8): the display name of their newest message, then the user name
-// smaller in brackets, on one line whatever is in it. A chat with no such
-// message, a chat in another tab and a name the user chose keep rowTitle.
+// (v0.99.8): the display name of their newest message, as in the list, then
+// the account smaller in brackets, on one line whatever is in it. Under it,
+// for a name in other letters, is how to type it (v1.2.9). A row with no
+// display name has its title alone.
 function friendTitle(p) {
-  const h = $("conv-name"), f = state.friend;
-  const on = !!(f && f.name && f.user) && !p.renamed && (p.place === "friends" || p.place === "hidden");
+  const h = $("conv-name"), on = !!p.display;
+  showPlain("conv", p);
   h.classList.toggle("conv-friend", on);
   if (!on) { h.textContent = rowTitle(p); return; }
-  h.replaceChildren(el("bdi", { class: "conv-display" }, f.name), " ", el("span", { class: "conv-user" }, "(" + f.user + ")"));
+  h.replaceChildren(el("bdi", { class: "conv-display" }, p.display), " ", accountOf(p) ? el("span", { class: "conv-user" }, "(" + p.user + ")") : "");
 }
 
 // renderConvHead writes the conversation's title and where it is from.
@@ -5968,7 +6222,7 @@ function renderConvHead() {
   const p = state.pick;
   if (!p) return;
   friendTitle(p);
-  $("conv-circle").replaceChildren(p.picture ? el("img", { src: picURL(p.picture), alt: "" }) : initial(p) === "#" ? (rowTitle(p) || "?").charAt(0) : initial(p));
+  $("conv-circle").replaceChildren(p.picture ? el("img", { src: picURL(p.picture), alt: "" }) : circleLetter(p));
   $("conv-circle").className = "circle big them" + (p.picture ? " pic" : "");
   const avs = state.avatar ? [state.avatar] : p.avatars || [];
   const kind = { friends: "Your chat", conferences: "Conference", groups: "Group chat", nearby: "Nearby chat", hidden: "Hidden chat" }[p.place] || "Your chat";
@@ -5979,7 +6233,7 @@ function renderConvHead() {
     const last = fmtShortDay(p.last);
     bits.push(fmtMonth(dated[0].month) + " to " + (last === "Today" ? "today" : last));
   }
-  if ((p.raw || []).length > 1 || p.place !== "nearby" && (p.raw || [p.name])[0] !== rowTitle(p)) bits.push("log names: " + p.raw.join(", "));
+  if ((p.raw || []).length > 1 || p.place !== "nearby" && (p.raw || [p.name])[0] !== rowName(p)) bits.push("log names: " + p.raw.join(", "));
   $("conv-meta").textContent = bits.join(" · ");
   $("conv-jump").disabled = state.months.length < 2;
   $("conv-aka").hidden = p.place !== "friends";
@@ -6023,11 +6277,11 @@ function renderConv() {
       const who = l.kind === "system" ? "" : me ? "You" : l.speaker || "";
       group = el("div", { class: "msg-main" },
         el("div", { class: "msg-head" },
-          who ? el("b", { class: "msg-who" + (me ? " self" : "") + (mine ? " mine" : "") }, who, mine && !me ? youSaid() : null) : null,
+          who ? nameTag("b", "msg-who" + (me ? " self" : "") + (mine ? " mine" : ""), l, who, mine && !me) : null,
           el("span", { class: "msg-time" }, fmtTime(l.time) || (l.dateSource === "inferred" ? "time unknown" : "")),
           tags ? el("span", { class: "av-tag" }, avLabel(l.avatar)) : null,
           sources ? el("span", { class: "av-tag" }, l.chat) : null));
-      const letter = (who || "·").normalize("NFD").charAt(0).toUpperCase();
+      const letter = [...(who || "·").normalize("NFKD")][0].toUpperCase();
       frag.append(el("div", { class: "msg" + (me ? " self" : "") + (mine ? " mine" : "") },
         el("span", { class: "circle " + (me ? "self" : "them"), "aria-hidden": "true" }, letter), group));
     }
@@ -6359,7 +6613,7 @@ function exportChat() {
     title: "Export this chat",
     what: rowTitle(pk) + (state.avatar ? "" : " · all my avatars"),
     scopes: [{ id: "conversation", label: "The whole chat", range: true, narrow: "pick From and To dates",
-      params: () => ({ scope: "conversation", ...pickParams(), avatar: state.avatar, name: rowTitle(pk) }) }],
+      params: () => ({ scope: "conversation", ...pickParams(), avatar: state.avatar, name: rowName(pk) }) }],
   });
 }
 

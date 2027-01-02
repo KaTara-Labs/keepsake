@@ -56,6 +56,9 @@ func (a *App) startJob(job string, steps int, note string) (context.Context, *pr
 	if a.running {
 		return nil, nil, a.busy()
 	}
+	if a.waits() {
+		return nil, nil, ErrAsk
+	}
 	if a.debug.running {
 		return nil, nil, errDebugBusy
 	}
@@ -132,8 +135,11 @@ func stoppedWord(stopped bool) string {
 func (a *App) StartBackup(auto bool) error {
 	a.mu.Lock()
 	cfg := a.cfg
-	if a.running || a.closing {
+	if a.running || a.closing || a.waits() {
 		err := a.busy()
+		if a.waits() {
+			err = ErrAsk
+		}
 		if a.closing {
 			err = ErrClosing
 		}
@@ -236,7 +242,7 @@ func (a *App) backupDue(now time.Time) bool {
 	defer a.mu.Unlock()
 	s := a.cfg.Settings
 	every := s.BackupInterval()
-	if every == 0 || s.BackupDir == "" || a.running || a.closing || a.hold > 0 {
+	if every == 0 || s.BackupDir == "" || a.running || a.closing || a.hold > 0 || a.waits() {
 		return false
 	}
 	if !a.backupTried.IsZero() && now.Sub(a.backupTried) < retryAutoBackup {

@@ -1624,7 +1624,7 @@ function cleanupResult(r) {
 const DANGER = {
   settings: {
     title: "Reset settings?",
-    what: "Every choice in Settings goes back to its default: chat log folders, backup folder, drop-off folder (the parcel drop is off again; the parcels stay), checking for new chats by itself, look, size levels, the rezday banner (back on), the search filters (folded again), Firestorm's own folder for Travel (back to the usual one) and which notifications the bell has shown. Your archive, your search index, your sorting decisions (Change History: rows you moved, hid, merged or named, and friends' nicknames), your friends' pictures and notes and your trips stay exactly as they are.",
+    what: "Every choice in Settings goes back to its default: chat log folders, backup folder, drop-off folder (the parcel drop is off again; the parcels stay), checking for new chats by itself, look, size levels, the rezday banner (back on), the search filters (folded again), Firestorm's own folder for Travel (back to the usual one) and which notifications the bell has shown. Your archive, your search index, your sorting decisions (Change History: rows you moved, hid, merged or named, and the names you gave friends in Also called…), your friends' pictures and notes and your trips stay exactly as they are.",
     button: "Reset settings",
   },
   index: {
@@ -1634,7 +1634,7 @@ const DANGER = {
   },
   everything: {
     title: "Delete everything?",
-    what: "This computer's archive (every chat line Keepsake copied on it, and the chats imported on this computer), your sorting decisions (Change History, nicknames included), your friends' pictures and notes (profiles.json and the pictures folder), your trips with their notes and pictures (travel.json), the search index, the settings and the computer ID are deleted. Keepsake then starts again as on its first launch, and copies nothing until you press Check for new chats. If Firestorm no longer has some old chats, they will be gone for good.",
+    what: "This computer's archive (every chat line Keepsake copied on it, and the chats imported on this computer), your sorting decisions (Change History, with the names from Also called…), your friends' pictures and notes (profiles.json and the pictures folder), your trips with their notes and pictures (travel.json), the search index, the settings and the computer ID are deleted. Keepsake then starts again as on its first launch, and copies nothing until you press Check for new chats. If Firestorm no longer has some old chats, they will be gone for good.",
     button: "Delete everything",
   },
 };
@@ -1829,8 +1829,11 @@ async function savePrefs(theme, text) {
 async function rebuild() {
   const ok = await confirmBox("Rebuild the search index?",
     [$("rebuild-time").textContent,
-      "Keepsake throws away the search index and builds a new one from your archive. Your archive and your original chat logs are not touched.",
-      "Until it finishes, searches may miss some lines. Stop is safe: the next launch carries on."],
+      ...(state.status && state.status.oldIndex
+        ? ["Keepsake builds a new search index from your archive, and keeps the old one until the new one is ready. Your archive and your original chat logs are not touched.",
+          "Searches work as they do now until it finishes. Cancel is safe: the old search index stays."]
+        : ["Keepsake throws away the search index and builds a new one from your archive. Your archive and your original chat logs are not touched.",
+          "Until it finishes, searches may miss some lines. Stop is safe: the next launch carries on."])],
     "Rebuild now");
   if (!ok) return;
   const waiting = busyNote("the rebuild");
@@ -2699,6 +2702,9 @@ function wireSettings() {
     if (st.job.job === "reset") resetResult(st.job);
     if (st.job.job === "rebuild") {
       message(st.job.ok ? "The search index was rebuilt." : st.job.cancelled ? "Rebuild stopped. Nothing is lost: the next check for new chats carries on." : "The rebuild did not finish: " + st.job.error, !st.job.ok);
+    }
+    if (st.job.job === "reindex" && !st.job.ok) {
+      message(st.job.cancelled ? "Rebuild cancelled. Your old search index is as it was." : st.job.error, !st.job.cancelled);
     }
     if (!$("view-settings").hidden) loadSettings();
   });

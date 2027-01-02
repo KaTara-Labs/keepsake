@@ -289,6 +289,25 @@ code { background: var(--code-bg); border: 1px solid var(--line); border-radius:
 @media (prefers-reduced-motion: reduce) { .job-bar.unknown div { animation: none; width: 100%; opacity: .5; } }
 .job-detail { color: var(--text); font-variant-numeric: tabular-nums; }
 /* Closing (v1.2.0): the parcel on its way, over everything else. */
+/* The search index has to be built again (v1.2.10). */
+#reindex { width: min(620px, calc(100vw - 32px)); }
+.reindex-body { overflow-wrap: anywhere; }
+.reindex-body > img { display: block; margin: 0 0 12px; }
+.reindex-body h2 { margin: 0 0 14px; font-size: 24px; line-height: 1.3; }
+.reindex-body h2:focus { outline: none; }
+.reindex-body p { margin: 0 0 12px; line-height: 1.6; }
+#reindex-note, #reindex-warn { margin: 0 0 16px; }
+#reindex-note p:last-child, #reindex-warn p:last-child { margin-bottom: 0; }
+.reindex-body .job-bar { margin: 10px 0; }
+.reindex-time { font: 400 19px/1.45 var(--serif); color: var(--cream); }
+.reindex-time.muted { color: var(--muted); }
+.reindex-tips { margin: 0 0 20px; padding-left: 20px; }
+.reindex-tips li { margin: 0 0 6px; line-height: 1.55; }
+/* The buttons stay in sight when the window is taller than the screen. */
+.reindex-body .pick-row { position: sticky; bottom: 0; gap: 10px 12px; margin: 0 -20px; padding: 10px 20px 14px; background: var(--bg2); }
+.reindex-body .pick-row button { min-height: 44px; }
+#reindex-small { margin-bottom: 0; }
+
 #closing { width: min(480px, calc(100vw - 32px)); }
 .closing-body { text-align: center; }
 .closing-body h2 { font-size: 22px; line-height: 1.35; }
@@ -512,6 +531,7 @@ html { scroll-padding-bottom: 56px; }
 .name-find .with-x { position: absolute; right: 6px; top: 5px; }
 .name-find .with-x[hidden] { display: none; }
 .person-by { display: block; }
+.person-user { overflow-wrap: anywhere; }
 #q::placeholder { font-family: var(--serif); }
 /* When the box looks (v1.2.7): one small line of words. The choice that is
    on is bold, in the look's own colour and underlined; the other is quiet. */
@@ -575,6 +595,17 @@ html { scroll-padding-bottom: 56px; }
    coloured text is tiring). Never pink (warnings and matches).
    At least 4.5:1 wherever it sits (TestMineContrast). */
 .card-who { color: var(--lav); font-weight: 600; }
+/* The card's own button lies under all of its words (v1.2.9), which let
+   clicks through to it; only the name takes its own. */
+.card-open { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.card-words { position: relative; display: block; pointer-events: none; }
+.card-words .name-tag { pointer-events: auto; }
+/* A name on a chat line opens a small menu. */
+.name-tag { border-radius: 4px; cursor: pointer; }
+.name-tag:hover, .name-tag[aria-expanded="true"] { text-decoration: underline; text-underline-offset: 3px; }
+/* How a name in other letters is typed: quieter than the name it is under. */
+.plain-name { display: block; font: 400 12px/1.4 var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+.plain-name:empty { display: none; }
 .card-who.mine { color: var(--accent-ink); font-weight: 700; }
 /* "Who is this?" on a line whose person has no name (v0.99.14). */
 .who-is { font-size: 12px; color: var(--rose); }
@@ -1125,7 +1156,14 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); }
 .mention-group .cards { margin-top: 6px; padding: 0; border: 0; background: none; }
 .with-row #with-aka { align-self: center; }
 #aka { width: min(520px, calc(100vw - 32px)); }
+#aka-form { position: relative; margin-bottom: 4px; }
 #aka-form input { flex: 1; min-width: 0; }
+#aka-offer { position: absolute; z-index: 3; top: calc(100% + 4px); left: 0; right: 0; max-height: 180px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
+#aka-offer li { padding: 9px 12px; border-radius: 9px; cursor: pointer; overflow-wrap: anywhere; }
+#aka-offer li:hover, #aka-offer li[aria-selected="true"] { background: var(--panel2, rgba(127, 127, 127, .18)); }
+#aka .inbox-entry .grow { min-width: 0; overflow-wrap: anywhere; }
+.plain-add { font-size: 12px; font-weight: 400; color: var(--muted); }
+.pf-who .plain-add { font-size: 13px; }
 #aka-list { max-height: 30vh; margin: 8px 0; }
 #ownaka { width: min(520px, calc(100vw - 32px)); }
 #ownaka-form input { flex: 1; min-width: 0; }
@@ -1258,7 +1296,17 @@ dialog .primary:disabled { opacity: 1; color: var(--muted); background: var(--ba
 .pf-who { flex: 1 1 320px; min-width: 0; }
 .pf-eyebrow { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--rose); }
 .pf-name { margin: 0; font: 400 42px/1.1 var(--serif); letter-spacing: -.02em; color: var(--cream); overflow-wrap: anywhere; }
+.pf-user { margin-top: 4px; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
+.pf-user:empty { display: none; }
+.pf-who .plain-name { margin-top: 2px; font-size: 13px; }
 .pf-since { margin-top: 6px; color: var(--muted); }
+.known-names { margin: 0; padding: 0; list-style: none; }
+.known-names li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--card-line); }
+.known-names li:first-child { border-top: 0; }
+.known-names li[hidden] { display: none; }
+.known-name { min-width: 0; color: var(--cream); font-weight: 600; overflow-wrap: anywhere; }
+.known-user, .known-when { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.known-when { margin-left: auto; }
 .pf-since b { color: var(--text); font-weight: 700; }
 .pf-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .pf-btn { min-height: 44px; padding: 10px 18px; border-radius: 10px; font-size: 14px; font-weight: 800; cursor: pointer; }

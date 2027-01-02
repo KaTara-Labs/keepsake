@@ -35,7 +35,7 @@ func (r *run) infoSteps() bool {
 	// 355. The "i" is drawn by menus only; a hint waits, and one is shown
 	// at a time.
 	wire, dot, place, soon := body(f.ajs, "function wireTips() {"), body(f.ajs, "function infoDot(name, words) {"), body(f.ajs, "function placeTip() {"), body(f.ajs, "function soonTip(t) {")
-	menus := strings.Count(scripts, "infoDot(") == 2 && strings.Contains(body(f.ajs, "function openMenu(items, anchor, at) {"), "infoDot(it.text, it.tip)") && !strings.Contains(f.page, "info-i")
+	menus := strings.Count(scripts, "infoDot(") == 2 && strings.Contains(body(f.ajs, "function openMenu(items, anchor, at, label) {"), "infoDot(it.text, it.tip)") && !strings.Contains(f.page, "info-i")
 	pause := strings.Contains(f.ajs, "const TIP_PAUSE = 600;") && strings.Contains(soon, "tipTimer = setTimeout(() => { tipNext = null; showTip(t); }, TIP_PAUSE);") && strings.Contains(soon, "hideTip();") &&
 		strings.Contains(wire, "else if (t.dataset.info) showTip(t); else soonTip(t);")
 	reach := strings.Contains(wire, `document.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) reach(tipOf(e.target)); });`) && strings.Contains(body(f.ajs, "function describeTip(t) {"), "t.tabIndex = 0;")
@@ -98,7 +98,7 @@ func (r *run) infoSteps() bool {
 
 	// 358. A menu opened in a window is in that window, not behind it, and
 	// the arrow keys reach an option's "i" and come back.
-	open, keys := body(f.ajs, "function openMenu(items, anchor, at) {"), body(f.ajs, "function menuKeys(e) {")
+	open, keys := body(f.ajs, "function openMenu(items, anchor, at, label) {"), body(f.ajs, "function menuKeys(e) {")
 	within := strings.Contains(open, `(anchor.closest("dialog[open]") || document.body).append(m);`)
 	arrows := strings.Contains(keys, `(e.key === "ArrowRight" ? row.lastElementChild : row.firstElementChild).focus();`) && strings.Contains(keys, `querySelectorAll(".rowmenu-opt")`)
 	r.check(`a menu opens in front of its window, and the keyboard reaches its "i"s`, within && arrows,

@@ -476,6 +476,10 @@ func (r *run) all() bool {
 	r.parcelSteps()
 	// 51. Which lines are the user's own (v1.2.3).
 	r.ownLineSteps()
+	// 52. Display names, and the menu on a name (v1.2.9).
+	r.knownNameSteps()
+	// 53. A search index made by another version (v1.2.10).
+	r.reindexSteps()
 	return r.passed == r.steps
 }
 

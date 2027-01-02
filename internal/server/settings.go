@@ -289,15 +289,48 @@ func (s *Server) move(w http.ResponseWriter, r *http.Request) {
 }
 
 // rebuild throws the search index away and builds it again from the
-// archive, as the -rebuild option does.
+// archive, as the -rebuild option does. One that an older reader filled is
+// kept until the new one is ready (v1.2.10).
 func (s *Server) rebuild(w http.ResponseWriter, r *http.Request) {
 	release := s.app.WaitForAuto(r.Context()) // as for a move
 	defer release()
-	if err := s.app.StartRebuild(); err != nil {
+	start := s.app.StartRebuild
+	if s.app.Index().Older {
+		start = s.app.StartReindex
+	}
+	if err := start(); err != nil {
 		failPlain(w, err)
 		return
 	}
 	writeJSON(w, map[string]bool{"started": true})
+}
+
+// askIndex is the question about a search index that another version made,
+// or the rebuild after it; null when there is none. The page asks it before
+// anything else, so it never waits for the index.
+func (s *Server) askIndex(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]any{"index": s.app.AskIndex()})
+}
+
+// answerIndex is the user's answer: "rebuild" or "later". Cancel is the
+// same as for every job, /api/stop.
+func (s *Server) answerIndex(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Do string }
+	if !readJSON(w, r, &req) {
+		return
+	}
+	err := errors.New("unknown answer")
+	switch req.Do {
+	case "rebuild":
+		err = s.app.StartReindex()
+	case "later":
+		err = s.app.KeepOldIndex()
+	}
+	if err != nil {
+		failPlain(w, err)
+		return
+	}
+	s.askIndex(w, r)
 }
 
 // revealFolder shows one of Keepsake's folders in Finder or Explorer. The

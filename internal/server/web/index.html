@@ -10,6 +10,7 @@
 <title>{{name}}</title>
 <link rel="stylesheet" href="/app.css">
 <script src="/app.js" defer></script>
+<script src="/reindex.js" defer></script>
 <script src="/settings.js" defer></script>
 <script src="/travel.js" defer></script>
 <script src="/picker.js" defer></script>
@@ -443,9 +444,9 @@
         <span class="with-chip"><span id="with-name"></span><button type="button" id="with-clear" class="with-x" aria-label="Clear the friend filter and search everything" data-tip="Stop searching only in this chat.">×</button></span>
         <div class="scope" id="with-scope" role="group" aria-label="Where to search">
           <button type="button" id="scope-our" aria-pressed="true" data-tip="Only your chat with them.">Our chat</button>
-          <button type="button" id="scope-every" aria-pressed="false" data-tip="Your chat with them, plus what they said in group and nearby chat, and lines that mention their name, first name or nicknames.">Everywhere</button>
+          <button type="button" id="scope-every" aria-pressed="false" data-tip="Your chat with them, plus what they said in group and nearby chat, and lines that mention their name, first name or a name from Also called….">Everywhere</button>
         </div>
-        <button type="button" id="with-aka" class="ghost pill small-btn" hidden data-tip="Nicknames Everywhere also looks for, and the first-name switch.">Also called…</button>
+        <button type="button" id="with-aka" class="ghost pill small-btn" hidden data-tip="Add names you call this friend, or a plain spelling of a fancy name (for example lara). Keepsake finds them by these in your lists and searches, and where a chat mentions them.">Also called…</button>
       </div>
     </div>
     <label class="check"><input type="checkbox" id="fhide"> Hide system lines</label>
@@ -475,9 +476,9 @@
       <tr><td><code>before:2026-11-14</code>, <code>after:2026-10</code></td><td>a day, month or year</td></tr>
       <tr><td></td><td>The whole period named is left out: <code>after:2026-11</code> starts on December 1, <code>before:2026-11</code> ends on October 31, <code>after:2026-11-14</code> starts on November 15.</td></tr>
     </table>
-    <p class="muted small"><b>Friends, Conferences, Groups, System and Nearby.</b> “Friends” are the people you have sent instant messages to: Keepsake reads your chat logs, not your Second Life friends list. Conferences are ad-hoc chats with several people, newest first, each shown with who spoke; Groups are group chats; <b>System</b> holds notices that nobody typed, such as “Message from Second Life”; <b>Nearby</b> holds what was said around you, one row for each of your avatars: open one, type a name in the search box and press Search to see every line there that mentions it (<code>Rowan OR from:Rowan</code> also finds what they said themselves). Keepsake sorts rows by itself: a log name with “(group)” in it is a group, a “Conference hash…” or “… chat hash…” name is a conference, Firestorm's conversation list goes to System, and so does a private chat that holds only notices. If a real person's message arrives in such a chat, it moves back to Friends by itself. Nothing is decided from the file name alone: a name of only symbols or a code goes to System only while nobody else ever wrote in it. <b>Hidden</b> is only for what you hide yourself, with <b>Hide from lists</b>; <b>Show hidden rows</b>, on the ⋯ menu at the right end of the line count, shows it. Copies of one log that only differ by a tail sync services or computers add (“(conflicted)”, “[conflicted 2]”, a “-2026-01” date, or “-” and the name of one of your computers) are shown as one row, but only when the cleaned name is exactly the same; the original log names show when you rest the pointer on a row. A log named by user name and one named by legacy name (“marlow.finch” and “Marlow Finch”) are one person, so Keepsake shows them as one row by itself. <b>Same chat?</b> When Keepsake finds rows that only might be one person, such as copies from another computer (“Alta - Computer1” next to “Alta”) or a name with and without “Resident”, a box opens with the main name and a tick for each name that may belong to it. Clear copies from another computer start ticked. <b>Group the ticked ones</b> joins those and remembers that the others are not the same; <b>Ask me later</b> keeps the question in the bell. Keepsake never merges these unsure rows by itself, and every answer can be undone from Change History. <b>Everything you can do with a row is on its ⋯ menu</b> (or right-click it; in your chat with someone, the <b>⋯ Menu</b> button beside their name, which stays in sight while you scroll, opens the same menu): <b>Move to…</b> another tab (<b>Back to automatic</b> lets Keepsake decide again), <b>Hide from lists</b>, <b>Merge into…</b> another row (not conferences), <b>Unmerge</b>, <b>Names in this row…</b>, <b>Also called…</b> (friends only), naming a conference, <b>Why is this here?</b> (one plain sentence on what put the row in its tab) and <b>Change History…</b>. <b>Rules</b>, on the same ⋯ menu, sorts chats by themselves: “if the name ends with “-Attic Box”, merge it into the chat with the same name”, or “if the name contains “(group)”, move it to Groups”. Rules run from the top down, each on what the rules above it left, so drag one higher to let it go first; a preview shows what a rule would do before you save it. Copies from another computer you grouped are rules there too. Keepsake's own rules are listed below yours: you can turn one off or back on, and copy the ones a rule of your own can do exactly, but not change them. Anything you choose from a row's menu beats every rule. Rows you sorted show “you chose” or “merged”. A row that holds more than one log name shows how many (“3 names”), and <b>Names in this row…</b> on its ⋯ menu lists each one with its lines, its dates and why it is in the row. <b>Split off</b> makes one of them a row of its own again, however it was joined, and Keepsake does not join it to that row or suggest the two again unless you undo the split in Change History. Every change is kept in <b>Change History</b>, where you can undo, redo or edit it (Undo first says what will happen); it is saved in your archive folder (sorting.json, for this computer only: another computer has its own) and survives Reset settings and Delete search index; only Delete everything removes it. Your chat logs and archived lines are never changed. Search finds the lines of System and hidden rows like any other. Pick someone to read your chat with them, or to search only that chat. <b>Everywhere</b> also finds lines they said in groups and nearby chat (the speaker's name contains their name, written with a space or a dot, as in “Marlow Finch” or “marlow.finch”) and lines that mention them; each result says which. For friends it looks for three kinds of mention. <b>Full name</b>: “Marlow Finch” or “marlow.finch”; these are sure, so they are listed first. <b>Nickname</b>: any name you add with <b>Also called…</b> on their ⋯ menu (the “Also called…” links next to their name and above your chat with them are shortcuts to the same box); it shows as you typed it; each nickname gets its own group, labelled <i>Mentions “Lowie”</i>. <b>First name</b>: “Marlow” on its own, labelled <i>Mentions “Marlow” (first name only)</i>; this group starts closed, because someone else with the same first name can be in it, so press <b>Show</b> to see it. Nicknames and first names count only as a whole word, ignoring case and accents: “Mira” finds “mira's”, never “Miracle”. Names shorter than three letters are not looked for. If a friend's first name is also a common word, tick <b>Don't match first name</b> in Also called…. Nicknames and that switch are kept in Change History, where you can undo them, and survive Reset settings like your other sorting. Groups and conferences have no first names or nicknames. <b>Calendar</b>, in the top bar between Search and Settings, shows the month's rezdays and anniversaries of the friends of the avatar picked (the same Your avatar choice as Search): a rezday you typed in a friend's Your notes, the anniversary of the first day your logs show you both talking (marked *, as it could be off), and, dashed with a ?, a date guessed from chat, which is never a real date. Click a name to open that friend's profile. It only reads; nothing is saved.</p>
+    <p class="muted small"><b>Friends, Conferences, Groups, System and Nearby.</b> “Friends” are the people you have sent instant messages to: Keepsake reads your chat logs, not your Second Life friends list. Conferences are ad-hoc chats with several people, newest first, each shown with who spoke; Groups are group chats; <b>System</b> holds notices that nobody typed, such as “Message from Second Life”; <b>Nearby</b> holds what was said around you, one row for each of your avatars: open one, type a name in the search box and press Search to see every line there that mentions it (<code>Rowan OR from:Rowan</code> also finds what they said themselves). Keepsake sorts rows by itself: a log name with “(group)” in it is a group, a “Conference hash…” or “… chat hash…” name is a conference, Firestorm's conversation list goes to System, and so does a private chat that holds only notices. If a real person's message arrives in such a chat, it moves back to Friends by itself. Nothing is decided from the file name alone: a name of only symbols or a code goes to System only while nobody else ever wrote in it. <b>Hidden</b> is only for what you hide yourself, with <b>Hide from lists</b>; <b>Show hidden rows</b>, on the ⋯ menu at the right end of the line count, shows it. Copies of one log that only differ by a tail sync services or computers add (“(conflicted)”, “[conflicted 2]”, a “-2026-01” date, or “-” and the name of one of your computers) are shown as one row, but only when the cleaned name is exactly the same; the original log names show when you rest the pointer on a row. A log named by user name and one named by legacy name (“marlow.finch” and “Marlow Finch”) are one person, so Keepsake shows them as one row by itself. <b>Same chat?</b> When Keepsake finds rows that only might be one person, such as copies from another computer (“Alta - Computer1” next to “Alta”) or a name with and without “Resident”, a box opens with the main name and a tick for each name that may belong to it. Clear copies from another computer start ticked. <b>Group the ticked ones</b> joins those and remembers that the others are not the same; <b>Ask me later</b> keeps the question in the bell. Keepsake never merges these unsure rows by itself, and every answer can be undone from Change History. <b>Everything you can do with a row is on its ⋯ menu</b> (or right-click it; in your chat with someone, the <b>⋯ Menu</b> button beside their name, which stays in sight while you scroll, opens the same menu): <b>Move to…</b> another tab (<b>Back to automatic</b> lets Keepsake decide again), <b>Hide from lists</b>, <b>Merge into…</b> another row (not conferences), <b>Unmerge</b>, <b>Names in this row…</b>, <b>Also called…</b> (friends only), naming a conference, <b>Why is this here?</b> (one plain sentence on what put the row in its tab) and <b>Change History…</b>. <b>Rules</b>, on the same ⋯ menu, sorts chats by themselves: “if the name ends with “-Attic Box”, merge it into the chat with the same name”, or “if the name contains “(group)”, move it to Groups”. Rules run from the top down, each on what the rules above it left, so drag one higher to let it go first; a preview shows what a rule would do before you save it. Copies from another computer you grouped are rules there too. Keepsake's own rules are listed below yours: you can turn one off or back on, and copy the ones a rule of your own can do exactly, but not change them. Anything you choose from a row's menu beats every rule. Rows you sorted show “you chose” or “merged”. A row that holds more than one log name shows how many (“3 names”), and <b>Names in this row…</b> on its ⋯ menu lists each one with its lines, its dates and why it is in the row. <b>Split off</b> makes one of them a row of its own again, however it was joined, and Keepsake does not join it to that row or suggest the two again unless you undo the split in Change History. Every change is kept in <b>Change History</b>, where you can undo, redo or edit it (Undo first says what will happen); it is saved in your archive folder (sorting.json, for this computer only: another computer has its own) and survives Reset settings and Delete search index; only Delete everything removes it. Your chat logs and archived lines are never changed. Search finds the lines of System and hidden rows like any other. Pick someone to read your chat with them, or to search only that chat. <b>Everywhere</b> also finds lines they said in groups and nearby chat (the speaker's name contains their name, written with a space or a dot, as in “Marlow Finch” or “marlow.finch”) and lines that mention them; each result says which. For friends it looks for three kinds of mention. <b>Full name</b>: “Marlow Finch” or “marlow.finch”; these are sure, so they are listed first. <b>A name you gave them</b>: any name you add with <b>Also called…</b> on their ⋯ menu (the “Also called…” links next to their name and above your chat with them are shortcuts to the same box), such as a nickname or a plain spelling of a fancy name; it shows as you typed it; each one gets its own group, labelled <i>Mentions “Lowie”</i>. <b>First name</b>: “Marlow” on its own, labelled <i>Mentions “Marlow” (first name only)</i>; this group starts closed, because someone else with the same first name can be in it, so press <b>Show</b> to see it. Those names and first names count only as a whole word, ignoring case and accents: “Mira” finds “mira's”, never “Miracle”. Names shorter than three letters are not looked for in what people said. Names you add with Also called… also find the friend in the lists, in the search box and with <code>from:</code>; two friends can have the same one, and then both are found. Nobody is ever renamed or merged by it. If a friend's first name is also a common word, tick <b>Don't match first name</b> in Also called…. The names you added and that switch are kept in Change History, where you can undo them, and survive Reset settings like your other sorting. Groups and conferences have neither. <b>Calendar</b>, in the top bar between Search and Settings, shows the month's rezdays and anniversaries of the friends of the avatar picked (the same Your avatar choice as Search): a rezday you typed in a friend's Your notes, the anniversary of the first day your logs show you both talking (marked *, as it could be off), and, dashed with a ?, a date guessed from chat, which is never a real date. Click a name to open that friend's profile. It only reads; nothing is saved.</p>
     <p class="muted small"><b>As you type, or with Enter.</b> The line under the search box has two choices, and so has Settings › Chats › Searching. <b>Search as I type</b>: names that match appear while you type; pick one, or press Enter to search every line. <b>Search when I press Enter</b>: might feel less laggy on large chat histories. While you type, words shorter than three letters are looked for in names only; press Enter to look for them in your chats too.</p>
-    <p class="muted small">Operators are written in capitals, so “and”, “or” and “not” are searched as words. Words match anywhere inside a word, unless they are in quotes. Case and accents are ignored, in typed names too: <code>from:Zoe</code> finds Zoë.</p>
+    <p class="muted small">Operators are written in capitals, so “and”, “or” and “not” are searched as words. Words match anywhere inside a word, unless they are in quotes. Case and accents are ignored, in typed names too: <code>from:Zoe</code> finds Zoë. A name in fancy letters is found by typing it plainly, and a friend by any display name they ever had. If a name has letters Keepsake can't read, add a plain spelling with <b>Also called…</b> on the friend's ⋯ menu: from then on that finds them too.</p>
   </details>
   </div>
 
@@ -567,13 +568,15 @@
             <span id="conv-circle" class="circle big" aria-hidden="true"></span>
             <div class="grow">
               <h1 id="conv-name"></h1>
+              <div id="conv-plain" class="plain-name"></div>
+              <button type="button" id="conv-add-plain" class="link small plain-add" hidden>Add a plain name…</button>
               <div id="conv-meta" class="muted small"></div>
             </div>
           </div>
           <div class="conv-acts">
             <button type="button" id="conv-menu" class="ghost pill small-btn" aria-haspopup="menu" data-tip="Everything about this chat: Move to…, Merge into…, Also called… and more. The same menu as the ⋯ on its row.">⋯ Menu</button>
             <button type="button" id="conv-profile" class="ghost pill small-btn" hidden data-tip="Numbers about your IMs with this friend, and quick questions. Opening it saves nothing.">Show profile</button>
-            <button type="button" id="conv-aka" class="ghost pill small-btn" hidden data-tip="Add nicknames, so Keepsake also finds mentions of this friend by them.">Also called…</button>
+            <button type="button" id="conv-aka" class="ghost pill small-btn" hidden data-tip="Add names you call this friend, or a plain spelling of a fancy name (for example lara). Keepsake finds them by these in your lists and searches, and where a chat mentions them. Short names match more. Your chat logs are never changed, and you can take a name off again any time.">Also called…</button>
             <button type="button" id="conv-jump" class="ghost pill small-btn" data-tip="Pick a month and go to that part of this chat.">Jump to date</button>
             <button type="button" id="conv-export" class="ghost accent pill small-btn" data-tip="Save this whole chat, or the days you pick, as a Markdown, spreadsheet or printable file.">Export this chat…</button>
           </div>
@@ -1163,7 +1166,7 @@
       <summary class="sec-head"><h2 id="h-trouble">Troubleshooting</h2><button type="button" class="badge sec-badge" id="badge-trouble" hidden></button><span class="sec-sum" id="sum-trouble"></span></summary>
       <h3>Rebuild search index</h3>
       <p>This throws away the search index (a speed-up copy) and builds a new one from your archive. Your archive and your original chat logs are never touched or changed.</p>
-      <p class="muted">It almost never needs doing: Keepsake rebuilds by itself after an update that changes the index. Use it only if searches look wrong or lines seem to be missing, or the index seems damaged. <span id="rebuild-time"></span></p>
+      <p class="muted">It almost never needs doing: after an update that reads your chats better, Keepsake asks you by itself. Use it only if searches look wrong or lines seem to be missing, or the index seems damaged. <span id="rebuild-time"></span></p>
       <button type="button" id="rebuild" class="ghost pill small-btn" data-tip="Asks first. Builds the search index again from your archive; your chats are not touched.">Rebuild search index…</button>
       </details>
     </section>
@@ -1676,6 +1679,27 @@
   </div>
 </dialog>
 
+<!-- The search index was made by another version (v1.2.10): asked before
+     Keepsake does anything else. reindex.js fills it. -->
+<dialog id="reindex" aria-labelledby="reindex-title">
+  <div class="confirm-body reindex-body">
+    <img src="/brand/art.png" width="72" height="72" alt="">
+    <h2 id="reindex-title" tabindex="-1"></h2>
+    <div id="reindex-note" class="note" role="alert" hidden></div>
+    <div id="reindex-text"></div>
+    <div id="reindex-run" hidden>
+      <p id="reindex-label" role="status"></p>
+      <div id="reindex-bar" class="job-bar" role="progressbar" aria-label="Building the search index" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      <p id="reindex-detail" class="muted small"></p>
+    </div>
+    <p id="reindex-time" class="reindex-time" aria-live="polite" hidden></p>
+    <div id="reindex-warn" class="note warn-box" hidden></div>
+    <ul id="reindex-tips" class="reindex-tips"></ul>
+    <div id="reindex-acts" class="pick-row"></div>
+    <p id="reindex-small" class="muted small" hidden></p>
+  </div>
+</dialog>
+
 <!-- Closing (v1.2.0): shown while this computer's parcel is dropped off.
      It cannot be put away, only skipped; app.js fills it. -->
 <dialog id="closing" role="alertdialog" aria-labelledby="closing-title" aria-describedby="closing-small">
@@ -1809,17 +1833,22 @@
   </form>
 </dialog>
 
-<!-- "Also called…": a friend's nicknames and the first-name switch. -->
+<!-- "Also called…": the names the user finds a friend by, and the
+     first-name switch. Since v1.2.10 a list under the field offers the
+     friend's own names; what is typed can always be added. -->
 <dialog id="aka" aria-labelledby="aka-title">
   <div class="confirm-body">
-    <h2 id="aka-title">Names Everywhere looks for</h2>
-    <p class="muted small">With this friend picked and <b>Everywhere</b> on, Keepsake also finds lines that use one of these nicknames, or their first name, as a whole word. They are shown in groups of their own below the sure results. Each change is kept in <b>Change History</b>, where you can undo it.</p>
+    <h2 id="aka-title">Also called…</h2>
+    <p class="muted small">Add names you call this friend, or a plain spelling of a fancy name. Keepsake then finds them by it in your lists, in the search box and with <code>from:</code>. With them picked and <b>Everywhere</b> on, it also finds lines that mention the name as a whole word, or their first name; those are in groups of their own below the sure results.</p>
+    <p class="muted small">It is only for finding: nobody is renamed or merged, two friends can have the same name here, and your chat logs are never changed. Each change is in <b>Change History</b>, where you can undo it.</p>
     <ul id="aka-list" class="inbox-list"></ul>
     <form id="aka-form" class="pick-row">
-      <label for="aka-new" class="visually-hidden">New nickname</label>
-      <input id="aka-new" type="text" maxlength="100" spellcheck="false" autocomplete="off" placeholder="Add a nickname, at least 3 letters">
+      <label for="aka-new" class="visually-hidden">A name to find this friend by</label>
+      <input id="aka-new" type="text" maxlength="100" spellcheck="false" autocomplete="off" placeholder="Add a name" role="combobox" aria-expanded="false" aria-controls="aka-offer" aria-autocomplete="list" aria-describedby="aka-hint">
       <button type="submit" class="primary pill small-btn">Add</button>
+      <ul id="aka-offer" role="listbox" aria-label="This friend's own names" hidden></ul>
     </form>
+    <p id="aka-hint" class="muted small">Type the name the way you would on a keyboard, for example <b>lara</b>.</p>
     <label class="check"><input type="checkbox" id="aka-first"> <span id="aka-first-text">Don't match first name</span></label>
     <div class="pick-row end"><button type="button" id="aka-close" class="ghost pill small-btn">Close</button></div>
   </div>
@@ -1863,6 +1892,9 @@
       <div class="pf-who">
         <div class="pf-eyebrow">Friend profile</div>
         <h2 id="profile-title" class="pf-name">Profile</h2>
+        <div id="profile-user" class="pf-user"></div>
+        <div id="profile-plain" class="plain-name"></div>
+        <button type="button" id="profile-add-plain" class="link small plain-add" hidden>Add a plain name…</button>
         <div id="profile-since" class="pf-since"></div>
         <div id="profile-chips" class="pf-chips"></div>
       </div>
@@ -1973,7 +2005,7 @@
         <option value="computer">Copies from another computer</option>
         <option value="notsame">Not the same</option>
         <option value="split">Split off</option>
-        <option value="nickname">Nicknames</option>
+        <option value="nickname">Also called…</option>
         <option value="nofirst">First-name switch</option>
         <option value="agentname">Who is this? answers</option>
         <option value="rules">Rules</option>

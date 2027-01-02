@@ -220,35 +220,6 @@ func TestSearchCancelled(t *testing.T) {
 	}
 }
 
-// An index made by an earlier version is replaced, and the app is told why.
-func TestOpenUpgradesOldIndex(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "index.db")
-	old, err := open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := old.db.Exec(`CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT INTO meta VALUES('schema', '2')`); err != nil {
-		t.Fatal(err)
-	}
-	old.db.Close()
-	ix, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ix.Close()
-	if !ix.Created || !ix.Upgraded || ix.Built() {
-		t.Errorf("old index should be rebuilt and flagged: created=%v upgraded=%v built=%v", ix.Created, ix.Upgraded, ix.Built())
-	}
-	again, err := Open(filepath.Join(t.TempDir(), "new.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer again.Close()
-	if !again.Created || again.Upgraded {
-		t.Error("a brand new index is created, not upgraded")
-	}
-}
-
 // The regex literal that narrows a search must be text every match
 // contains, and never letters the trigram index may fold differently.
 func TestRegexLiteral(t *testing.T) {

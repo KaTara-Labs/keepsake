@@ -244,9 +244,9 @@ func (r *run) polishSteps() {
 	// text not coloured, and at least 4.5:1 in every look.
 	parts = 0
 	for _, ok := range []bool{
-		strings.Contains(ajs, `class: "card-who" + (l.mine ? " mine" : "") }, l.speaker, l.mine ? youSaid() : null, ": ")`),
-		strings.Contains(ajs, `(l.mine ? " mine" : "");`) && strings.Contains(ajs, `class: "who" + (l.mine ? " mine" : "") }, l.speaker, l.mine ? youSaid() : null)`),
-		strings.Contains(ajs, `const mine = l.kind !== "system" && (me || !!l.mine);`) && strings.Contains(ajs, `mine && !me ? youSaid() : null`),
+		strings.Contains(ajs, `nameTag("span", "card-who" + (l.mine ? " mine" : ""), l, l.speaker)`) && strings.Contains(ajs, `function nameTag(tag, cls, l, text, you = !!l.mine) {`),
+		strings.Contains(ajs, `(l.mine ? " mine" : "");`) && strings.Contains(ajs, `nameTag("span", "who" + (l.mine ? " mine" : ""), l, l.speaker)`),
+		strings.Contains(ajs, `const mine = l.kind !== "system" && (me || !!l.mine);`) && strings.Contains(ajs, `l, who, mine && !me)`) && strings.Contains(ajs, `you ? youSaid() : null`),
 		strings.Contains(ajs, `const YOU_SAID = " (you)";`) && strings.Contains(ajs, `el("span", { class: "visually-hidden" }, YOU_SAID)`),
 		strings.Contains(tjs, `(l.mine || l.mark === "you" ? " mine" : "")`) && strings.Contains(tjs, `const NEARBY_MARKS = Object.freeze({ you: "you",`),
 		strings.Contains(css, ".card-who.mine { color: var(--accent-ink); font-weight: 700; }") && !strings.Contains(css, ".card-who.mine { color: var(--accent-ink); font-weight: 700; border"),

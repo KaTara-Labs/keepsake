@@ -26,6 +26,12 @@ type ProfileView struct {
 	Key       string `json:"key"`
 	Name      string `json:"name"`
 	FirstName string `json:"firstName"`
+	// The newest display name with its account, how it is typed plainly,
+	// and every display name the logs show, newest first (v1.2.9).
+	Display string            `json:"display,omitempty"`
+	User    string            `json:"user,omitempty"`
+	Plain   string            `json:"plain,omitempty"`
+	Known   []index.KnownName `json:"known"`
 	index.Profile
 	// Mine is the user's own picture and notes (v0.15.0).
 	Mine Mine `json:"mine"`
@@ -55,6 +61,13 @@ func (a *App) Profile(rowKey, avatar string, now time.Time) (ProfileView, error)
 	if err != nil {
 		return ProfileView{}, err
 	}
+	known, err := a.Index().KnownNames(row.Members, avatar, a.HiddenAvatars())
+	if err != nil {
+		return ProfileView{}, err
+	}
+	if known == nil {
+		known = []index.KnownName{}
+	}
 	typed := a.typedNames()
 	for k, n := range p.Self.GivenIn {
 		if typed[k] {
@@ -65,7 +78,8 @@ func (a *App) Profile(rowKey, avatar string, now time.Time) (ProfileView, error)
 	log.Printf("show profile: opened in %d ms (%d friends, %d with a talking day)", time.Since(start).Milliseconds(), p.Friends, p.Talked)
 	log.Printf("show profile: own lines found by a given name %d (typed when added %d), by the folder's name %d, by an old name %d, by You %d; %d by somebody not placed; %d chats can't be told",
 		p.Self.Given, p.Self.Typed, p.Self.Folder, p.Self.Also, p.Self.Word, p.Self.Other, p.Self.Unsure)
-	return ProfileView{Key: row.Key, Name: row.Name, FirstName: row.FirstName, Profile: p, Mine: mine}, nil
+	return ProfileView{Key: row.Key, Name: row.Name, FirstName: row.FirstName,
+		Display: row.Display, User: row.User, Plain: row.Plain, Known: known, Profile: p, Mine: mine}, nil
 }
 
 // Answer cards for the Ask buttons. Each holds evidence, never a claimed

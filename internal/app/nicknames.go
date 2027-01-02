@@ -2,11 +2,14 @@ package app
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"keepsake/internal/index"
 	"keepsake/internal/query"
 	"keepsake/internal/sorting"
+	"keepsake/internal/textnorm"
 )
 
 // Nicknames and the "Don't match first name" switch (v0.11.4) are the
@@ -14,13 +17,18 @@ import (
 // Archive (sorting.json) with Undo and Redo, kept by Reset settings and
 // Delete search index, removed only by Delete everything. They are for
 // Friends rows only.
+//
+// Since v1.2.10 a nickname is any name the user wants to find the friend by,
+// such as a plain spelling of a name in fancy letters. It finds them in the
+// lists and with from: too. It only finds: nobody is ever joined by one, and
+// two friends may have the same.
 
 var (
 	errNickFriends = &query.Error{Msg: "Nicknames and first names are only for friends, not for groups or conferences."}
-	errNickShort   = &query.Error{Msg: "Type a nickname of at least three letters. Shorter ones would match too many other words."}
-	errNickHave    = &query.Error{Msg: "That nickname is already in the list."}
-	errNickMissing = &query.Error{Msg: "That nickname is not in the list any more. Reload the list and try again."}
-	errNickName    = &query.Error{Msg: "That is already their name, so Everywhere finds it anyway."}
+	errNickShort   = &query.Error{Msg: "Type a name with at least one letter or number in it."}
+	errNickHave    = &query.Error{Msg: "That name is already in the list."}
+	errNickMissing = &query.Error{Msg: "That name is not in the list any more. Reload the list and try again."}
+	errNickName    = &query.Error{Msg: "That is already their name, so Keepsake finds it anyway."}
 )
 
 const (
@@ -156,4 +164,58 @@ func (a *App) Mentions(rowKey string) (index.Person, []index.MentionGroup, error
 		return index.Person{}, nil, errNoMentionRow
 	}
 	return row, index.MentionGroups(row, row.Nicknames, row.NoFirst), nil
+}
+
+// Called are the friends with names from "Also called…", for from: and the
+// Person box (see index.Filters.Called). The rows are kept, so asking again
+// costs nothing until something changes.
+func (a *App) Called() ([]index.Called, error) {
+	k, err := a.keptLists("")
+	if err != nil {
+		return nil, err
+	}
+	var out []index.Called
+	for _, p := range k.lists.Rows {
+		if p.Place == sorting.Friends && len(p.Nicknames) > 0 {
+			out = append(out, index.Called{Names: p.Nicknames, Accounts: index.Accounts(p.Members)})
+		}
+	}
+	return out, nil
+}
+
+// SuggestNames are names the "Also called…" box offers for a friend: their
+// display names, the plain spellings of those, and their first names. They
+// are only ever this friend's own, and none that is there already.
+func (a *App) SuggestNames(row index.Person) ([]string, error) {
+	if row.Place != sorting.Friends {
+		return nil, nil
+	}
+	known, err := a.Index().KnownNames(row.Members, "", a.HiddenAvatars())
+	if err != nil {
+		return nil, err
+	}
+	names := []string{or(row.Display, row.Name)}
+	for _, k := range known {
+		names = append(names, k.Name)
+	}
+	var plain, first []string
+	for _, n := range names {
+		p := textnorm.Spelling(n)
+		plain = append(plain, p)
+		if w := strings.Fields(or(p, n)); len(w) > 1 {
+			first = append(first, strings.TrimFunc(w[0], func(r rune) bool { return sorting.Loose(string(r)) == "" }))
+		}
+	}
+	seen := map[string]bool{"": true, sorting.Loose(row.Name): true}
+	for _, n := range row.Nicknames {
+		seen[sorting.Loose(n)] = true
+	}
+	var out []string
+	for _, n := range slices.Concat(plain, []string{row.FirstName}, first, names) {
+		if l := sorting.Loose(n); !seen[l] {
+			seen[l] = true
+			out = append(out, n)
+		}
+	}
+	return out, nil
 }

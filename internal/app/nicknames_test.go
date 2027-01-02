@@ -1,9 +1,13 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"maps"
 	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,7 +29,7 @@ func TestNicknameDecisions(t *testing.T) {
 	}
 	mustDecide(t, a, Decision{Action: "nickname", Key: cobalt.Key, To: "  Coby  "})
 	mustDecide(t, a, Decision{Action: "nickname", Key: cobalt.Key, To: "Blue Feather"})
-	for _, bad := range []string{"Co", "Coby", " Coby ", "COBALT QUILL", "  "} {
+	for _, bad := range []string{"Coby", " Coby ", "COBALT QUILL", "  ", "~*~"} {
 		if _, err := a.Decide(Decision{Action: "nickname", Key: cobalt.Key, To: bad}, now); err == nil {
 			t.Errorf("nickname %q was accepted", bad)
 		}
@@ -232,5 +236,188 @@ func TestNicknameAsTyped(t *testing.T) {
 	maple, _ = rowIn(t, a, sorting.Friends, "Maple Fairweather")
 	if !reflect.DeepEqual(maple.Nicknames, []string{"Pip"}) {
 		t.Fatalf("after unmerge %v", maple.Nicknames)
+	}
+}
+
+// openPlain is an archive of made-up friends: one whose display name has
+// letters with no plain spelling, one in letters that have one, two who are
+// called the same by the user, a long name and one in square brackets.
+func openPlain(t *testing.T) (a *App, logs string) {
+	t.Helper()
+	dir := t.TempDir()
+	logs = filepath.Join(dir, "logs")
+	at := func(day, who string) string { return "[2026/" + day + " 10:00]  " + who + ": hello\n" }
+	for name, text := range map[string]string{
+		"lrl.moss.txt":            at("03/01", "L·ΛRΛ (lrl.moss)") + at("03/02", "L·ΛRΛ (lrl.moss)"),
+		"ivy.fen.txt":             at("03/03", "ɪᴠʏ (ivy.fen)"),
+		"nicholas.reed.txt":       at("03/04", "Nicholas (nicholas.reed)"),
+		"nicola.vale.txt":         at("03/05", "Nicola (nicola.vale)"),
+		"evermoreling.txt":        at("03/06", strings.Repeat("𝓜", 20)+" (evermoreling)"),
+		"cleo.marsh.txt":          at("03/07", "[Cleo] (cleo.marsh)"),
+		"Kite Makers (group).txt": at("04/01", "L·ΛRΛ (lrl.moss)") + at("04/02", "Nicholas (nicholas.reed)"),
+	} {
+		p := filepath.Join(logs, "wren_holloway", name)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, err := Open(Config{LogRoots: []string{logs}, DataDir: filepath.Join(dir, "data"), StateDir: filepath.Join(dir, "state")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { a.Close() })
+	a.StartUpdate(true)
+	wait(t, a)
+	return a, logs
+}
+
+// TestAlsoCalledFinds: a name given in "Also called…" finds the friend in
+// the lists, in the name finder and with from:, until it is removed. It is
+// for finding only: nobody is joined, and the chats stay as they are.
+func TestAlsoCalledFinds(t *testing.T) {
+	a, logs := openPlain(t)
+	found := func(typed string) string {
+		t.Helper()
+		l, _, err := a.FindNames("", typed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys []string
+		for _, p := range l.Rows {
+			keys = append(keys, p.Key)
+		}
+		slices.Sort(keys)
+		return strings.Join(keys, " ")
+	}
+	said := func(typed string) int {
+		t.Helper()
+		pg, _, err := a.Index().Search(context.Background(), `from:"`+typed+`"`, index.Filters{Called: a.Called}, 0, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(pg.Lines)
+	}
+	expect := func(when, typed, rows string, lines int) {
+		t.Helper()
+		if r, n := found(typed), said(typed); r != rows || n != lines {
+			t.Errorf("%s: %q finds rows %q and %d lines, want %q and %d", when, typed, r, n, rows, lines)
+		}
+	}
+	line := func(key string) (plain string, offer bool) {
+		t.Helper()
+		l, err := a.Lists("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, ok := findRow(l.Rows, key)
+		if !ok {
+			t.Fatalf("no row %q", key)
+		}
+		return p.Plain, p.NoPlain
+	}
+	rows := func() int { l, _ := a.Lists(""); return len(l.Rows) }
+	chats := func() map[string]string { // the archive but for the decisions
+		out := tree(t, a.cfg.DataDir)
+		maps.DeleteFunc(out, func(k, _ string) bool { return !strings.Contains(k, "chunk") })
+		return out
+	}
+	archived, original, before := chats(), tree(t, logs), rows()
+
+	expect("at first", "lara", "", 0)
+	expect("at first", "ivy", "ivy.fen", 1)
+	for key, want := range map[string]struct {
+		plain string
+		offer bool
+	}{"lrl.moss": {"", true}, "ivy.fen": {"ivy", false}, "nicola.vale": {"", false}, "cleo.marsh": {"", false}, "evermoreling": {strings.Repeat("m", 20), false}} {
+		if plain, offer := line(key); plain != want.plain || offer != want.offer {
+			t.Errorf("%s: the gray line %q, a name offered %v; want %q, %v", key, plain, offer, want.plain, want.offer)
+		}
+	}
+
+	mustDecide(t, a, Decision{Action: "nickname", Key: "lrl.moss", To: "lara"})
+	mustDecide(t, a, Decision{Action: "nickname", Key: "nicholas.reed", To: "Nicky"})
+	mustDecide(t, a, Decision{Action: "nickname", Key: "nicola.vale", To: "nicky"})
+	mustDecide(t, a, Decision{Action: "nickname", Key: "ivy.fen", To: "Iv"}) // too short for mentions, and allowed
+	given := func(when string) {
+		t.Helper()
+		expect(when, "lara", "lrl.moss", 3)
+		expect(when, "LARA", "lrl.moss", 3)
+		expect(when, "nicky", "nicholas.reed nicola.vale", 3)
+		if plain, offer := line("lrl.moss"); plain != "lara" || offer {
+			t.Errorf("%s: the gray line is %q, a name still offered %v", when, plain, offer)
+		}
+		if n := rows(); n != before {
+			t.Errorf("%s: %d rows, was %d: somebody was joined", when, n, before)
+		}
+	}
+	given("with the names")
+	if p, groups, err := a.Mentions("ivy.fen"); err != nil || len(p.Nicknames) != 1 || slices.ContainsFunc(groups, func(g index.MentionGroup) bool { return g.Word == "Iv" }) {
+		t.Errorf("a name of two letters: %v, looked for in what was said: %+v (%v)", p.Nicknames, groups, err)
+	}
+
+	// The names are the user's own decisions: a new index has them too.
+	if err := a.StartReset(reset.Index, ConfirmWord); err != nil {
+		t.Fatal(err)
+	}
+	waitJob(t, a)
+	wait(t, a)
+	given("after the index was built again")
+
+	mustDecide(t, a, Decision{Action: "unnickname", Key: "lrl.moss", To: "lara"})
+	expect("after Remove", "lara", "", 0)
+	if plain, offer := line("lrl.moss"); plain != "" || !offer {
+		t.Errorf("after Remove: the gray line is %q, a name offered %v", plain, offer)
+	}
+	sameTree(t, "the archive", archived, chats())
+	sameTree(t, "the chat logs", original, tree(t, logs))
+}
+
+// TestSuggestNames: the box offers only the friend's own names, and none
+// that is there already or finds them anyway.
+func TestSuggestNames(t *testing.T) {
+	a, _ := openPlain(t)
+	offers := func(key string) []string {
+		t.Helper()
+		p, _, err := a.Mentions(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := a.SuggestNames(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	mustDecide(t, a, Decision{Action: "nickname", Key: "nicola.vale", To: "Nicky"})
+	for key, want := range map[string][]string{
+		"lrl.moss":      {"lrl", "L·ΛRΛ"},
+		"ivy.fen":       {"ivy", "ɪᴠʏ"},
+		"nicholas.reed": {"nicholas"},
+		"nicola.vale":   {"nicola"},
+		"cleo.marsh":    {"cleo"},
+	} {
+		if got := offers(key); !slices.EqualFunc(got, want, strings.EqualFold) {
+			t.Errorf("%s: offers %q, want %q", key, got, want)
+		}
+	}
+	mustDecide(t, a, Decision{Action: "nickname", Key: "ivy.fen", To: "ivy"})
+	if got := offers("ivy.fen"); slices.Contains(got, "ivy") {
+		t.Errorf("offers a name that is there: %q", got)
+	}
+}
+
+// TestNameMenuOnLongNames: names the reader before v1.2.10 could not read
+// open their friend's menu like any other.
+func TestNameMenuOnLongNames(t *testing.T) {
+	a, _ := openPlain(t)
+	for typed, key := range map[string]string{"evermoreling": "evermoreling", "cleo.marsh": "cleo.marsh"} {
+		pg, _, err := a.Index().Search(context.Background(), "from:"+typed, index.Filters{HideSystem: true}, 0, 9)
+		if err != nil || len(pg.Lines) != 1 || pg.Lines[0].Speaker == "" {
+			t.Fatalf("%s: %+v (%v)", typed, pg.Lines, err)
+		}
+		if w, err := a.WhoIs(pg.Lines[0].Speaker, ""); err != nil || w.Row == nil || w.Row.Key != key {
+			t.Errorf("%q is %+v (%v)", pg.Lines[0].Speaker, w.Row, err)
+		}
 	}
 }

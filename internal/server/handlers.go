@@ -77,6 +77,7 @@ func (s *Server) filters(r *http.Request) index.Filters {
 		// Avatars turned off in Settings, Avatars (v0.21.0) are left out
 		// of every search, whichever avatar is picked.
 		Hidden: s.app.HiddenAvatars(),
+		Called: s.app.Called,
 	}
 }
 
@@ -192,7 +193,7 @@ func (s *Server) people(w http.ResponseWriter, r *http.Request) {
 	// and how many each tab has. The chats' text is never looked at.
 	var l app.Lists
 	var err error
-	var by map[string]string
+	var by map[string]app.FoundBy
 	var found map[string]int
 	avatar, typed := r.URL.Query().Get("avatar"), r.URL.Query().Get("find")
 	if strings.TrimSpace(typed) == "" {
@@ -214,17 +215,19 @@ func (s *Server) people(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Each row with the picture it shows, if it has one (v0.15.0), and
-	// the name it was found by when the row does not show it.
+	// the name it was found by when the row does not show it, or that name's
+	// plain spelling when that is what was typed.
 	type row struct {
 		index.Person
 		Picture string `json:"picture,omitempty"`
 		FoundBy string `json:"foundBy,omitempty"`
+		Matches string `json:"matches,omitempty"`
 	}
 	pics := s.app.Pictures(l.Rows)
 	rows := []row{}
 	for _, p := range l.Rows {
 		if p.Place == list {
-			rows = append(rows, row{p, pics[p.Key], by[p.Key]})
+			rows = append(rows, row{p, pics[p.Key], by[p.Key].Name, by[p.Key].Plain})
 		}
 	}
 	writeJSON(w, map[string]any{"people": rows, "counts": l.Counts, "found": found, "warn": l.Warn, "ms": time.Since(start).Milliseconds()})
@@ -508,8 +511,18 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, page)
 }
 
-// months lists the months of a person's or group's chat, for Jump to date,
-// and for a friend's chat the name for its title (v0.99.8).
+// whoIs says whose a clicked name is (v1.2.9), for the menu under it.
+func (s *Server) whoIs(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	who, err := s.app.WhoIs(q.Get("name"), q.Get("avatar"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, who)
+}
+
+// months lists the months of a person's or group's chat, for Jump to date.
 func (s *Server) months(w http.ResponseWriter, r *http.Request) {
 	wh := who(r)
 	if wh == nil {
@@ -521,12 +534,7 @@ func (s *Server) months(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	friend, err := s.app.Index().FriendName(wh, r.URL.Query().Get("avatar"), s.app.HiddenAvatars())
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	writeJSON(w, map[string]any{"months": ms, "friend": friend})
+	writeJSON(w, map[string]any{"months": ms})
 }
 
 // count counts a search's results. The page asks for it after showing the
@@ -611,8 +619,15 @@ func (s *Server) mentions(w http.ResponseWriter, r *http.Request) {
 	if nicks == nil {
 		nicks = []string{}
 	}
+	suggest := []string{}
+	if r.URL.Query().Get("suggest") != "" { // the box is open
+		if suggest, err = s.app.SuggestNames(row); err != nil {
+			fail(w, err)
+			return
+		}
+	}
 	writeJSON(w, map[string]any{"groups": out, "firstName": row.FirstName, "nicknames": nicks,
-		"noFirst": row.NoFirst, "friend": row.Place == sorting.Friends, "ms": time.Since(start).Milliseconds()})
+		"suggest": suggest, "plain": row.Plain, "noPlain": row.NoPlain, "noFirst": row.NoFirst, "friend": row.Place == sorting.Friends, "ms": time.Since(start).Milliseconds()})
 }
 
 // source is one place a line was seen, plus whether that file is still on

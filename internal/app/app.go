@@ -122,6 +122,7 @@ type App struct {
 	mu       sync.Mutex // guards the fields below
 	cfg      Config
 	ix       *index.Index
+	ask      *indexAsk // the index is another version's: the question, or the rebuild after it (v1.2.10)
 	nb       *archive.Notebook
 	running  bool   // a job is running
 	job      string // which: "update", "rebuild", "move", "check", "backup", "tidy", "reset" or "import"
@@ -312,15 +313,19 @@ func Open(cfg Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	ix, err := index.Open(filepath.Join(cfg.indexDir(), index.FileName))
+	ix, ask, err := openIndex(cfg)
 	if err != nil {
 		return nil, err
 	}
 	// Say in this computer's manifest which Keepsake uses it, so a tidy on
 	// another computer can tell whether this one understands it. It
-	// changes nothing else, and failing to only loses that warning.
-	archive.StampApp(cfg.DataDir, comp.ID, version.Version)
-	a := &App{cfg: cfg, Computer: comp, ix: ix, nb: nb, building: !ix.Built(), endedAt: time.Now()}
+	// changes nothing else, and failing to only loses that warning. Not yet
+	// if a newer Keepsake was used here: then nothing at all is changed
+	// before the user has answered (v1.2.10).
+	if ask == nil || ask.why != AskNewer {
+		archive.StampApp(cfg.DataDir, comp.ID, version.Version)
+	}
+	a := &App{cfg: cfg, Computer: comp, ix: ix, ask: ask, nb: nb, building: !ix.Built(), endedAt: time.Now()}
 	a.madeData = madeData
 	a.parcels.rec = parcel.OpenRecord(cfg.StateDir)
 	a.askParcels = !fresh && a.parcelQuestion()
@@ -341,11 +346,26 @@ func Open(cfg Config) (*App, error) {
 	}
 	// The Change History button counts from here (v0.23.2).
 	a.SessionChanges()
+	if ask != nil {
+		a.measure()
+	}
 	return a, nil
 }
 
 // Close releases the index.
-func (a *App) Close() error { return a.Index().Close() }
+func (a *App) Close() error {
+	a.mu.Lock()
+	ix, ask := a.ix, a.ask
+	a.mu.Unlock()
+	if ask != nil {
+		ask.stopMeasuring()
+	}
+	err := ix.Close()
+	if ask != nil && ask.standIn != "" {
+		err = errors.Join(err, os.RemoveAll(ask.standIn))
+	}
+	return err
+}
 
 // Index is the search index in use. It changes when the index is rebuilt or
 // moved, so callers should ask for it each time rather than keep it.
@@ -383,6 +403,9 @@ func (a *App) Rebuild() error {
 	}
 	if a.debug.running {
 		return errDebugBusy // it is reading the index
+	}
+	if q := a.ask; q != nil {
+		return a.rebuildAsked(q)
 	}
 	path := a.ix.Path()
 	a.ix.Close()
@@ -505,6 +528,11 @@ type Status struct {
 
 	// Parcels (v1.2.0) is the parcel drop, nil while it is off.
 	Parcels *ParcelStatus `json:"parcels,omitempty"`
+	// Index (v1.2.10) is the question about an index another version made,
+	// or the rebuild after it. OldIndex says that the user put it off: the
+	// index in use is from an older reader.
+	Index    *IndexAsk `json:"index,omitempty"`
+	OldIndex bool      `json:"oldIndex,omitempty"`
 	// AskParcels (v1.2.1): ask once whether to set the parcel drop up. Only
 	// for someone who had Keepsake before this start; a new user is asked
 	// in the first-run guide.
@@ -629,7 +657,8 @@ func (a *App) Status() (Status, error) {
 	s.Changes = a.SessionChanges()
 	s.NewChats, s.AppUpdate = a.newChats.list(), a.appUpdateFound()
 	s.Parcels = a.parcelStatus()
-	s.AskParcels = a.askParcels && !s.Welcome && a.parcelQuestion()
+	s.Index, s.OldIndex = a.AskIndex(), ix.Older
+	s.AskParcels = a.askParcels && !s.Welcome && s.Index == nil && a.parcelQuestion()
 	return s, nil
 }
 
@@ -660,7 +689,7 @@ func (a *App) startUpdate(readLogs, quiet bool) bool {
 	}
 	used := !readLogs || a.archiveUsed()
 	a.mu.Lock()
-	if a.running || a.closing {
+	if a.running || a.closing || a.waits() {
 		a.mu.Unlock()
 		return false
 	}
@@ -798,7 +827,7 @@ func (a *App) autoDue(now time.Time) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	every := a.every()
-	if every == 0 || a.running || a.paused || a.hold > 0 {
+	if every == 0 || a.running || a.paused || a.hold > 0 || a.waits() {
 		return false
 	}
 	if a.last != nil && a.last.Held > 0 {
@@ -813,7 +842,7 @@ func (a *App) startAuto(now time.Time) bool {
 		return false
 	}
 	a.mu.Lock()
-	if a.running || a.closing {
+	if a.running || a.closing || a.waits() {
 		a.mu.Unlock()
 		return false
 	}
@@ -911,8 +940,6 @@ func (a *App) why() string {
 		return ""
 	case a.asked:
 		return "Rebuilding the search index from your archive, as you asked. Your archive and chat logs are not touched."
-	case a.ix.Upgraded:
-		return "This version of Keepsake changed how its search index is built, so the index is rebuilt once. Your archive and chat logs are not touched."
 	default:
 		return "The search index is built once; after this, only new lines are read."
 	}
@@ -978,7 +1005,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 // last check, for the parcel about to be dropped off (v1.2.0).
 func (a *App) writePending(ctx context.Context, look bool) error {
 	a.mu.Lock()
-	if (a.pendingSince.IsZero() && !look) || a.running {
+	if (a.pendingSince.IsZero() && !look) || a.running || a.ask != nil {
 		a.mu.Unlock()
 		return nil
 	}

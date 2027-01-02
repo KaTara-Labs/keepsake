@@ -2,6 +2,25 @@
 
 What changed in Keepsake, newest first. Each entry describes Keepsake as it was in that version, so a later entry may change what an earlier one says. For what Keepsake does today, see the [README](../README.md).
 
+## 1.2.10
+
+- **People with long names in fancy letters, or with square brackets in their name, are now read as the people they are.** Each fancy letter takes up several times the room of a plain one inside a computer, and Keepsake measured names by that room. So a name that looks short could be “too long”, and everything that person said was taken for a system line. Now Keepsake counts letters, as you do, and trusts an account name in brackets at the end, like `(marlow.finch)`. Those lines are shown as that person's messages: clicking the name works, they count in the profile and the talking days, `from:` finds them, and hiding system lines no longer hides them.
+- **Also called… now finds your friends everywhere.** Add any name there: a nickname, or a plain spelling of a name in letters Keepsake can't read. It then finds them in the lists, in the search box and with `from:`, as well as where a chat mentions them. As you type, the box offers that friend's own names; or just press **Add** to use what you typed. Two friends can have the same name there, and nobody is ever renamed or joined. Names of one or two letters are allowed too; those are not looked for in what people said.
+- **The gray line “searchable: …” shows only whole names.** For a name Keepsake could read only in part it showed a piece, such as “searchable: l”. Now there is a small link there, **Add a plain name…**, and once you have added one, the line shows it.
+- **Your search index has to be built again, once.** Keepsake asks first, and says about how long it takes on your computer. Your chat logs and your archive are not touched. You can choose **Not now**: everything works as before, and Keepsake asks again the next time it starts. It is a good idea to make a backup first and to keep the computer plugged in and awake.
+- **You can keep using Keepsake while the index is built.** The new one is made beside the old one and takes over only when it is finished and checked. Cancel, a power cut or a full drive lose nothing: the old one is still there. Keepsake also looks for enough free room before it starts.
+- **If you go back to an older Keepsake after a newer one**, this version says so and leaves the newer search index alone, unless you choose to build it again.
+- **The debug report names the version of the reader** that made your search index. It is a number only.
+
+## 1.2.9
+
+- **Your friends show under the display name they have now**, with the account name (like `marlow.finch`) small underneath. Keepsake reads it from your chat logs. A friend whose logs show no display name keeps the account name, until a later log shows one. Old chats still show the name as it was written then, and a chat you moved to another tab, or a name you split off, keeps the name of its log.
+- **Every display name a friend ever had finds them**, in the search box, in the small box over the lists and with `from:`.
+- **Names in fancy letters are found by typing them plainly.** `lara` now also finds “ʟᴀʀᴀ” in small capitals, letters in black circles and squares, and letters with a stroke or a hook. Where a name is written that way, the profile and the chat's header say how to type it (“searchable: lara”); the Friends list says so only while you search. This is for finding only: Keepsake never joins two people because their names look alike.
+- **New on a profile: Known display names.** The latest five, each with the days it was first and last seen in your logs, and a button for all of them.
+- **New: click a name on a chat line** for a small menu: **See profile**, **Search what they said**, **Also called…** and **Copy name**. It works in your chats, in the lines around a result, in the results and in Show nearby chat, with the mouse or the keyboard (Enter or Space opens it, Escape closes it). In the results, a click on the name opens the menu, and a click anywhere else on a result opens it as before.
+- **Fixed:** with a larger or smaller text size, menus opened beside where they belonged, and could run off a narrow window.
+
 ## 1.2.8
 
 - **A check for new chats is quicker on very large archives when a new line has a link to a person in it**, such as a teleport offer. Keepsake went through every line you have to find the name that goes with the link. Now it goes straight to the lines with links.

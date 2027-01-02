@@ -64,6 +64,10 @@ func debugArchive(t *testing.T, computer string) (a *App, cfg Config, secrets []
 		"[2026/11/15 20:44]  Brambleoak Vexley: secondlife:///app/agent/" + dbgObject + "/about",
 		"  wrapped Fernwhistle line", "Skylarking: wrapped too", "[2026/11/15 20:45]  Brambleoak Vexley is Online", "",
 	}, "\r\n"))
+	// Display names, one over the other, and its plain spelling.
+	write("quillfeather_zanthorpe", "gorsewick.nettlebed.txt", "[2026/11/12 20:42]  Dandelioness (gorsewick.nettlebed): Teasels\n"+
+		"[2026/11/13 20:42]  ᴛʜɪꜱᴛʟᴇʙʟᴏᴏᴍ (gorsewick.nettlebed): Burdocks\n")
+	secrets = append(secrets, "Thistlebloom")
 	write("quillfeather_zanthorpe", "Приветик Мирослав.txt", "\ufeff[2026/11/16 9:42 PM]  Приветик Мирослав: Колокольчик 你好世界\n[2026/11/16 9:43 PM]  Quillfeather Zanthorpe: こんにちは\n")
 	write("quillfeather_zanthorpe", "🦊Foxglovia Ünderhill.txt", "[14.11.2026 20.42] 🦊Foxglovia Ünderhill: broken \xff\xfe byte Wistfulmere\n")
 	write("quillfeather_zanthorpe", "Thistledown Society (group).txt", "[2026/11/17 20:42]  Brambleoak Vexley: agenda Marzipanic\n")

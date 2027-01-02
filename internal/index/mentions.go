@@ -88,10 +88,12 @@ func isWordRune(r rune) bool {
 }
 
 // CleanNickname tidies a nickname the user typed: spaces collapsed, ends
-// trimmed. ok is false when it is too short to look for.
+// trimmed. ok is false when it has no letter or digit. One shorter than
+// MinMentionLetters finds the friend, but is not looked for in what people
+// said (v1.2.10).
 func CleanNickname(s string) (string, bool) {
 	s = strings.Join(strings.Fields(s), " ")
-	return s, letters(s) >= MinMentionLetters
+	return s, letters(s) > 0
 }
 
 // MentionGroups works out the maybe groups of a friend row: its nicknames

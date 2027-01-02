@@ -2,3 +2,5 @@
 # matches if the line ends stay as they are, also on Windows.
 /site/**/*.html text eol=lf
 /site/**/*.png binary
+# An archive made by an old version, and the logs it read, byte for byte.
+/testdata/oldarchives/** -text

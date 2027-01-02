@@ -117,12 +117,12 @@ func (r *run) nameSteps() bool {
 		"%s, %d first-name lines (a longer word left out), none of them among the %d sure results", plural(len(g), "group"), len(first), len(sure))
 
 	okAdd := post(map[string]any{"action": "nickname", "key": friend.Key, "name": friend.Name, "to": "Coby"})
-	short := post(map[string]any{"action": "nickname", "key": friend.Key, "name": friend.Name, "to": "Co"})
+	short := post(map[string]any{"action": "nickname", "key": friend.Key, "name": friend.Name, "to": "~"})
 	onGroup := post(map[string]any{"action": "nickname", "key": group.Key, "name": group.Name, "to": "Teaties"})
 	g = groups()
 	r.check("nickname gets its own group", okAdd == http.StatusOK && len(g) == 2 && g[0].Kind == "nickname" && g[0].Total == 1 && g[1].Kind == "first",
 		"%s: the nickname first (%d line), then the first name", plural(len(g), "group"), totalOf(g, 0))
-	r.check("too short a nickname and a group's nickname refused", short == http.StatusBadRequest && onGroup == http.StatusBadRequest,
+	r.check("a nickname of only signs and a group's nickname refused", short == http.StatusBadRequest && onGroup == http.StatusBadRequest,
 		"answers %d and %d", short, onGroup)
 
 	// v0.12.0: the nickname shows as typed; typing it again with other

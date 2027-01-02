@@ -12,7 +12,7 @@ var topName = regexp.MustCompile(`(?m)^(?:async\s+)?(?:function\*?|const|let|var
 
 // PageScripts are the page's own scripts, in the order index.html loads
 // them.
-var PageScripts = []string{"app.js", "settings.js", "travel.js", "picker.js", "welcome.js"}
+var PageScripts = []string{"app.js", "reindex.js", "settings.js", "travel.js", "picker.js", "welcome.js"}
 
 // GlobalClashes says, without running the page, which top-level names are
 // declared in more than one of the page's scripts, as "name (a.js,

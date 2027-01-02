@@ -99,6 +99,10 @@
   .steps li { counter-increment: step; display: grid; grid-template-columns: 56px 1fr; gap: 16px; align-items: start; }
   .steps li::before { content: counter(step); width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font: 800 20px var(--sans); color: #071421; background: linear-gradient(135deg, var(--cyan), var(--pink)); }
   .steps h3 { margin-top: 4px; }
+  .heads-up { background: #2a1830; border: 2px solid var(--pink); border-radius: 14px; padding: 18px 20px; color: var(--text); font-size: 15.5px; line-height: 1.55; }
+  .heads-up h2, .heads-up h3 { margin: 0 0 8px; letter-spacing: 0; color: #ffc2dd; font-size: 19px; line-height: 1.3; }
+  .heads-up p { margin: 0 0 8px; }
+  .heads-up p:last-child { margin-bottom: 0; }
   .steps p { margin: 0; color: var(--muted); }
   .two { display: grid; grid-template-columns: 1fr 1.15fr; gap: 40px; align-items: center; }
 
@@ -183,11 +187,18 @@
 
 <main id="main" class="wrap doc">
   <h1>Keepsake on a Mac</h1>
-  <p><span class="badge">Version 1.2.8</span></p>
+  <p><span class="badge">Version 1.2.10</span></p>
   <p class="lede">For Macs with Apple's own chip (M1 or later) and macOS 13 or later. It does not run on Macs with an Intel chip.</p>
 
   <section>
     <h2>Install it</h2>
+    <div class="heads-up" style="margin:18px 0 28px">
+      <h3>Updating? Plan a little time for the first start</h3>
+      <p>Version 1.2.10 reads your chats better, so it has to build your search index again, once. It tells you first, and you can choose <b>Not now</b>.</p>
+      <p>For most people it takes a few minutes or less. With millions of lines it can take half an hour. Keep the computer plugged in and awake.</p>
+      <p><b>Your chat logs and your archive are not touched.</b> A backup first is still a good idea: in Keepsake, Settings, Storage and backup, <b>Back up now</b>.</p>
+      <p>New to Keepsake? Then there is nothing to wait for.</p>
+    </div>
     <ol class="steps">
       <li><div><h3>Check your download</h3><p><a href="../verify/index.html">Compare the fingerprint (checksum)</a> with the one in <code>SHA256SUMS-macos.txt</code> on the release page. Only go on if it matches. If your browser opened the ZIP by itself, the ZIP may be in the Trash; drag it back to Downloads to check it.</p></div></li>
       <li><div><h3>Drag it to Applications</h3><p>Double-click the ZIP if it is not open yet. In Finder, drag <b>Keepsake</b> to your <b>Applications</b> folder, and open it from there, <b>not from Downloads</b>.</p></div></li>

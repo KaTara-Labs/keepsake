@@ -29,16 +29,20 @@ import (
 	"keepsake/internal/parser"
 )
 
-// schemaVersion changes whenever the tables, or anything stored in them,
-// change. An index with another version is simply rebuilt, which is always
-// safe. Version 3 moved names into lookup tables, dropped the second copy
+// schemaVersion changes when the tables change. When only the reading of a
+// line changes (who said it, what kind it is), parser.ReaderVersion goes up
+// instead. Either way the user is asked to have the index built again (see
+// made.go). Version 3 moved names into lookup tables, dropped the second copy
 // of each raw line and changed how names are folded for matching. Version 4
 // leaves out lines that earlier versions archived from files that are not
 // chat logs (see parser.Archived). Version 5 shows a line that grew after it
 // was archived (see versions.settle) once, in its finished form. Version 6
 // adds the talk tables behind Show profile (v0.14.0, see talk.go). Version 7
 // shows names where a line links to a person (v0.99.14, see agents.go).
-const schemaVersion = "7"
+// Version 8 (v1.2.10) has the tables of 7 and says which reader filled it;
+// the number went up so that no earlier Keepsake adds lines to it that it
+// read its own way.
+const schemaVersion = "8"
 
 // The schema is built for size: an index row holds small integer ids
 // instead of repeating names, and fingerprints are stored as 16 bytes
@@ -114,7 +118,7 @@ CREATE TABLE superseded(fp BLOB PRIMARY KEY, by BLOB NOT NULL) WITHOUT ROWID;
 CREATE VIRTUAL TABLE lines_fts USING fts5(
   text, content='lines', content_rowid='id', tokenize='trigram remove_diacritics 1', columnsize=0
 );
-` + talkSchema + agentSchema + countSchema + checkedSchema + seekSchema
+` + talkSchema + agentSchema + countSchema + namesSchema + checkedSchema + seekSchema
 
 // Index is an open search index.
 //
@@ -125,10 +129,10 @@ type Index struct {
 	db   *sql.DB
 	path string
 
-	// Created is true when Open made a new, empty index. Upgraded is true
-	// when that was because the old index was made by an earlier version,
-	// so the app can say why it is rebuilding.
-	Created, Upgraded bool
+	Created bool // Open made a new, empty index
+	Older   bool // an older reader filled it (see LookAt)
+
+	keptNames keptNames // what such an index has of the names people showed
 
 	names *lookups // ids of names already stored; loaded on first Sync
 
@@ -159,7 +163,7 @@ type Index struct {
 	talkStale map[int64]bool // chats worked out again since talkData was loaded
 	talkMu    sync.Mutex     // held while talk loads
 
-	shown shownNames // the friends' names on the messages (v0.99.9, see shownnames.go)
+	shown shownNames // the names people showed (v1.2.9, see shownnames.go)
 
 	// How dates whose day/month order their file did not settle are read
 	// (v0.23.0, see dates.go), and whether a Sync indexed lines that make
@@ -171,40 +175,54 @@ type Index struct {
 	unsettled  *unsettledResult // UnsettledDates' last answer
 
 	scratch bool // see CountFromLines
+	beside  bool // see OpenBeside
 
 	agents agentNames // the names shown for links to people (v0.99.14, see agents.go)
 	own    selfNames  // the user's names for their avatars (v1.2.3, see self.go)
 }
 
-// Open opens the index at path, creating it, or rebuilding it from scratch
-// when it was made by a different version of the app.
+// Open opens the index at path, or creates it when there is none. An index
+// from an older reader opens too if its tables can be used; its lines stay
+// as they are. Open never deletes an index another version made: it answers
+// ErrOlder or ErrNewer, and the file is untouched.
 func Open(path string) (*Index, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
+	}
+	made, err := LookAt(path)
+	switch {
+	case err != nil:
+		return nil, err
+	case made.Age == AgeNewer:
+		return nil, ErrNewer
+	case made.Age == AgeOlder && !made.Usable:
+		return nil, ErrOlder
+	}
+	if made.Age == AgeMissing {
+		// What is there has no version: Keepsake was stopped while it made it.
+		if err := removeIndex(path); err != nil {
+			return nil, err
+		}
 	}
 	ix, err := open(path)
 	if err != nil {
 		return nil, err
 	}
-	var v string
-	err = ix.db.QueryRow(`SELECT value FROM meta WHERE key='schema'`).Scan(&v)
-	if err == nil && v == schemaVersion {
+	if made.Age != AgeMissing {
+		if ix.Older = made.Age == AgeOlder; ix.Older {
+			if ix.keptNames, err = lookAtNames(ix.db); err != nil {
+				ix.db.Close()
+				return nil, err
+			}
+		}
 		// What was added to the index without a new schemaVersion.
-		if _, err := ix.db.Exec(countSchema + checkedSchema); err != nil {
+		if _, err := ix.db.Exec(countSchema + namesSchema + checkedSchema); err != nil {
 			ix.db.Close()
 			return nil, fmt.Errorf("add to index: %w", err)
 		}
 		return ix, nil
 	}
-	upgraded := err == nil // an older index, not a missing one
-	ix.db.Close()
-	if err := removeIndex(path); err != nil {
-		return nil, err
-	}
-	if ix, err = open(path); err != nil {
-		return nil, err
-	}
-	ix.Created, ix.Upgraded = true, upgraded
+	ix.Created = true
 	// auto_vacuum must be chosen before the first table exists. Incremental
 	// mode lets Tidy hand free pages back to the disk without rewriting the
 	// whole file the way VACUUM does.
@@ -216,7 +234,7 @@ func Open(path string) (*Index, error) {
 		ix.db.Close()
 		return nil, fmt.Errorf("create index: %w", err)
 	}
-	if _, err := ix.db.Exec(`INSERT INTO meta VALUES('schema', ?)`, schemaVersion); err != nil {
+	if err := stamp(ix.db); err != nil {
 		ix.db.Close()
 		return nil, err
 	}
@@ -271,7 +289,7 @@ func (ix *Index) Rebuild() error {
 	if err != nil {
 		return err
 	}
-	ix.db, ix.names, ix.Created = fresh.db, nil, true
+	ix.db, ix.names, ix.Created, ix.Older, ix.keptNames = fresh.db, nil, true, false, namesWhole
 	ix.agents.forget()
 	ix.settled()
 	return nil
@@ -324,14 +342,19 @@ var TidyParts = []string{"merging its pieces", "freeing disk space", "saving"}
 // big index, so progress (if not nil) is told as each part starts and when
 // all are done, and the bar never sits without a label.
 func (ix *Index) Tidy(progress func(done int, label string)) error {
+	return ix.TidyUntil(context.Background(), progress)
+}
+
+// TidyUntil is Tidy that stops when ctx ends.
+func (ix *Index) TidyUntil(ctx context.Context, progress func(done int, label string)) error {
 	if progress == nil {
 		progress = func(int, string) {}
 	}
 	parts := []func() error{
 		func() error {
-			return ix.merge(func(steps int) { progress(0, fmt.Sprintf("%s (%d)", TidyParts[0], steps)) })
+			return ix.merge(ctx, func(steps int) { progress(0, fmt.Sprintf("%s (%d)", TidyParts[0], steps)) })
 		},
-		func() error { _, err := ix.db.Exec(`PRAGMA incremental_vacuum`); return err },
+		func() error { _, err := ix.db.ExecContext(ctx, `PRAGMA incremental_vacuum`); return err },
 		func() error { ix.checkpoint(); return nil },
 	}
 	for i, part := range parts {
@@ -353,8 +376,7 @@ const mergeStep = 1000
 // sits for seconds with nothing to show. A negative step size tells FTS5 to
 // work towards a full merge; a step that changes almost nothing means it is
 // done (this is FTS5's documented way to tell).
-func (ix *Index) merge(step func(steps int)) error {
-	ctx := context.Background()
+func (ix *Index) merge(ctx context.Context, step func(steps int)) error {
 	conn, err := ix.db.Conn(ctx) // total_changes counts per connection
 	if err != nil {
 		return err
@@ -477,6 +499,12 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	w.lap(PartLook)
 	n, err := ix.refreshCounts(func() { p.Counting = true; progress(p) })
 	res.Took.Counted += n
+	if err != nil {
+		w.lap(PartCount)
+		return res, err
+	}
+	read, err := ix.refreshNames()
+	wrote = wrote || read
 	w.lap(PartCount)
 	if err != nil {
 		return res, err
@@ -537,6 +565,9 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 		}
 	}
 	progress(p)
+	if res.Stopped && ix.beside {
+		return res, nil // all of it is thrown away
+	}
 	// Lines with a date like 03/04/2026 may settle, or need, the order of
 	// lines indexed before them (v0.23.0).
 	if ix.takeRedate() {
@@ -578,6 +609,10 @@ func (ix *Index) Sync(ctx context.Context, dataDir string, progress func(SyncPro
 	}
 	n, err = ix.refreshCounts(nil)
 	res.Took.Counted += n
+	if err == nil {
+		read, err = ix.refreshNames()
+		wrote = wrote || read
+	}
 	w.lap(PartRecount)
 	if err != nil {
 		return res, err
@@ -669,6 +704,9 @@ func (ix *Index) MarkBuilt() error {
 	return err
 }
 
+// readLine is parser.Read; a test puts the reader before it here.
+var readLine = parser.Read
+
 // tickEvery is how many records applyChunk indexes between progress
 // reports: a few hundredths of a second of work.
 const tickEvery = 500
@@ -711,6 +749,7 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 	touched := map[int64]bool{} // IM chats whose talk rows are to be worked out again
 	counted := map[int64]bool{} // conversations to be counted again
 	grew := newGrowth(tx, chunkID)
+	shown := &chunkNames{}
 	added := 0
 	linked := false            // a line links to a person (v0.99.14)
 	var of *orderFinder        // settles dates like 03/04/2026 (v0.23.0), made when first needed
@@ -741,6 +780,10 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return 0, err
 		}
+		// Who said it and what, as people see it (v1.2.10). The archive's own
+		// answer is frozen in the fingerprint and stays there.
+		who, kind, said := readLine(r.Chat, parser.ChatType(r.ChatType), r.Speaker, parser.Kind(r.Kind), r.Text)
+		r.Speaker, r.Kind, r.Text = who, string(kind), said
 		if d, ok := readOrderDate(r.Stamp); ok {
 			// A date whose reading needs the day/month order: the
 			// archive left it without a date unless its file settled
@@ -793,6 +836,7 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 			}
 			linked = true
 		}
+		shown.line(id, conv, r.Speaker, r.Kind, r.Date, r.Time)
 		if err := grew.line(id, chat, conv, r.ChatType == string(parser.TypeIM), touched, counted); err != nil {
 			return 0, err
 		}
@@ -808,6 +852,9 @@ func (ix *Index) applyChunk(dataDir string, c archive.Chunk, tick func(done, tot
 		return 0, err
 	}
 	if err := markCounts(tx, counted, chunkID); err != nil {
+		return 0, err
+	}
+	if err := shown.save(tx, chunkID, ix.keptNames); err != nil {
 		return 0, err
 	}
 	w.lap(PartNumbers)
@@ -873,14 +920,17 @@ func (v *versions) settle(r archive.Record, fp []byte, canon int64, touched, cou
 		text  string
 		chunk string
 		rec   int
+		who   string // the name it shows (see lineName)
 	}
 	var others []other
 	for rows.Next() {
 		var o other
-		if err := rows.Scan(&o.id, &o.chat, &o.conv, &o.fp, &o.text, &o.chunk, &o.rec); err != nil {
+		var speaker, kind string
+		if err := rows.Scan(&o.id, &o.chat, &o.conv, &o.fp, &o.text, &o.chunk, &o.rec, &speaker, &kind); err != nil {
 			rows.Close()
 			return false, err
 		}
+		o.who = lineName(speaker, kind)
 		others = append(others, o)
 	}
 	rows.Close()
@@ -907,6 +957,12 @@ func (v *versions) settle(r archive.Record, fp []byte, canon int64, touched, cou
 				return false, err
 			}
 			touched[o.chat], counted[o.conv] = true, true
+			if o.who != "" && o.who != lineName(r.Speaker, r.Kind) {
+				// It was cut off in the middle of the name.
+				if _, err := v.stmts.namesOf.Exec(o.conv); err != nil {
+					return false, err
+				}
+			}
 		case len(raw) > len(r.Raw) && strings.HasPrefix(raw, r.Raw):
 			// The finished version is indexed already.
 			_, err := v.stmts.supersede.Exec(fp, o.fp)
@@ -941,6 +997,7 @@ func (v *versions) raw(chunk string, rec int) (string, error) {
 type inserts struct {
 	line, fts, source, hasLine, chat, speaker, file *sql.Stmt
 	samePlace, ftsDelete, deleteLine, supersede     *sql.Stmt
+	namesOf                                         *sql.Stmt
 	linked, link, deleteLinked, deleteLinks         *sql.Stmt
 }
 
@@ -957,8 +1014,11 @@ func prepareInserts(tx *sql.Tx) (*inserts, error) {
 		{&s.hasLine, `SELECT 1 FROM lines WHERE fp=? UNION ALL SELECT 1 FROM superseded WHERE fp=? LIMIT 1`},
 		// Other lines indexed from the same place with the same timestamp.
 		// The sources index finds them; there is almost never one.
-		{&s.samePlace, `SELECT l.id, l.chat, l.conv, l.fp, l.text, c.path, l.rec FROM sources s JOIN lines l ON l.fp = s.fp JOIN chunks c ON c.id = l.chunk
+		{&s.samePlace, `SELECT l.id, l.chat, l.conv, l.fp, l.text, c.path, l.rec, p.name, l.kind
+			FROM sources s JOIN lines l ON l.fp = s.fp JOIN chunks c ON c.id = l.chunk JOIN speakers p ON p.id = l.speaker
 			WHERE s.canon = ? AND s.line = ? AND s.fp <> ? AND l.stamp = ? AND l.day = ?`},
+		// The names of a chat whose line was replaced are read again.
+		{&s.namesOf, `INSERT OR IGNORE INTO namedirty(conv) VALUES (?)`},
 		{&s.ftsDelete, `INSERT INTO lines_fts(lines_fts, rowid, text) VALUES ('delete', ?, ?)`},
 		{&s.deleteLine, `DELETE FROM lines WHERE id = ?`},
 		{&s.linked, `INSERT INTO linked (line, raw, noname, offer) VALUES (?,?,?,?)`},

@@ -42,6 +42,16 @@ var SmallLimits = map[string]Limit{
 	"Find a name, the first letter": {Pages: 4_800, Allocs: 300_000, Took: stuck}, // 2,380, and 97,000 allocations
 	"Find a name, each next letter": {Pages: 20, Allocs: 2_000, Took: stuck},      // 0, and 95 allocations
 
+	// Looked up among the rows the lists have in memory (1.2.9).
+	"A name clicked, first time":      {Pages: 20, Allocs: 150_000, Took: stuck}, // 0, and 62,000 allocations
+	"A name clicked, after new lines": {Pages: 20, Allocs: 150_000, Took: stuck}, // the same
+	"A name clicked, again":           {Pages: 20, Allocs: 2_000, Took: stuck},   // 0, and 115 allocations
+	// Goes back from the newest line until it has a page of them.
+	"Search for what somebody said": {Pages: 7_500, Took: stuck}, // 3,710
+	// The same as from: with the friend's account: one person's lines are
+	// further apart than those of everybody with one display name.
+	"Search by a name you gave a friend": {Pages: 31_000, Took: stuck}, // 15,173
+
 	// Goes with the lines of that chat, 5,271 here.
 	"Open the biggest chat": {Pages: 22_000, Took: stuck}, // 11,026
 }
@@ -76,6 +86,15 @@ var FullLimits = map[string]Limit{
 
 	"Find a name, the first letter": {Pages: 55_000, Allocs: 2_000_000, Took: time.Second}, // 27,200, and 975,000 allocations; 87 ms
 	"Find a name, each next letter": {Pages: 20, Allocs: 2_000, Took: time.Second / 5},     // 0, and 106 allocations
+
+	"A name clicked, first time":      {Pages: 20, Allocs: 1_500_000, Took: time.Second}, // 0, and 638,000 allocations; 42 ms
+	"A name clicked, after new lines": {Pages: 20, Allocs: 1_500_000, Took: time.Second}, // the same
+	"A name clicked, again":           {Pages: 20, Allocs: 2_000, Took: time.Second / 5}, // 0, and 118 allocations
+	"Search for what somebody said":   {Pages: 650_000, Took: 2 * time.Second},           // 321,700, 124 ms; 423,100 before 1.2.9
+	// As long as from: with that friend's account, before and after 1.2.10:
+	// one person's newest lines are far apart. Two ways of looking race each
+	// other, and the pages are those of both until one is done.
+	"Search by a name you gave a friend": {Pages: 8_000_000, Took: 10 * time.Second}, // 620,000 to 4,069,000, 1.3 s
 
 	// Goes with the lines of that chat, 391,700 here.
 	"Open the biggest chat": {Pages: 1_500_000, Took: 10 * time.Second}, // 727,500, 1 s

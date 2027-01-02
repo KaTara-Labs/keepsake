@@ -22,7 +22,7 @@ func (a *App) ReadAhead(ctx context.Context) {
 		case <-tick.C:
 		}
 		a.mu.Lock()
-		busy, closing, built := a.running, a.closing, a.ix.Built()
+		busy, closing, built := a.running || a.ask != nil, a.closing, a.ix.Built()
 		a.mu.Unlock()
 		if closing {
 			return

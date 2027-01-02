@@ -298,6 +298,11 @@ func (m *debugMaker) about() error {
 	}
 	p := filepath.Join(m.cfg.indexDir(), index.FileName)
 	m.line("Search index size: %s", debugreport.MB(places.FileSizes(p, p+"-wal")))
+	if made, err := m.a.ix.Made(); err != nil {
+		m.line("Reader version of the search index: not known (%s)", debugKind(err))
+	} else {
+		m.line("Reader version of the search index: %d (this version's is %d)", made.Reader, index.Reader)
+	}
 	m.line("Computers in the archive: %d", archive.Count(m.cfg.DataDir))
 	stats, err := m.a.ix.Stats()
 	if err != nil {

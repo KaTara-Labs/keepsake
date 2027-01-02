@@ -52,6 +52,26 @@ func manyPeople(n int) string {
 	return person(n) + lastTails[(n/(len(firstNames)*len(lastNames)))%len(lastTails)]
 }
 
+// shownAs is a person as a viewer writes one with a display name, "Display
+// Name (user.name)". The n-th word is the display name, every fourth in
+// small capitals (v1.2.9).
+func shownAs(n int, person string) string {
+	n %= len(words)
+	name := words[n]
+	if n%4 == 0 {
+		name = SmallCaps(name)
+	}
+	return name + " (" + strings.ToLower(strings.ReplaceAll(person, " ", ".")) + ")"
+}
+
+// SmallCaps writes a word in the small capitals people like in their display
+// names.
+func SmallCaps(s string) string { return smallCaps.Replace(strings.ToLower(s)) }
+
+var smallCaps = strings.NewReplacer("a", "ᴀ", "b", "ʙ", "c", "ᴄ", "d", "ᴅ", "e", "ᴇ", "f", "ꜰ", "g", "ɢ", "h", "ʜ", "i", "ɪ",
+	"j", "ᴊ", "k", "ᴋ", "l", "ʟ", "m", "ᴍ", "n", "ɴ", "o", "ᴏ", "p", "ᴘ", "r", "ʀ", "s", "ꜱ", "t", "ᴛ", "u", "ᴜ", "v", "ᴠ",
+	"w", "ᴡ", "y", "ʏ", "z", "ᴢ")
+
 // History writes one person's very long history.
 func History(out string, seed uint64, s Shape) (Written, error) {
 	g := &gen{r: rand.New(rand.NewPCG(seed, 42))}
@@ -70,7 +90,7 @@ func (g *gen) big(out string, s Shape) error {
 		for range n {
 			p := manyPeople(g.r.IntN(s.Friends))
 			if g.r.IntN(3) == 0 { // some show a display name
-				p = words[g.r.IntN(len(words))] + " (" + strings.ToLower(strings.ReplaceAll(p, " ", ".")) + ")"
+				p = shownAs(g.r.IntN(len(words)), p)
 			}
 			out = append(out, p)
 		}
@@ -78,7 +98,14 @@ func (g *gen) big(out string, s Shape) error {
 	}
 	for i := range s.Friends {
 		p := manyPeople(i)
-		add(p+".txt", p, "")
+		switch {
+		case i%9 == 0: // two display names (v1.2.9)
+			add(p+".txt", shownAs(i, p), "", shownAs(i+5, p))
+		case i%3 == 0:
+			add(p+".txt", shownAs(i, p), "")
+		default:
+			add(p+".txt", p, "")
+		}
 	}
 	for i := range s.Conferences {
 		add(fmt.Sprintf("Conference %08x.txt", uint32(i)*2654435761), some(4)...)

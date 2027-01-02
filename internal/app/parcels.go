@@ -238,6 +238,10 @@ func (a *App) SyncNow() error {
 		defer a.mu.Unlock()
 		return a.busy()
 	}
+	if a.waits() {
+		a.mu.Unlock()
+		return ErrAsk
+	}
 	a.parcelNext = parcelWork{pick: true, drop: true, asked: true}
 	a.quiet, a.result = false, nil
 	readLogs := !a.cfg.NoAutoUpdate && !a.welcome && !a.fresh

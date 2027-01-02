@@ -317,7 +317,7 @@ func (ix *Index) planConversation(ctx context.Context, p *ExportPlan, sel Export
 		if err != nil {
 			return err
 		}
-		pl, err := compile("", Filters{Since: sel.Filters.Since, Until: sel.Filters.Until})
+		pl, err := ix.compile("", Filters{Since: sel.Filters.Since, Until: sel.Filters.Until})
 		if err != nil {
 			return err
 		}
@@ -327,7 +327,7 @@ func (ix *Index) planConversation(ctx context.Context, p *ExportPlan, sel Export
 	if f.With == nil {
 		return &query.Error{Msg: "No chat picked."}
 	}
-	pl, err := compile("", f)
+	pl, err := ix.compile("", f)
 	if err != nil {
 		return err
 	}
@@ -340,7 +340,7 @@ func (ix *Index) planConversation(ctx context.Context, p *ExportPlan, sel Export
 // first, so when the export is over the limit and Newest is set it holds
 // the newest results whole.
 func (ix *Index) planResults(ctx context.Context, p *ExportPlan, sel ExportSel) error {
-	pl, err := compile(sel.Query, sel.Filters)
+	pl, err := ix.compile(sel.Query, sel.Filters)
 	if err != nil {
 		return err
 	}

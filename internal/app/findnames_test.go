@@ -40,7 +40,7 @@ func TestFindNames(t *testing.T) {
 	defer a.Close()
 	a.StartUpdate(true)
 	wait(t, a)
-	find := func(avatar, typed string) (names []string, by map[string]string) {
+	find := func(avatar, typed string) (names []string, by map[string]FoundBy) {
 		t.Helper()
 		l, by, err := a.FindNames(avatar, typed)
 		if err != nil {
@@ -75,8 +75,8 @@ func TestFindNames(t *testing.T) {
 		{"", "finch", friend, ""},
 		{"", "MARLOW.FI", friend, ""},
 		{"", "marlow_finch", friend, ""},
-		{"", "zoe", friend, "Zoë Étoile (marlow.finch)"},
-		{"", "etoile zoe", friend, "Zoë Étoile (marlow.finch)"},
+		{"", "zoe", friend, "~zoe etoile"}, // shown, in other letters,
+		{"", "Étoile zoë", friend, ""},
 		{"", "old moon", friend, "Old Moon (marlow.finch)"},
 		{"", "𝓬𝓸𝓫𝓪𝓵𝓽", cobalt, ""},
 		{"", "blueb", cobalt, "Bluebird"},
@@ -98,7 +98,10 @@ func TestFindNames(t *testing.T) {
 		names, by := find(c.avatar, c.typed)
 		said := ""
 		for _, v := range by {
-			said = v
+			said = v.Name
+			if v.Plain != "" {
+				said += "~" + v.Plain
+			}
 		}
 		if got := strings.Join(names, " "); got != c.want || said != c.by {
 			t.Errorf("%q on %q: %q by %q, want %q by %q", c.typed, c.avatar, got, said, c.want, c.by)

@@ -38,28 +38,39 @@ func OpenReadOnly(path string, live bool) (*Index, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	mode := "mode=ro"
 	if !live {
 		if fi, err := os.Stat(path + "-wal"); err == nil && fi.Size() > 0 {
 			return nil, ErrUnsavedIndex
 		}
-		mode += "&immutable=1"
 	}
-	name := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.ToSlash(path))
-	db, err := sql.Open("sqlite", "file:"+name+"?"+mode+"&_pragma=query_only(1)&_pragma=busy_timeout(10000)")
+	db, err := openToRead(path, live)
 	if err != nil {
 		return nil, err
 	}
-	var v string
-	err = db.QueryRow(`SELECT value FROM meta WHERE key='schema'`).Scan(&v)
-	if err != nil || v != schemaVersion {
-		db.Close()
-		if err != nil && !strings.Contains(err.Error(), "no such table") && !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
-		}
-		return nil, ErrOtherIndex
+	made, err := madeBy(db)
+	if err == nil && !made.Usable {
+		err = ErrOtherIndex
 	}
-	return &Index{db: db, path: path, dirty: true, gen: gens.Add(1)}, nil
+	kept := namesWhole
+	if err == nil && made.Age == AgeOlder {
+		kept, err = lookAtNames(db)
+	}
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Index{db: db, path: path, dirty: true, gen: gens.Add(1), Older: made.Age == AgeOlder, keptNames: kept}, nil
+}
+
+// openToRead opens an index file for reading only. live is as in
+// OpenReadOnly.
+func openToRead(path string, live bool) (*sql.DB, error) {
+	mode := "mode=ro"
+	if !live {
+		mode += "&immutable=1"
+	}
+	name := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.ToSlash(path))
+	return sql.Open("sqlite", "file:"+name+"?"+mode+"&_pragma=query_only(1)&_pragma=busy_timeout(10000)")
 }
 
 // CloseReadOnly closes an index from OpenReadOnly, without the saving that

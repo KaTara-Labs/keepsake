@@ -634,7 +634,7 @@ func (ix *Index) DayLines(p Pick, avatar, day string, n int) ([]Line, error) {
 // mentioned them" asks it of Everywhere and of each "maybe" group. Lines
 // with no date are left out: nobody can say when they were.
 func (ix *Index) Oldest(f Filters) (*Line, error) {
-	p, err := compile("", f)
+	p, err := ix.compile("", f)
 	if err != nil {
 		return nil, err
 	}
@@ -657,7 +657,7 @@ func (ix *Index) Oldest(f Filters) (*Line, error) {
 // Find returns up to n lines a search finds, newest first, with no
 // counting and no paging: for the Rezday button, which reads them all.
 func (ix *Index) Find(q string, f Filters, n int) ([]Line, error) {
-	p, err := compile(q, f)
+	p, err := ix.compile(q, f)
 	if err != nil {
 		return nil, err
 	}

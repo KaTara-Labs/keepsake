@@ -565,20 +565,19 @@ func TestWarnBoxContrast(t *testing.T) {
 	}
 }
 
-// TestFriendTitle (v0.99.8): a friend's chat title is written from the
-// names on the messages, as text, on one line; other tabs, a name the user
-// chose and a chat with no such message keep the row's title, and the list
-// never uses it.
+// TestFriendTitle (v0.99.8): a friend's chat title is the display name the
+// list has for the row (v1.2.9), with the account beside it, as text, on one
+// line; a row without one keeps its title.
 func TestFriendTitle(t *testing.T) {
 	js, css := page(t, "app.js"), page(t, "app.css")
 	f := between(t, js, "function friendTitle(p) {", "\n}\n")
-	for _, want := range []string{"f && f.name && f.user", "!p.renamed", `p.place === "friends" || p.place === "hidden"`, "h.textContent = rowTitle(p); return;"} {
+	for _, want := range []string{"on = !!p.display;", "h.textContent = rowTitle(p); return;", `showPlain("conv", p);`} {
 		if !strings.Contains(f, want) {
 			t.Errorf("friendTitle: missing %s", want)
 		}
 	}
-	if strings.Count(js, "friendTitle(") != 2 || strings.Count(js, "state.friend = null;") != 1 {
-		t.Error("the name is used outside the chat's title, or not cleared for the next chat")
+	if strings.Count(js, "friendTitle(") != 2 {
+		t.Error("the title is written somewhere else too")
 	}
 	rule := between(t, css, ".conv-head h1.conv-friend {", "}")
 	if !strings.Contains(rule, "white-space: nowrap;") || !strings.Contains(rule, "overflow: hidden;") {

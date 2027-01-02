@@ -33,11 +33,12 @@ It makes a small made-up history, does what people wait for, and fails when one 
 - a check for new chats: when Keepsake opens, with nothing new, with a few new lines, with a link to a person, and with a date like 03/04/2026;
 - the number of lines at the top, the lists, a friend's profile and a Calendar month, the first time and again after new lines;
 - finding a name, for the first letter and for each next one;
+- a click on a name in a chat, and everything that person said (`from:`);
 - opening the longest chat.
 
 The limits are in `internal/speedguard/limits.go`, about twice what each took when it was set. They count work, not seconds: how many pages of the index were looked at, and for what is done in memory how many pieces of memory were asked for. Both are nearly the same on every computer, however busy it is. There is a limit in seconds too, but only something badly wrong reaches it.
 
-**Any change to the lists, search, counts or indexing comes with numbers from before and after, on the large made-up history.** Put them in the pull request. Search itself is not in the guard: measure it with `scripts/measure`. The large history has 7.7 million lines; the logs, the archive and the index take about 7 GB, and the first run about 15 minutes:
+**Any change to the lists, search, counts or indexing comes with numbers from before and after, on the large made-up history.** Put them in the pull request. Searching for words is not in the guard: measure it with `scripts/measure`. The large history has 7.7 million lines; the logs, the archive and the index take about 7 GB, and the first run about 15 minutes:
 
 ```bash
 go run ./scripts/makestress -big -out /tmp/big/logs
@@ -50,6 +51,22 @@ go run ./scripts/checkspeed -logs /tmp/big/logs -work /tmp/big/work
 Later runs with the same folders take about half a minute. Each adds a few lines to the made-up logs, so to compare two versions, copy `/tmp/big` after the first run and give each version its own copy, put back in the same place. `checkspeed` says what is over its limit and then ends with exit code 1. On a slow computer the limits in seconds may be too tight; the pages are what counts. `go run ./scripts/checkspeed -small -work /tmp/small` shows the numbers of the small history.
 
 When the guard fails, find out what grew before you raise a limit. Usually something goes through every line where it used to look up a few. If the extra work is worth it, raise the limit and say why in the same change.
+
+## Reader rules
+
+What Keepsake makes of a chat line comes in two parts, and they have different rules.
+
+**The ID of a line never changes.** It is worked out from the line as it was written (`archive.Fingerprint`, and the parts of `internal/parser/parser.go` marked FROZEN) and is stored in people's archives. Change it, and every line people have would be stored a second time. That also goes for who the frozen part takes as the speaker, because that is in the ID. `TestFingerprintIsFrozen` holds examples; if it fails, the change is wrong, not the test.
+
+**Everything else can get better**: who said a line, whether it is a message, an action or a system line. That reading is done by `parser.Read` (`internal/parser/reader.go`), only on the way into the search index, so nothing in an archive changes.
+
+When you change what that reading gives for any line, or anything else that an index made earlier would not have:
+
+1. Raise `ReaderVersion` in `internal/parser/reader.go` by one, and say there what changed.
+2. Nothing else is needed for the update: on the next start Keepsake sees that the index was made by an older reader and asks the user to build it again, once, however many versions they skipped.
+3. Add lines to `internal/parser/reader_test.go` that show the difference, and some that must not change.
+
+Do not raise it for anything else. On a large archive a rebuild takes a long time, so collect such changes into one version where you can.
 
 ## Before sending a change
 

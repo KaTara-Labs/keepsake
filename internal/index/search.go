@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"regexp/syntax"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -118,6 +119,11 @@ type Filters struct {
 	// by folder name: their lines are left out of every search, with any
 	// avatar picked. Nothing is removed from the index.
 	Hidden []string
+
+	// Called gives the friends with names from "Also called…" (v1.2.10), so
+	// that from: and Person find what they said by those names too. It is
+	// asked only when one of the two is used.
+	Called func() ([]Called, error)
 }
 
 // Page is one page of search results.
@@ -138,7 +144,7 @@ type Count struct {
 // It does not count the results: a page comes back as soon as it is found,
 // and Count fills in the totals afterwards. Cancelling ctx stops the search.
 func (ix *Index) Search(ctx context.Context, q string, f Filters, offset, limit int) (Page, *query.Highlighter, error) {
-	p, err := compile(q, f)
+	p, err := ix.compile(q, f)
 	if err != nil {
 		return Page{}, nil, err
 	}
@@ -165,7 +171,7 @@ func (ix *Index) Search(ctx context.Context, q string, f Filters, offset, limit 
 // in. The page of results never waits for it, so it always counts every
 // line: an exact number arrives a moment after the results.
 func (ix *Index) Count(ctx context.Context, q string, f Filters) (Count, error) {
-	p, err := compile(q, f)
+	p, err := ix.compile(q, f)
 	if err != nil {
 		return Count{}, err
 	}
@@ -397,12 +403,12 @@ func (p *plan) highlighter() *query.Highlighter {
 }
 
 // compile parses a query and its filters into SQL.
-func compile(q string, f Filters) (*plan, error) {
+func (ix *Index) compile(q string, f Filters) (*plan, error) {
 	node, err := query.Parse(q)
 	if err != nil {
 		return nil, err
 	}
-	w := &where{}
+	w := &where{kept: ix.keptNames, called: f.Called}
 	if err := w.node(node); err != nil {
 		return nil, err
 	}
@@ -418,6 +424,9 @@ func compile(q string, f Filters) (*plan, error) {
 type where struct {
 	parts []string
 	args  []any
+
+	kept   keptNames
+	called func() ([]Called, error) // see Filters.Called
 
 	// slow is set when some line test runs Go code or LIKE on the text;
 	// narrow is set when a top-level condition uses the trigram index,
@@ -442,7 +451,7 @@ func (w *where) node(n query.Node) error {
 	if n == nil {
 		return nil
 	}
-	s, args, err := cond(n)
+	s, args, err := w.cond(n)
 	if err != nil {
 		return err
 	}
@@ -504,14 +513,14 @@ func anyNode(items []query.Node, test func(query.Node) bool) bool {
 }
 
 // cond turns one query node into SQL.
-func cond(n query.Node) (string, []any, error) {
+func (w *where) cond(n query.Node) (string, []any, error) {
 	switch v := n.(type) {
 	case query.And:
-		return join(v.Items, " AND ")
+		return w.join(v.Items, " AND ")
 	case query.Or:
-		return join(v.Items, " OR ")
+		return w.join(v.Items, " OR ")
 	case query.Not:
-		s, args, err := cond(v.Item)
+		s, args, err := w.cond(v.Item)
 		return "NOT (" + s + ")", args, err
 	case query.Text:
 		s, args := textCond(v)
@@ -524,12 +533,12 @@ func cond(n query.Node) (string, []any, error) {
 	case query.Regex:
 		return regexCond(v.Pattern)
 	case query.Filter:
-		return filterCond(v)
+		return w.filterCond(v)
 	}
 	return "", nil, errors.New("unknown query part")
 }
 
-func join(items []query.Node, op string) (string, []any, error) {
+func (w *where) join(items []query.Node, op string) (string, []any, error) {
 	var parts []string
 	var args []any
 	items, merged := mergeWords(items, op)
@@ -537,7 +546,7 @@ func join(items []query.Node, op string) (string, []any, error) {
 		parts, args = append(parts, ftsMatch), append(args, merged)
 	}
 	for _, it := range items {
-		s, a, err := cond(it)
+		s, a, err := w.cond(it)
 		if err != nil {
 			return "", nil, err
 		}
@@ -719,14 +728,90 @@ func nameLike(lineCol, table, column, typed string) (string, []any) {
 		[]any{likeContains(textnorm.Fold(typed))}
 }
 
+// speakerLike is nameLike for who wrote a line. It also finds
+//
+//   - a name in lookalike letters by its plain spelling, so "lara" finds
+//     "ʟᴀʀᴀ" (v1.2.9). That is worked out only for the names that are not in
+//     plain letters already;
+//   - everything a friend said by a name the user gave them in "Also
+//     called…" (v1.2.10), by the friend's accounts;
+//   - in an index v1.2.9 made, which Not now kept, the lines whose name its
+//     reader took for part of the text.
+//
+// This decides what is found, never who is who.
+func (w *where) speakerLike(typed string) (string, []any, error) {
+	accounts, err := w.accountsCalled(typed)
+	if err != nil {
+		return "", nil, err
+	}
+	plain := likeContains(textnorm.Plain(typed))
+	given, in := "", []any{} // the accounts, as a condition on a name
+	if len(accounts) > 0 {
+		given = ` OR kc_account(%s) IN (?` + strings.Repeat(",?", len(accounts)-1) + `)`
+		for _, a := range accounts {
+			in = append(in, a)
+		}
+	}
+	on := func(name string) string { return strings.ReplaceAll(given, "%s", name) }
+	s := `l.speaker IN (SELECT id FROM speakers WHERE fold LIKE ? ESCAPE '\'
+		OR name GLOB '*[^ -~]*' AND kc_plain(name) LIKE ? ESCAPE '\'` + on("name") + `)`
+	args := append([]any{plain, plain}, in...)
+	if w.kept == namesFrom129 {
+		s += ` OR l.id IN (SELECT id FROM lines WHERE ` + longNameLine + ` AND (kc_plain(kc_longname(text)) LIKE ? ESCAPE '\'` + on("kc_longname(text)") + `))`
+		args = append(append(args, plain), in...)
+	}
+	return "(" + s + ")", args, nil
+}
+
+// Called is a friend with the names the user gave them in "Also called…".
+type Called struct {
+	Names    []string
+	Accounts []string // see Accounts
+}
+
+// accountsCalled are the accounts of the friends one of whose given names
+// holds what was typed. Two friends may have the same name: both are found.
+func (w *where) accountsCalled(typed string) ([]string, error) {
+	typed = textnorm.Plain(strings.TrimSpace(typed))
+	if w.called == nil || typed == "" {
+		return nil, nil
+	}
+	friends, err := w.called()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range friends {
+		if slices.ContainsFunc(f.Names, func(n string) bool { return strings.Contains(plainForms(n), typed) }) {
+			out = append(out, f.Accounts...)
+		}
+	}
+	return out, nil
+}
+
+// speakerAccount is the FriendKey of the account a line's name shows, or of
+// the name itself where it shows none.
+func speakerAccount(name string) string {
+	display, user := SplitSpeaker(name)
+	if user == "" {
+		user = display
+	}
+	return FriendKey(user)
+}
+
+// plainForms is a name typed plainly, as it is and word by word: a name
+// like "ʟᴀʀᴀ♥ᴍᴏᴏɴ" is found by "lara moon" too.
+func plainForms(name string) string {
+	return textnorm.Plain(name) + "\n" + textnorm.PlainWords(name)
+}
+
 // knownDay excludes lines with no known date from date filters.
 const knownDay = "l.day <> ''"
 
-func filterCond(f query.Filter) (string, []any, error) {
+func (w *where) filterCond(f query.Filter) (string, []any, error) {
 	switch f.Field {
 	case "from":
-		s, a := nameLike("speaker", "speakers", "fold", f.Value)
-		return s, a, nil
+		return w.speakerLike(f.Value)
 	case "in":
 		s, a := nameLike("chat", "chats", "chat_fold", f.Value)
 		return s, a, nil
@@ -782,7 +867,10 @@ func (w *where) filters(f Filters) error {
 		}
 	}
 	if f.Person != "" {
-		s, a := nameLike("speaker", "speakers", "fold", f.Person)
+		s, a, err := w.speakerLike(f.Person)
+		if err != nil {
+			return err
+		}
 		w.add(s, a...)
 	}
 	if f.Since != "" {

@@ -594,7 +594,7 @@ async function showNearbyChat(t, from) {
     // accent bar, with the "you" tag kept (colour is never the only sign).
     return el("li", { class: "nc-line" + (l.mark ? " nc-" + l.mark : "") + (l.mine || l.mark === "you" ? " mine" : "") },
       el("span", { class: "nc-time muted small" }, when), " ",
-      el("b", { class: "nc-who" }, l.speaker || "Viewer"),
+      nameTag("b", "nc-who", l, l.speaker || "Viewer", false),
       l.mark ? el("span", { class: "nc-mark small" }, NEARBY_MARKS[l.mark] || "") : null,
       el("span", { class: "nc-text" }, said),
       ...whoButtons(l, () => showNearbyChat(t, from)).flatMap((b) => [" ", b]));
@@ -617,20 +617,7 @@ function closeNearbyChat() {
 // copyTripLink copies the trip's map link. Nothing is opened or fetched.
 // The icon turns into a tick and the line says "Copied" for a moment.
 async function copyTripLink(t, btn, note) {
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(t.link);
-    ok = true;
-  } catch {
-    const box = el("textarea", { class: "visually-hidden", readonly: "" });
-    box.value = t.link;
-    document.body.append(box);
-    box.select();
-    try { ok = document.execCommand("copy"); } catch { ok = false; }
-    box.remove();
-    // Selecting the hidden box took the focus: give it back.
-    btn.focus({ preventScroll: true });
-  }
+  const ok = await copyText(t.link);
   const said = ok ? "Copied" : "Couldn't copy";
   btn.setAttribute("aria-label", said);
   if (ok) btn.replaceChildren(icon("check"));

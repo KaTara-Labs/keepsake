@@ -49,10 +49,12 @@ type Entry struct {
 	Date       string     // "YYYY-MM-DD", "YYYY-MM" (month only) or ""
 	Time       string     // "HH:MM" or "HH:MM:SS", 24-hour, or ""
 	DateSource DateSource // how Date was found
-	Speaker    string     // who wrote it, "" when unknown
-	Kind       Kind       // what the entry is
-	Text       string     // what was said, continuation lines joined with "\n"
-	Occurrence int        // how many earlier entries in this file share the same key
+	// Speaker, Kind and Text are the frozen answer that fingerprints are
+	// made of. What people see is Read's (v1.2.10).
+	Speaker    string // who wrote it, "" when unknown
+	Kind       Kind   // what the entry is
+	Text       string // what was said, continuation lines joined with "\n"
+	Occurrence int    // how many earlier entries in this file share the same key
 
 	// DateKey (v0.23.0) stands in for Date in the entry's fingerprint when
 	// set: "~" for a date like 03/04/2026 whose reading depends on the
@@ -86,9 +88,27 @@ var (
 // Speakers whose "Name: text" lines are viewer notices, not people.
 var systemSpeakers = map[string]bool{"Second Life": true, "Firestorm": true}
 
-// longestName bounds how much text before ": " can be a speaker's name.
-// SL names are short; a longer prefix is a sentence that happens to contain
-// a colon.
+// ============================ FROZEN FOR GOOD ============================
+//
+// Everything Parse works out goes into the fingerprint of every archived
+// line (see archive.Fingerprint): who it says wrote a line, the text without
+// that name, the date, the stamp and the occurrence number. A fingerprint is
+// how Keepsake knows that it has a line already. If Parse answers anything
+// else for a line than it did when that line was archived, the line looks
+// new and is ARCHIVED A SECOND TIME, in every archive there is.
+//
+// So longestName, splitSpeaker, classify, systemSpeakers, noticeTail,
+// resolveDates and countOccurrences must never change, not even where their
+// answer is plainly wrong. What people see comes from Read (reader.go),
+// which can be made better at any time. TestFingerprintIsFrozen and
+// TestOldArchiveRecordsAreTheSame fail when this is broken: put the code
+// back then, never the numbers in the tests.
+//
+// =========================================================================
+
+// longestName bounds how much text before ": " can be a speaker's name, in
+// bytes. That is too few for a name in fancy letters, which Read knows; here
+// it is frozen.
 const longestName = 64
 
 // Parse splits a log file into entries. info comes from ClassifyFile and
@@ -231,8 +251,9 @@ func validDate(y, m, d string) bool {
 // "Name: text" is a message. A line with no colon is an emote ("Name waves")
 // when it starts with a name we have seen speak in this file, the chat
 // partner's name or the avatar's own name; otherwise it is a viewer notice.
-// Text is left exactly as written either way, so a wrong guess only affects
-// the speaker label, never what is stored.
+// Text is left exactly as written either way.
+//
+// Frozen: the answer is part of the fingerprint (see longestName).
 func classify(entries []Entry, info FileInfo, selfNames []string) {
 	known := map[string]bool{}
 	if info.Type == TypeIM {
@@ -287,6 +308,8 @@ func classify(entries []Entry, info FileInfo, selfNames []string) {
 
 // splitSpeaker splits "Name: text" at the first ": ". The text keeps the
 // rest of the first line and any continuation lines.
+//
+// Frozen: the answer is part of the fingerprint (see longestName).
 func splitSpeaker(s string) (name, rest string, ok bool) {
 	first, _, _ := strings.Cut(s, "\n")
 	i := strings.Index(first, ": ")
@@ -363,6 +386,8 @@ func resolveDates(entries []Entry, dates []*StampDate, hint string) {
 // Two identical "lol" lines in the same minute are both real; the number
 // keeps their fingerprints apart so neither is dropped as a duplicate, while
 // a copy of the same file still produces the same numbers.
+//
+// Frozen: the number is part of the fingerprint (see longestName).
 func countOccurrences(entries []Entry) {
 	seen := map[string]int{}
 	for i := range entries {

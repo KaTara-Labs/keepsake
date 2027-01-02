@@ -27,13 +27,8 @@ func TestShownNames(t *testing.T) {
 	} {
 		for range 2 { // the second look reads nothing again
 			got, err := ix.ShownNames(Pick{{Type: "im", Key: textnorm.Key(name)}})
-			var texts []string
-			for _, n := range got {
-				texts = append(texts, n.Text)
-			}
-			slices.Sort(texts)
-			if err != nil || !slices.Equal(texts, want) {
-				t.Errorf("%s: %q, want %q (%v)", name, texts, want, err)
+			if err != nil || !slices.Equal(got, want) {
+				t.Errorf("%s: %q, want %q (%v)", name, got, want, err)
 			}
 		}
 	}

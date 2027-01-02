@@ -288,6 +288,21 @@ func (g *Guard) pages(when string) error {
 			return fmt.Sprintf("%d names", len(l.Rows)), err
 		}})
 	}
+	// A name on a line clicked, for the menu under it, and everything that
+	// person said, by the display name they have now (v1.2.9).
+	steps = append(steps, step{"A name clicked, " + when, func() (string, error) {
+		if big.Display == "" {
+			return "", errors.New("the made-up friend with the most lines has no display name")
+		}
+		_, err := g.a.WhoIs(big.Display+" ("+big.User+")", "")
+		return "", err
+	}}, step{"A name clicked, again", func() (string, error) {
+		_, err := g.a.WhoIs(big.Name, "") // a name without the account
+		return "", err
+	}}, step{"Search for what somebody said", func() (string, error) {
+		p, _, err := g.a.Index().Search(context.Background(), `from:"`+big.Display+`"`, index.Filters{}, 0, 50)
+		return fmt.Sprintf("%d lines", len(p.Lines)), err
+	}})
 	steps = append(steps, step{"Open the biggest chat", func() (string, error) {
 		ix := g.a.Index()
 		if _, err := ix.Conversation(big.Members, "", "", 0, false, 300, nil); err != nil {
@@ -304,7 +319,27 @@ func (g *Guard) pages(when string) error {
 			return err
 		}
 	}
-	return nil
+	// A name the user gave them in "Also called…" (v1.2.10), which nobody's
+	// own name holds. It is taken away again, so the next round is the same.
+	give := app.Decision{Action: "nickname", Key: big.Key, Name: big.Name, To: "Zuzzlewick"}
+	if _, err := g.a.Decide(give, now); err != nil {
+		return err
+	}
+	if _, err := g.a.Lists(""); err != nil {
+		return err
+	}
+	if err := g.measure("Search by a name you gave a friend", func() (string, error) {
+		p, _, err := g.a.Index().Search(context.Background(), `from:zuzzle`, index.Filters{Called: g.a.Called}, 0, 50)
+		if err == nil && len(p.Lines) == 0 {
+			err = errors.New("a name given to a friend finds nothing")
+		}
+		return fmt.Sprintf("%d lines", len(p.Lines)), err
+	}); err != nil {
+		return err
+	}
+	give.Action = "unnickname"
+	_, err := g.a.Decide(give, now)
+	return err
 }
 
 // avatar is the folder lines are added in.

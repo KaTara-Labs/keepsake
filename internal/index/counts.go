@@ -58,13 +58,12 @@ END;
 `
 
 // seekSchema is added with the first count, not by Open: making an index of
-// a very large archive reads every line once. Both hold next to nothing
-// and save reading every line to find that: dates whose day/month order is
-// not settled (see dates.go) and names too long for the parser (see
-// shownnames.go). SQLite uses one only for a query with the same words.
+// a very large archive reads every line once. It holds next to nothing and
+// saves reading every line to find the dates whose day/month order is not
+// settled (see dates.go). SQLite uses it only for a query with the same
+// words.
 const seekSchema = `
 CREATE INDEX IF NOT EXISTS lines_unsettled ON lines(id) WHERE ` + unsettledLine + `;
-CREATE INDEX IF NOT EXISTS lines_longname ON lines(id) WHERE ` + longNameLine + `;
 `
 
 // countRule goes up when what is counted changes, so everything is counted

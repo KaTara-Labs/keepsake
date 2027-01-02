@@ -53,6 +53,9 @@ func (a *App) StartMove(what, to string, allowCloud bool) error {
 	if a.running {
 		return a.busy()
 	}
+	if a.waits() {
+		return ErrAsk
+	}
 	if a.debug.running {
 		return errDebugBusy
 	}

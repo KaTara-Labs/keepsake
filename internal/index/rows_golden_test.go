@@ -63,6 +63,9 @@ func TestRowsGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			for i := range rows {
+				rows[i].Plain = "" // since v1.2.9: how the name is typed, beside what the file has
+			}
 			got[name+" / "+avatar] = rows
 		}
 	}

@@ -63,6 +63,8 @@ func (a *App) StartDebug() error {
 	switch {
 	case a.closing:
 		return ErrClosing
+	case a.waits():
+		return ErrAsk
 	case a.debug.running:
 		return errDebugBusy
 	case a.running && !(a.job == "update" || a.job == "rebuild" || a.job == "check" || a.job == "backup" || a.job == "parcel"):

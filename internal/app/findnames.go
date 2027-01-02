@@ -17,18 +17,28 @@ import (
 const maxTyped = 200
 
 // nameForm is how a name and what was typed are compared: capitals and
-// accents ignored, and a user name's "." and "_" the same as a space.
-func nameForm(s string) string {
-	return strings.Join(strings.FieldsFunc(textnorm.Fold(s), func(r rune) bool { return r == '.' || r == '_' || r == ' ' || r == '\u00a0' }), " ")
+// accents ignored, lookalike letters read as the plain ones (v1.2.9), and a
+// user name's "." and "_" the same as a space.
+func nameForm(s string) string { return spaced(textnorm.Plain(s)) }
+
+func spaced(s string) string {
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return r == '.' || r == '_' || r == ' ' || r == '\u00a0' }), " ")
+}
+
+// FoundBy says how FindNames found a row, where its line in the list does
+// not show that by itself.
+type FoundBy struct {
+	Name  string // the name that was found, for one the line does not show
+	Plain string // its plain spelling, for one not found as it is written
 }
 
 // FindNames gives the rows of an avatar's lists ("" for all) one of whose
 // names holds every word typed: the name shown, the log names (display name
 // or username), the names on the friend's messages, rows merged into it and
-// the "Also called…" names. by says, for a row found by a name its line in
-// the list does not show, which name that was. It works on what was kept of
-// the rows (see keptrows.go), so a letter typed works nothing out again.
-func (a *App) FindNames(avatar, typed string) (l Lists, by map[string]string, err error) {
+// the "Also called…" names. by says how, for a row whose line in the list
+// does not show why it was found. It works on what was kept of the rows
+// (see keptrows.go), so a letter typed works nothing out again.
+func (a *App) FindNames(avatar, typed string) (l Lists, by map[string]FoundBy, err error) {
 	l, names, err := a.keptNames(avatar)
 	if err != nil {
 		return Lists{}, nil, err
@@ -38,38 +48,65 @@ func (a *App) FindNames(avatar, typed string) (l Lists, by map[string]string, er
 	if r := []rune(typed); len(r) > maxTyped {
 		typed = string(r[:maxTyped])
 	}
-	words := strings.Fields(nameForm(typed))
+	words, asTyped := strings.Fields(nameForm(typed)), strings.Fields(spaced(textnorm.Key(typed)))
 	if len(words) == 0 {
 		return l, nil, nil
 	}
-	by = map[string]string{}
+	by = map[string]FoundBy{}
 	for _, p := range rows {
-		for _, n := range names[p.Key] {
-			if !n.holds(words) {
-				continue
-			}
-			l.Rows = append(l.Rows, p)
-			if n.form != names[p.Key][0].form {
-				by[p.Key] = n.name
-			}
-			break
+		n, ok := bestName(names[p.Key], words, asTyped)
+		if !ok {
+			continue
+		}
+		l.Rows = append(l.Rows, p)
+		var f FoundBy
+		if !n.shown {
+			f.Name = n.name
+		}
+		if !n.written(asTyped) {
+			f.Plain = n.plain
+		}
+		if f != (FoundBy{}) {
+			by[p.Key] = f
 		}
 	}
 	return l, by, nil
 }
 
-// rowNames are the names a row itself knows, the one shown first.
-func rowNames(p index.Person) []string {
+// bestName is the name of a row that holds every word: one the row's line
+// shows with the words as typed, if there is one, or else the first.
+func bestName(names []nameToFind, words, asTyped []string) (best nameToFind, ok bool) {
+	for _, n := range names {
+		if !n.holds(words) {
+			continue
+		}
+		if n.shown && n.written(asTyped) {
+			return n, true
+		}
+		if !ok {
+			best, ok = n, true
+		}
+	}
+	return best, ok
+}
+
+// rowNames are the names a row itself knows, the ones its line shows first:
+// shown says how many.
+func rowNames(p index.Person) (names []string, shown int) {
 	if p.Place == sorting.Conferences {
 		// A conference's log name is only a code; the row shows the name
 		// the user gave it, or who spoke.
 		people := strings.Join(p.People, ", ")
 		if p.Renamed {
-			return []string{p.Name, people}
+			return []string{p.Name, people}, 1
 		}
-		return []string{people}
+		return []string{people}, 1
 	}
 	out := []string{p.Name}
+	if p.Display != "" {
+		out = []string{p.Display, p.User, p.Name}
+	}
+	shown = len(out)
 	for _, n := range p.Names {
 		out = append(out, trimGroup(n.Name))
 	}
@@ -79,7 +116,7 @@ func rowNames(p index.Person) []string {
 	for _, m := range p.Merged {
 		out = append(out, m.Name)
 	}
-	return append(out, p.Nicknames...)
+	return append(out, p.Nicknames...), shown
 }
 
 func trimGroup(name string) string {
@@ -90,9 +127,15 @@ func trimGroup(name string) string {
 }
 
 // holds says whether a name holds every word.
-func (n nameToFind) holds(words []string) bool {
+func (n nameToFind) holds(words []string) bool { return holdsAll(n.form, words) }
+
+// written says whether it holds the words with the letters they were typed
+// in, not only by its plain spelling.
+func (n nameToFind) written(asTyped []string) bool { return n.plain == "" || holdsAll(n.raw, asTyped) }
+
+func holdsAll(s string, words []string) bool {
 	for _, w := range words {
-		if !strings.Contains(n.form, w) {
+		if !strings.Contains(s, w) {
 			return false
 		}
 	}

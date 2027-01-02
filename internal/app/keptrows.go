@@ -6,6 +6,7 @@ import (
 
 	"keepsake/internal/index"
 	"keepsake/internal/sorting"
+	"keepsake/internal/textnorm"
 )
 
 // The rows of the lists, kept until something they depend on changes
@@ -36,11 +37,20 @@ type keptList struct {
 	// The names each row is found by, in the order they are tried, made
 	// at the first letter typed.
 	forms map[string][]nameToFind // by the row's key
+
+	// The rows each account's private chats are in, by index.FriendKey,
+	// made at the first name clicked (see whois.go).
+	accounts map[string][]int
 }
 
 // nameToFind is one of a row's names.
 type nameToFind struct {
-	name, form string // as shown, and nameForm of it
+	name, form string // as written, and nameForm of it
+	shown      bool   // the row's line in the list shows it
+
+	// For a name that is not in plain letters (v1.2.9): how it is typed
+	// plainly, and the form of it with its letters as they are.
+	plain, raw string
 }
 
 // keptLists gives the lists of an avatar, working them out only when
@@ -126,19 +136,21 @@ func (a *App) keptNames(avatar string) (Lists, map[string][]nameToFind, error) {
 // namesToFind are the names a row is found by: those it knows itself, then
 // the ones its friend's messages show, the newest first.
 func namesToFind(ix *index.Index, p index.Person) ([]nameToFind, error) {
-	names := rowNames(p)
+	names, line := rowNames(p)
 	if p.Place != sorting.Conferences {
 		shown, err := ix.ShownNames(p.Members)
 		if err != nil {
 			return nil, err
 		}
-		for i := len(shown) - 1; i >= 0; i-- {
-			names = append(names, shown[i].Text)
-		}
+		names = append(names, shown...)
 	}
 	out := make([]nameToFind, len(names))
 	for i, n := range names {
-		out[i] = nameToFind{n, nameForm(n)}
+		out[i] = nameToFind{name: n, form: nameForm(n), shown: i < line}
+		display, _ := index.SplitSpeaker(n)
+		if out[i].plain = textnorm.Spelling(display); out[i].plain != "" {
+			out[i].raw = spaced(textnorm.Key(n))
+		}
 	}
 	return out, nil
 }

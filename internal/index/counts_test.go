@@ -42,7 +42,7 @@ func (c *countsArchive) wasMadeBy126() {
 	c.t.Helper()
 	c.do(`DROP TRIGGER chunks_come; DROP TRIGGER lines_change; DROP TABLE countstrange;
 		DROP TABLE chatcounts; DROP TABLE confcounts; DROP TABLE countdirty; DROP TABLE checked;
-		DROP INDEX lines_unsettled; DROP INDEX lines_longname; DELETE FROM meta WHERE key = 'counts'`)
+		DROP INDEX lines_unsettled; DELETE FROM meta WHERE key = 'counts'`)
 }
 
 // mixedLogs has a name that is both a person's and a group's, and two
@@ -79,7 +79,7 @@ func TestOldIndexGetsCounts(t *testing.T) {
 	if got := c.right("after the first check"); !reflect.DeepEqual(got, want) {
 		t.Error("after the first check, something else is shown")
 	}
-	if n := c.one(`SELECT COUNT(*) FROM sqlite_master WHERE name IN ('lines_unsettled', 'lines_longname')`); n != 2 {
+	if n := c.one(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'lines_unsettled'`); n != 1 {
 		t.Errorf("%d of the 2 small indexes made", n)
 	}
 	if n := c.one(`SELECT COUNT(*) FROM lines`); n != lines {
@@ -173,14 +173,11 @@ func TestChunkIsOnePieceOfTheWordIndex(t *testing.T) {
 	c.right("after 300 lines")
 }
 
-// Dates and long names are found through their small indexes, never by
-// reading every line.
+// Dates are found through their small index, never by reading every line.
 func TestSmallIndexesAreUsed(t *testing.T) {
 	c := newCounts(t, mixedLogs())
 	for q, want := range map[string]string{
 		`SELECT l.id FROM lines l JOIN files f ON f.id = l.file WHERE ` + unsettledLine: "lines_unsettled",
-		`SELECT text FROM lines WHERE id > 0 AND id <= 99999999 AND ` + longNameLine + `
-			AND speaker = (SELECT id FROM speakers WHERE name = '')`: "lines_longname",
 	} {
 		rows, err := c.ix.db.Query(`EXPLAIN QUERY PLAN ` + q)
 		if err != nil {

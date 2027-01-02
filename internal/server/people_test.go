@@ -175,3 +175,55 @@ func TestMentionsAPI(t *testing.T) {
 		t.Errorf("a group's mentions: %d %+v", code, res)
 	}
 }
+
+// TestWhoIsAPI: the menu on a name asks whose it is, with the session like
+// any other call, and a name nobody has is no friend, not an error.
+func TestWhoIsAPI(t *testing.T) {
+	s := newTestServer(t)
+	path := "/api/whois?" + url.Values{"name": {"Cobalt Quill"}}.Encode()
+	if w := s.do("GET", path, s.host(), false); w.Code != http.StatusForbidden {
+		t.Errorf("without the session: %d", w.Code)
+	}
+	for name, want := range map[string]string{"Cobalt Quill": "cobalt quill", "Nobody Atall": ""} {
+		var out struct {
+			Row  *index.Person
+			From string
+		}
+		w := s.do("GET", "/api/whois?"+url.Values{"name": {name}}.Encode(), s.host(), true)
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("%s: %d, %v", name, w.Code, err)
+		}
+		if got := out.Row; out.From != name || (got == nil) != (want == "") || got != nil && got.Key != want {
+			t.Errorf("%s: %s", name, w.Body)
+		}
+	}
+}
+
+// TestNameMenu (v1.2.9): every place that draws a speaker's name draws it
+// with nameTag, which opens one menu by click, Enter and Space; the chat
+// lines' own menu words; and a result is not a button around a button.
+func TestNameMenu(t *testing.T) {
+	js, travel, css := page(t, "app.js"), page(t, "travel.js"), page(t, "app.css")
+	if a, b := strings.Count(js, `nameTag("`), strings.Count(travel, `nameTag("`); a != 3 || b != 1 {
+		t.Errorf("names with a menu: %d in app.js, %d in travel.js", a, b)
+	}
+	tag := between(t, js, "function nameTag(", "\n}\n")
+	for _, want := range []string{`if (!l.speaker || l.kind === "system") return`, `role: "button", tabindex: "0", "aria-haspopup": "menu"`,
+		`(e.key === "Enter" || e.key === " ") && !e.repeat`} {
+		if !strings.Contains(tag, want) {
+			t.Errorf("nameTag: missing %s", want)
+		}
+	}
+	items, at := between(t, js, "function nameMenuItems(l, who) {", "\n}\n"), 0
+	for _, want := range []string{`if (friend) items.push({ text: "See profile"`, `if (from) items.push({ text: "Search what they said"`,
+		`if (friend) items.push({ text: "Also called…"`, `items.push({ text: "Copy name"`} {
+		i := strings.Index(items, want)
+		if i < at {
+			t.Errorf("the menu: %s is missing or out of order", want)
+		}
+		at = i
+	}
+	if strings.Contains(js, `el("button", { class: "card"`) || !strings.Contains(js, "card-open") || !strings.Contains(css, ".card-open") {
+		t.Error("a result is a button with the name's button in it")
+	}
+}

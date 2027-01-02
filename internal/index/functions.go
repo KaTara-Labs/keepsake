@@ -18,6 +18,9 @@ import (
 //	kc_regexp(pattern, text)        1 when text matches the pattern: a Go regexp or a phrase (see query.Compile)
 //	kc_near(text, a, b, within)     1 when patterns a and b are within that many words
 //	kc_word(word, text)             1 when text names the folded word as a whole word (see HasWord)
+//	kc_plain(name)                  a name as it is typed plainly (see plainForms)
+//	kc_account(name)                whose account a line's name shows (see speakerAccount)
+//	kc_longname(text)               the name a line of an older index starts with, or "" (see longName)
 //
 // They are registered once for every connection the driver opens.
 func init() {
@@ -42,6 +45,15 @@ func init() {
 	}))
 	must(sqlite.RegisterDeterministicScalarFunction("kc_word", 2, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 		return boolInt(HasWord(asString(args[1]), asString(args[0]))), nil
+	}))
+	must(sqlite.RegisterDeterministicScalarFunction("kc_plain", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		return plainForms(asString(args[0])), nil
+	}))
+	must(sqlite.RegisterDeterministicScalarFunction("kc_account", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		return speakerAccount(asString(args[0])), nil
+	}))
+	must(sqlite.RegisterDeterministicScalarFunction("kc_longname", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		return longName(asString(args[0])), nil
 	}))
 }
 

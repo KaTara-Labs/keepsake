@@ -69,6 +69,13 @@ type Record struct {
 // which is fingerprinted as written. So the user's answer to "Is that 3
 // April or March 4?" never changes a fingerprint. Every shape earlier
 // versions read is fingerprinted exactly as before.
+//
+// FROZEN FOR GOOD. Any other answer for any line, from a change here, in the
+// parser (see the note at its longestName) or in textnorm.Key, makes lines
+// that are archived already look new, and they are archived twice. The
+// fingerprint of an archived line is the one in its record: it is never
+// worked out again from the record, which does not hold all it is made of
+// (the occurrence number, for one).
 func Fingerprint(avatar string, info parser.FileInfo, e parser.Entry) string {
 	h := sha256.New()
 	for _, part := range []string{

@@ -205,6 +205,11 @@
   .nx-mac { background: linear-gradient(90deg, #ffc2dd, #fa77b4); }
   .nx-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; margin-bottom: 10px; }
   .nx-about { flex: 1 1 380px; }
+  .heads-up { background: #2a1830; border: 2px solid var(--pink); border-radius: 14px; padding: 18px 20px; color: var(--text); font-size: 15.5px; line-height: 1.55; }
+  .heads-up h2, .heads-up h3 { margin: 0 0 8px; letter-spacing: 0; color: #ffc2dd; font-size: 19px; line-height: 1.3; }
+  .heads-up p { margin: 0 0 8px; }
+  .nx-get .heads-up { flex: 1 1 100%; margin-bottom: -18px; }
+  .heads-up p:last-child { margin-bottom: 0; }
   @media (max-width: 760px) { .nx-tilt { transform: none; } }
 </style>
 </head>
@@ -236,11 +241,18 @@
     </div>
   </div>
   <div class="wrap nx-get">
+      <div class="heads-up">
+        <h2>Updating? Plan a little time for the first start</h2>
+        <p>Version 1.2.10 reads your chats better, so it has to build your search index again, once. It tells you first, and you can choose <b>Not now</b>.</p>
+        <p>For most people it takes a few minutes or less. With millions of lines it can take half an hour. Keep the computer plugged in and awake.</p>
+        <p><b>Your chat logs and your archive are not touched.</b> A backup first is still a good idea: in Keepsake, Settings, Storage and backup, <b>Back up now</b>.</p>
+        <p>New to Keepsake? Then there is nothing to wait for.</p>
+      </div>
       <div class="nx-buttons">
-        <a class="nx-dl nx-win" href="https://github.com/KaTara-Labs/keepsake/releases/download/v1.2.8/keepsake-1.2.8-windows-amd64.zip"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#06121c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg><span><b>Download Keepsake</b><br>Windows</span></a>
-        <div class="nx-meta"><span>Version: 1.2.8</span><span>about 7 MB</span></div>
-        <a class="nx-dl nx-mac" href="https://github.com/KaTara-Labs/keepsake/releases/download/v1.2.8/keepsake-1.2.8-macos-arm64.zip"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#06121c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg><span><b>Download Keepsake</b><br>Mac (Apple silicon)</span></a>
-        <div class="nx-meta"><span>Version: 1.2.8 · <a href="mac/index.html">Mac install steps</a></span><span>about 7 MB</span></div>
+        <a class="nx-dl nx-win" href="https://github.com/KaTara-Labs/keepsake/releases/download/v1.2.10/keepsake-1.2.10-windows-amd64.zip"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#06121c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg><span><b>Download Keepsake</b><br>Windows</span></a>
+        <div class="nx-meta"><span>Version: 1.2.10</span><span>about 7 MB</span></div>
+        <a class="nx-dl nx-mac" href="https://github.com/KaTara-Labs/keepsake/releases/download/v1.2.10/keepsake-1.2.10-macos-arm64.zip"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#06121c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg><span><b>Download Keepsake</b><br>Mac (Apple silicon)</span></a>
+        <div class="nx-meta"><span>Version: 1.2.10 · <a href="mac/index.html">Mac install steps</a></span><span>about 7 MB</span></div>
       </div>
       <div class="nx-about">
         <p class="big">Keepsake saves your Second Life chat logs, then lets you search years of IMs, groups and nearby chat in a blink. Everything stays on your own computer.</p>
@@ -284,7 +296,7 @@
     <div class="grid">
       <div class="card"><div class="ico">🗄️</div><b>Keeps everything</b><p>It copies your chat logs into its own archive as they grow. Logs that get rotated, deleted or overwritten later are still safe. Your original files are only ever read.</p></div>
       <div class="card"><div class="ico">🔎</div><b>Finds anything, fast</b><p>Search by word, phrase, person, date or avatar, across IMs, groups, conferences and nearby chat, with the conversation around each hit. Put words in quotes to match whole words only. Start typing a name and it is found before you finish.</p></div>
-      <div class="card"><div class="ico">👥</div><b>Knows who's who</b><p>Friends, groups, conferences, nearby chat and system messages are sorted for you. Copies of a chat saved on another computer are matched up. Nicknames and first names are found too, and where a log saved only a long link to someone, Keepsake shows their name when it knows it.</p></div>
+      <div class="card"><div class="ico">👥</div><b>Knows who's who</b><p>Friends, groups, conferences, nearby chat and system messages are sorted for you. Copies of a chat saved on another computer are matched up. Give a friend any name you like with <b>Also called…</b>, such as a nickname or a plain spelling of a fancy name, and Keepsake finds them by it too. Where a log saved only a long link to someone, Keepsake shows their name when it knows it.</p></div>
       <div class="card"><div class="ico">💬</div><b>Reads like a chat</b><p>Open a friend and scroll your whole history together, months at a time, not a wall of search results.</p></div>
       <div class="card"><div class="ico">📅</div><b>Remembers the dates</b><p>A calendar shows your friends' rezdays and the anniversary of the day you first talked. Guesses are marked as guesses.</p></div>
       <div class="card"><div class="ico">🧳</div><b>Knows where you've been</b><p>With Firestorm, Keepsake turns your teleport history into trips, guesses who was with you, and gives you a map link to copy for each place.</p></div>
@@ -409,10 +421,17 @@
 <section id="download">
   <div class="wrap">
     <div class="panel">
-      <span class="badge">Version 1.2.8</span>
+      <span class="badge">Version 1.2.10</span>
       <h2>Get Keepsake</h2>
       <p class="lede" style="margin-bottom:0">Free and open source, for Windows and Apple silicon Macs. Download the ZIP and check it. Then put Keepsake in a folder you will keep: on Windows extract it to one such as <code>C:\Keepsake</code> (<b>not your Downloads folder</b>), on a Mac drag it to Applications.</p>
     <p><b>We can only vouch for downloads that come straight from our own GitHub page.</b> Use the button below.</p>
+      <div class="heads-up" style="margin-top:22px">
+        <h3>Updating? Plan a little time for the first start</h3>
+        <p>Version 1.2.10 reads your chats better, so it has to build your search index again, once. It tells you first, and you can choose <b>Not now</b>.</p>
+        <p>For most people it takes a few minutes or less. With millions of lines it can take half an hour. Keep the computer plugged in and awake.</p>
+        <p><b>Your chat logs and your archive are not touched.</b> A backup first is still a good idea: in Keepsake, Settings, Storage and backup, <b>Back up now</b>.</p>
+        <p>New to Keepsake? Then there is nothing to wait for.</p>
+      </div>
       <div class="btns" style="margin-top:22px"><a class="btn primary" href="https://github.com/KaTara-Labs/keepsake/releases/latest">Download the current version</a><a class="btn" href="verify/index.html">Check your download</a><a class="btn" href="windows-warning/index.html">Why Windows warns you</a><a class="btn" href="https://github.com/KaTara-Labs/keepsake/blob/main/docs/CHANGELOG.md">What's new</a></div>
     </div>
   </div>
@@ -429,6 +448,8 @@
       <details><summary>How does search match words?</summary><p>Type a word and Keepsake also finds it inside longer words: <code>light</code> finds lighthouse too. Put it in quotes and it matches whole words only: <code>"light"</code> finds Light and light!, but not lighthouse. Capitals and accents don't matter.</p></details>
       <details><summary>Can I make search wait until I press Enter?</summary><p>Yes. Right under the search box there is a line with two choices: <b>as I type</b> and <b>when I press Enter</b>. With the first, names that match appear while you type; pick one, or press Enter to search every line. With the second, Keepsake waits until you press Enter, which can feel less laggy on a very large archive. The same choice is in Settings › Chats › Searching. Once your archive passes 1,000,000 lines, <b>when I press Enter</b> gets a gold “Recommended setting” tag, and if you have never chosen, Keepsake starts that way the next time you open it. Your own choice always wins.</p></details>
       <details><summary>Can I keep my archive in OneDrive or Dropbox?</summary><p>Better not. Those services can get in the way while Keepsake is saving, and they put your chats in their cloud. Keepsake shows a pink warning if your archive or backup folder is in one. If your Documents folder is in a cloud folder, the setup guide suggests a folder on your computer instead.</p></details>
+      <details><summary>My friend's name is in fancy letters. How do I find them?</summary><p>Type it plainly: Keepsake reads most fancy letters, so <code>lara</code> finds 𝓛𝓪𝓻𝓪. For a name it can't read, open the ⋯ menu beside your friend, choose <b>Also called…</b> and add a plain spelling, such as <code>lara</code>, or a nickname. From then on Keepsake finds them by it in your lists and searches, and where a chat mentions them. Your chat logs are never changed, and you can remove a name any time.</p></details>
+      <details><summary>Why does Keepsake want to build my search index again?</summary><p>Because a new version reads your chats better than the one that made the index, as 1.2.10 does with long names in fancy letters. The search index is only a copy that makes searching fast; your chat logs and your archive are not touched. Keepsake asks first and says about how long it takes on your computer. Until the new index is ready the old one stays in use, so you can choose <b>Not now</b>, cancel, or keep searching while it runs. If you skip a few versions, it still happens only once.</p></details>
       <details><summary>Will Windows warn me when I run it?</summary><p>Probably. Early releases are unsigned, so Windows may say the publisher is unknown. <a href="verify/index.html">Check your download</a> first, then read <a href="windows-warning/index.html">what the warning means</a>.</p></details>
       <details><summary>How do I remove Keepsake and all its data?</summary><p>Keepsake can delete its own data, then you delete a few folders. <a href="windows-warning/index.html#remove">Follow the removal steps</a>.</p></details>
       <details><summary>What about Mac?</summary><p>Yes, for Apple silicon Macs. macOS will ask you to approve it the first time you open it. <a href="mac/index.html">See the Mac steps</a>.</p></details>

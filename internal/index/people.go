@@ -102,12 +102,24 @@ type Rules struct {
 // Person is one row of the Friends, Conferences or Groups tab, or of the
 // hidden rows.
 type Person struct {
-	Place   string   `json:"place"`   // the tab it is in (sorting.Friends, ...)
-	Auto    string   `json:"auto"`    // the tab Keepsake would put it in by itself
-	Key     string   `json:"key"`     // the row's name key, which decisions are saved under
-	Type    string   `json:"type"`    // chat type of the row's main chat
-	Name    string   `json:"name"`    // as shown: cleaned, or the user's own name
-	Fold    string   `json:"fold"`    // plain form the list is sorted on
+	Place string `json:"place"` // the tab it is in (sorting.Friends, ...)
+	Auto  string `json:"auto"`  // the tab Keepsake would put it in by itself
+	Key   string `json:"key"`   // the row's name key, which decisions are saved under
+	Type  string `json:"type"`  // chat type of the row's main chat
+	Name  string `json:"name"`  // as shown: cleaned, or the user's own name
+	Fold  string `json:"fold"`  // plain form the list is sorted on
+	// For friends, in Friends or hidden (v1.2.9): the display name their newest message shows,
+	// with the account as written beside it, and how a name in other
+	// letters is typed plainly (textnorm.Spelling). A name the user gave
+	// the row wins, and a log name split off shows as itself: both have
+	// none. Name stays what decisions are saved with.
+	Display string `json:"display,omitempty"`
+	User    string `json:"user,omitempty"`
+	Plain   string `json:"plain,omitempty"`
+	// NoPlain is true for a friend whose name has no plain spelling that
+	// Keepsake can work out, and no plain name from "Also called…" yet
+	// (v1.2.10): the page offers to add one. Once there is one, Plain is it.
+	NoPlain bool     `json:"noPlain,omitempty"`
 	Raw     []string `json:"raw"`     // the chat names in the row, as written in the logs
 	Members Pick     `json:"members"` // the chats in the row
 	Avatars []string `json:"avatars"` // avatars that had this chat, by folder name
@@ -217,6 +229,8 @@ type unit struct {
 	placeBy string   // the rule that gave its tab
 	talked  bool     // a private chat with a person's message in it
 	joinBy  string   // the user's own rule that joined it to another row
+	given   bool     // a rule of the user's gave its name
+	stem    string   // NameKey of its name without a copy's tail
 }
 
 // People lists the rows of one tab (one of sorting.Places) for one avatar, or every avatar when avatar is "".
@@ -327,6 +341,10 @@ func (ix *Index) Rows(avatar string, r Rules) ([]Person, error) {
 					res = b
 				}
 			}
+			u.given, u.stem = res.ShowAs != "", u.identity
+			if res.Merge != "" {
+				u.stem = sorting.NameKey(res.Clean)
+			}
 			_, any := holds[w]
 			u.talked = any && c.typ == "im" && u.auto == sorting.Friends
 			u.nameKey = sorting.NameKey(c.name)
@@ -352,6 +370,10 @@ func (ix *Index) Rows(avatar string, r Rules) ([]Person, error) {
 	}
 
 	joinUserNames(units, st)
+	shown, err := ix.latestNames(avatar, hidden)
+	if err != nil {
+		return nil, err
+	}
 
 	// The row each identity would be in before the user's merges, and its
 	// tab, so merges into or out of a conference can be refused.
@@ -517,6 +539,14 @@ func (ix *Index) Rows(avatar string, r Rules) ([]Person, error) {
 		p.Last = dayOf(p.Last)
 		p.First = dayOf(p.First)
 		p.Fold = textnorm.Fold(p.Name)
+		if (p.Place == sorting.Friends || p.Place == sorting.Hidden) && head.identity == rw.key && head.who.Type == "im" && head.auto == sorting.Friends &&
+			!head.split && !head.given && !p.Renamed {
+			if n := shown(head.nameKey, head.stem); n.Name != "" {
+				p.Display, p.User, p.Fold = n.Name, n.User, titleFold(n.Name)
+			}
+			p.Plain = textnorm.Spelling(or(p.Display, p.Name))
+			p.NoPlain = p.Place == sorting.Friends && !textnorm.Typable(or(p.Display, p.Name))
+		}
 		if p.Place == sorting.Conferences {
 			if err := ix.confPeople(&p, confChats); err != nil {
 				return nil, err
@@ -534,6 +564,11 @@ func (ix *Index) Rows(avatar string, r Rules) ([]Person, error) {
 		if out[i].Place == sorting.Friends {
 			out[i].FirstName = FirstName(out[i].Name)
 			out[i].Nicknames, out[i].NoFirst = RowNicknames(out[i], st)
+			if out[i].NoPlain {
+				if j := slices.IndexFunc(out[i].Nicknames, textnorm.Typable); j >= 0 {
+					out[i].Plain, out[i].NoPlain = out[i].Nicknames[j], false
+				}
+			}
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {

@@ -253,7 +253,7 @@ func TestEveryWayAgrees(t *testing.T) {
 	}
 	ctx := context.Background()
 	for _, g := range want.Searches {
-		p, err := compile(g.Q, g.F)
+		p, err := (&Index{}).compile(g.Q, g.F)
 		if err != nil {
 			t.Fatal(err)
 		}

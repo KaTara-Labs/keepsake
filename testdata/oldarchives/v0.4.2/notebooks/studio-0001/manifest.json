@@ -1,0 +1,31 @@
+{
+ "computer": "studio-0001",
+ "name": "Studio",
+ "updated": "2027-01-02T06:32:50.419264Z",
+ "files": {
+  "wren_holloway/chat.txt": {
+   "size": 387,
+   "mtime": 1793516400
+  },
+  "wren_holloway/cleo.marsh.txt": {
+   "size": 437,
+   "mtime": 1793516400
+  },
+  "wren_holloway/dov ashcombe.txt": {
+   "size": 293,
+   "mtime": 1793516400
+  },
+  "wren_holloway/edge.case.txt": {
+   "size": 488,
+   "mtime": 1793516400
+  },
+  "wren_holloway/lantern makers (group).txt": {
+   "size": 392,
+   "mtime": 1793516400
+  },
+  "wren_holloway/marigold.evermore.txt": {
+   "size": 1423,
+   "mtime": 1793516400
+  }
+ }
+}
